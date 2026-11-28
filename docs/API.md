@@ -1027,7 +1027,8 @@ The gallery's Sound tab: every finished take of the episode's sound, `{"sections
 the shot, `voice:<id>`, the line), "name", "note", "queued", "failed", "items": newest first,
 [{"key" (`kind|id|take`), "take", "path" (relative to the episode, for `GET
 /seriesmith/file`), "use" (the one in use: a cue's or a shot's effects in the pass's mix; a
-bed's, voice's or line's picked one), "model", "seed", "made", "seconds", and a kind's own:
+bed's, voice's or line's picked one), "model" (a voice or bed take brought in from a file:
+the model its sidecar's `target` names, else `"imported"`), "seed", "made", "seconds", and a kind's own:
 "theme" (music: the series theme that take is), "text" (a line's words, a voice sample's),
 "who" (a line's voice)}], "paid" (music: as `GET /seriesmith/cue`'s)}], "errors": [{"kind", "error"}] (a kind that couldn't be read; the
 rest still listed)}`. A cue, place or voice with no take isn't listed. Read from the takes'
@@ -4178,8 +4179,9 @@ its own section.
   script (`longest_line`), else `NEUTRAL_LINE`.
 - **[added] The sidecar** of a voice take records `seconds`, `frames`, `fps`, `line` and
   `line_source` (`"script"` | `"neutral"` | `"request"` | `"override"`), `target`, and
-  `width`/`height` null. `GET /seriesmith/refs` take entries carry `seconds`, `line` and
-  `line_source` beside the existing `audio` path; a ref's `effective` carries `seconds`,
+  `width`/`height` null. `GET /seriesmith/refs` take entries carry `seconds`, `line`,
+  `line_source` and `target` (the model that made it; an imported take's when it was recorded)
+  beside the existing `audio` path; a ref's `effective` carries `seconds`,
   `line`, `line_source` and `max_seconds`.
 - **[added] A voice ref for every character.** `GET /seriesmith/refs` used to list
   `voice:<id>` only for subjects the series config already gave a `voice_sample`; it now

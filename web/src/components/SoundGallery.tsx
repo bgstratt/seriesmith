@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { closeGallery, copyText, generateRef, pickRef, report, updateGallery } from "../actions";
 import { loadCues } from "../cueActions";
 import { api, host } from "../host";
-import { fmtWhen, tn } from "../lib/format";
+import { fmtWhen, shortName, tn } from "../lib/format";
 import { confirmPaid } from "../lib/paid";
 import { SOUND_CHIPS, clock, inUse, soundSections, useLabel } from "../lib/soundGallery";
 import { loadMix, makeBed, makeEffects, pickMixFx } from "../mixActions";
@@ -322,6 +322,8 @@ function SoundTile({ ep, s, it, sel, width, height, ticked, picking, choose, hov
         <b>{tn(it.take)}</b>
         {it.use && <span className="h3-gal-in">{useLabel(s.kind)}</span>}
         {it.theme && <span className="h3-gal-up" title={`The series theme ${it.theme}`}>theme</span>}
+        {/* the footer shows a voice's words, so the model that made it goes up here */}
+        {it.text && it.model && <span className="h3-muted h3-small h3-ell" title={it.model}>{shortName(it.model, 18)}</span>}
         <span className="h3-grow" />
         <span className="h3-muted h3-small">{clock(it.seconds)}</span>
       </div>

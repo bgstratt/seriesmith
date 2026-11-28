@@ -112,6 +112,11 @@ def music(ep: str, pass_: str) -> list[dict]:
     return out
 
 
+def _ref_model(j: dict) -> str | None:
+    """What made a voice or bed take: its model; a file brought in without one says so."""
+    return j.get("model") or j.get("target") or ("imported" if j.get("source") == "imported" else None)
+
+
 def _ref_sections(ep: str, kind: str, ref_kind: str) -> list[dict]:
     try:
         s = R.load_series(ep)
@@ -131,7 +136,7 @@ def _ref_sections(ep: str, kind: str, ref_kind: str) -> list[dict]:
             j = R.take_json(ep, r, t)
             if not t.usable or not j.get("audio"):
                 continue
-            items.append(_item(kind, r.id, t.take, j["audio"], t.take == picked, j.get("model") or j.get("target"),
+            items.append(_item(kind, r.id, t.take, j["audio"], t.take == picked, _ref_model(j),
                                j.get("seed"), j.get("finished") or j.get("queued"), j.get("seconds"),
                                text=j.get("line") or None))
         note = ", ".join((r.entry.get("locations") or [])) if ref_kind == "ambience" else ""
@@ -246,7 +251,7 @@ def take_detail(ep: str, pass_: str, kind: str, sid: str, take: int) -> dict:
             raise KeyError(f"{sid} has no take {take}")
         j = R.take_json(ep, r, t)
         prompt = j.get("prompt") or j.get("line")
-        rows = [_row("Model", j.get("model") or j.get("target")), _row("Seed", j.get("seed")),
+        rows = [_row("Model", _ref_model(j)), _row("Seed", j.get("seed")),
                 _row("Made", j.get("finished")), _row("Source", j.get("source")), _row("Length", j.get("seconds")),
                 _row("Note", j.get("note"))]
     elif kind == "lines":
