@@ -749,3 +749,232 @@ def convert_shots(doc: dict, shots: list[str], target: str | None) -> int:
         block["shot"] = _shot_view(kept)
         changed += 1
     return changed
+
+
+# ---------------------------------------------------------------------------
+# a shot split in two, two shots merged (docs/SPLITTING.md)
+# ---------------------------------------------------------------------------
+
+SPLIT_NOTE = "// split from {sid}: give it its own action"
+_SPLIT_NOTE = re.compile(r"^//\s*split from \S+: give it its own action\s*$")
+_ALIGN_DUR = re.compile(r"^(//\s*dur:\s*)([\d.]+)(.*)$")
+_WINDOW = re.compile(r"^([\d.]+)\s*-\s*([\d.]+)$")
+
+
+def _nl(raw: str) -> str:
+    return raw[len(raw.rstrip("\r\n")):] or "\n"
+
+
+def _secs(v: float) -> str:
+    return f"{round(v, 3):g}"
+
+
+def _header_at(lines: list[str]) -> int:
+    return next(i for i, ln in enumerate(lines) if ln.startswith("## "))
+
+
+def _key(line: str) -> tuple[str | None, str]:
+    """A shot line's key (one the script reads) and its value; (None, "") for any other line."""
+    m = _FIELD.match(line.strip())
+    return (m.group(1), m.group(2).strip()) if m and m.group(1) in META_KEYS else (None, "")
+
+
+def is_dialogue(line: str) -> bool:
+    """Whether a script line is a line of dialogue (`DAD (singing): Bait your hook`)."""
+    s = line.rstrip("\r\n")
+    return bool(_DIALOGUE.match(s)) and _key(s)[0] is None
+
+
+def shot_block(doc: dict, sid: str) -> int:
+    """The block of shot `sid`; BoardError when the script has none."""
+    for i, b in enumerate(doc["blocks"]):
+        if b["kind"] == "shot" and b["shot"]["id"] == sid:
+            return i
+    raise BoardError(f"the script has no shot {sid}")
+
+
+def dialogue_of(doc: dict, block: int) -> list[str]:
+    """A shot's lines of dialogue, in order, as written."""
+    return [ln.rstrip("\r\n") for ln in doc["blocks"][block]["lines"] if is_dialogue(ln)]
+
+
+def split_shot(doc: dict, block: int, seconds: float, total: float,
+               dialogue: list | None = None) -> str:
+    """The shot at block `block` in two at `seconds` from its start (of `total`); the new shot's
+    id. The left keeps its id and everything it says, and ends at the split; the new one goes
+    straight after with the left's lines copied but for its time (`dur:`, the `audio:` window,
+    an align `// dur:`), keyframes (`first:` stays left unless the shot is held, `last:` goes
+    right), `continuous:` (left only), the comments above the shot and in it (left only), and
+    the dialogue: `dialogue` says for each line, in order, "left", "right" or (left text, right
+    text) for a line divided between them; None keeps them all on the left. The new shot's
+    action is under SPLIT_NOTE."""
+    blocks = doc["blocks"]
+    b = blocks[block]
+    if b["kind"] != "shot":
+        raise BoardError("that isn't a shot")
+    if not (0 < seconds < total):
+        raise BoardError(f"a split is inside the shot: between 0 and {_secs(total)} s")
+    sid = b["shot"]["id"]
+    held = b["shot"]["target"] == "hold"
+    rest = total - seconds
+    lines = b["lines"]
+    h = _header_at(lines)
+    left: list[str] = lines[:h + 1]
+    new_id = _new_shot_id(blocks, block + 1)
+    right: list[str] = [f"## {new_id}\n"]
+    has_time = False
+    di = 0
+    noted = False
+    for raw in lines[h + 1:]:
+        st = raw.strip()
+        nl = _nl(raw)
+        if is_dialogue(raw):
+            way = dialogue[di] if dialogue and di < len(dialogue) else "left"
+            di += 1
+            if way == "right":
+                right.append(raw)
+            elif isinstance(way, (list, tuple)):
+                left.append(way[0] + nl)
+                right.append(way[1] + nl)
+            else:
+                left.append(raw)
+            continue
+        if st.startswith("//"):
+            m = _ALIGN_DUR.match(st)
+            if m:
+                left.append(f"{m.group(1)}{_secs(seconds)}{m.group(3)}{nl}")
+                right.append(f"{m.group(1)}{_secs(rest)}{m.group(3)}{nl}")
+            elif not _SPLIT_NOTE.match(st):
+                left.append(raw)
+            continue
+        key, val = _key(raw)
+        if key in ("dur", "duration"):
+            has_time = True
+            left.append(f"{key}: {_secs(seconds)}{nl}")
+            right.append(f"{key}: {_secs(rest)}{nl}")
+        elif key == "audio" and _WINDOW.match(val):
+            has_time = True
+            w = _WINDOW.match(val)
+            a, z = float(w.group(1)), float(w.group(2))
+            cut = a + seconds
+            left.append(f"audio: {a:.3f}-{cut:.3f}{nl}")
+            right.append(f"audio: {cut:.3f}-{z:.3f}{nl}")
+        elif key == "first":
+            left.append(raw)
+            if held:
+                right.append(raw)
+        elif key == "last":
+            right.append(raw)
+        elif key in ("continuous", "overlap", "cold_open"):
+            left.append(raw)
+        elif key:
+            left.append(raw)
+            right.append(raw)
+        elif st:
+            # the action: the new shot's starts as the left's, marked as wanting its own
+            left.append(raw)
+            if not noted:
+                right.append(SPLIT_NOTE.format(sid=sid) + "\n")
+                noted = True
+            right.append(raw)
+        else:
+            left.append(raw)
+            right.append(raw)
+    if not has_time:
+        left.insert(h + 1, f"dur: {_secs(seconds)}\n")
+        right.insert(1, f"dur: {_secs(rest)}\n")
+    while len(right) > 1 and not right[-1].strip():
+        right.pop()
+    b["lines"] = left
+    b["shot"] = _shot_view(left)
+    _insert(doc, block + 1, "".join(right) + "\n")
+    return new_id
+
+
+def next_shot(doc: dict, block: int) -> int:
+    """The block of the shot after the one at `block`; BoardError when there's none, or a
+    sequence, a beat or an act starts between them."""
+    for j in range(block + 1, len(doc["blocks"])):
+        kind = doc["blocks"][j]["kind"]
+        if kind == "shot":
+            return j
+        if kind == "sequence":
+            raise BoardError("the next shot is in another sequence: shots merge inside one")
+        if kind in ("beat", "act"):
+            raise BoardError("a beat starts at the next shot: remove its beat line first")
+    raise BoardError("it's the script's last shot")
+
+
+def own_action(doc: dict, block: int) -> str:
+    """A shot's action as written, or "" while it's still a split's copy (under SPLIT_NOTE)."""
+    lines = doc["blocks"][block]["lines"]
+    if any(_SPLIT_NOTE.match(ln.strip()) for ln in lines):
+        return ""
+    return doc["blocks"][block]["shot"]["action"]
+
+
+def merge_shots(doc: dict, block: int, total: float) -> str:
+    """The shot at block `block` and the one after it as one, the first's, `total` seconds long:
+    its `dur:` and `audio:` window run to the second's end, its `last:` is the second's, and the
+    second's dialogue goes after its own. Everything else the second said goes, with its block.
+    The second's id."""
+    blocks = doc["blocks"]
+    if blocks[block]["kind"] != "shot":
+        raise BoardError("that isn't a shot")
+    nxt = next_shot(doc, block)
+    a, b = blocks[block], blocks[nxt]
+    later = b["lines"][_header_at(b["lines"]) + 1:]
+    their_lines = [ln if ln.endswith(("\n", "\r")) else ln + "\n" for ln in later if is_dialogue(ln)]
+    their_last = next((ln for ln in later if _key(ln)[0] == "last"), None)
+    their_end = None
+    for ln in later:
+        key, val = _key(ln)
+        if key == "audio" and _WINDOW.match(val):
+            their_end = float(_WINDOW.match(val).group(2))
+    lines = a["lines"]
+    h = _header_at(lines)
+    out: list[str] = lines[:h + 1]
+    has_time = False
+    for raw in lines[h + 1:]:
+        st = raw.strip()
+        nl = _nl(raw)
+        key, val = _key(raw)
+        am = _ALIGN_DUR.match(st)
+        if am:
+            out.append(f"{am.group(1)}{_secs(total)}{am.group(3)}{nl}")
+        elif key in ("dur", "duration"):
+            has_time = True
+            out.append(f"{key}: {_secs(total)}{nl}")
+        elif key == "audio" and _WINDOW.match(val):
+            has_time = True
+            start = float(_WINDOW.match(val).group(1))
+            end = their_end if their_end is not None else start + total
+            out.append(f"audio: {start:.3f}-{end:.3f}{nl}")
+        elif key != "last":                              # the second's goes in, below
+            out.append(raw)
+    if not has_time:
+        out.insert(h + 1, f"dur: {_secs(total)}\n")
+    if their_last:
+        out.insert(h + 1, their_last if their_last.endswith(("\n", "\r")) else their_last + "\n")
+    mine = [i for i, ln in enumerate(out) if is_dialogue(ln)]
+    if their_lines and mine:
+        # a line a split divided ("DAD: four" / "DAD: five six.") is one again
+        last, first = out[mine[-1]], their_lines[0]
+        sp_a, _, said_a = last.rstrip("\r\n").partition(":")
+        sp_b, _, said_b = first.rstrip("\r\n").partition(":")
+        if sp_a.strip() == sp_b.strip() and said_a.strip() and not re.search(r"[.!?…;:\"'”)\]-]$", said_a.strip()):
+            out[mine[-1]] = f"{sp_a}: {said_a.strip()} {said_b.strip()}" + _nl(last)
+            their_lines = their_lines[1:]
+    if their_lines:
+        at = mine[-1] + 1 if mine else len(out)
+        if not mine:
+            while at > h + 1 and not out[at - 1].strip():
+                at -= 1
+        if not out[at - 1].endswith(("\n", "\r")):
+            out[at - 1] += "\n"
+        out[at:at] = their_lines
+    a["lines"] = out
+    a["shot"] = _shot_view(out)
+    gone = b["shot"]["id"]
+    del blocks[nxt]
+    return gone

@@ -838,6 +838,16 @@
 }
 .h3-snd-hit.h3-hit-may { background: color-mix(in srgb, var(--h3-hit) 45%, transparent); color: var(--h3-fg); }
 .h3-snd-hit.h3-on { box-shadow: 0 0 0 1px var(--h3-fg); }
+/* the words on the hits lane (docs/SPLITTING.md), under the hits, never saved: heard ones in the
+   text's own colour, the script's estimate (nothing heard yet) grey; the hits keep their colours */
+.h3-snd-word {
+  position: absolute; bottom: 0; height: 9px; z-index: 2; padding-left: 2px; overflow: hidden; white-space: nowrap;
+  font-size: 8px; line-height: 9px; color: var(--h3-fg); border-left: 1px solid color-mix(in srgb, var(--h3-fg) 70%, transparent);
+  cursor: context-menu;
+}
+.h3-snd-word.h3-snd-word-script {
+  color: var(--h3-muted); font-style: italic; border-left-color: color-mix(in srgb, var(--h3-muted) 50%, transparent);
+}
 .h3-snd-hitline { position: absolute; bottom: 0; width: 0; margin-left: -1px; border-left: 1px dashed var(--h3-hit); pointer-events: none; z-index: 3; }
 /* the music's beats on the Music lane (docs/SOUND.md phase 5): faint, under its blocks; where a trim snaps */
 .h3-snd-beats { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }

@@ -17,6 +17,9 @@ export interface CutEdit {
   /** a mix edit (the sound lanes) on the same stack, so Ctrl+Z undoes either in
    * the order they were made: the pass's whole mix before and after */
   mix?: { before: Mix; after: Mix };
+  /** a split or a merge of shots (docs/SPLITTING.md): the server's token for putting the script,
+   * cut and mix back (a redo makes a new one) */
+  split?: { token: string };
 }
 
 const sameFields = (a: CutFields, b: CutFields) =>

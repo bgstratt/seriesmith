@@ -34,6 +34,7 @@ import { HEAD_W, HITS_H, LANE_DEFAULT, LANE_MAX, LANE_MIN, LaneHeight, SoundLane
 import { trackList } from "../lib/mix";
 import { currentMix, toggleSound } from "../mixActions";
 import { openSpotting } from "../spotActions";
+import { snaps, splitAtPlayhead, toggleMagnet } from "../splitActions";
 import { dragHasFiles } from "../lib/lookback";
 import { TAKE_MIME, decodeTakeDrag, dragHasTake, dropAt } from "../lib/takeDrop";
 import { HOLD_MAX_SECONDS, dropFileBetween, dropTakeBetween, dropFileOnto, dropTakeOnto, holdLength } from "../takeActions";
@@ -377,6 +378,7 @@ export function Timeline() {
   // Phase 9d: the recording overrides every clip's own audio source
   const recording = useApp((s) => s.cutAudio === "recording");
   const undo = useApp((s) => (s.ep ? s.cutUndo[statusKey(s.ep, s.pass)] : undefined));
+  const magnet = useApp((s) => s.magnet);
   const err = useApp((s) => (s.ep ? s.statusError[statusKey(s.ep, s.pass)] : undefined));
   const playing = useApp((s) => s.viewer?.kind === "cut" && s.cutPlay.playing);
   const playerOpen = useApp((s) => s.viewer?.kind === "cut");
@@ -619,7 +621,7 @@ export function Timeline() {
       if (side === "in") a = clampTrim("in", a0 + d, total, 0, b0);
       else b = clampTrim("out", b0 - d, total, a0, 0);
       let beat: TrimPreview["beat"] = null;
-      if (beats.length && !ev.altKey && z > 0) {
+      if (beats.length && snaps(!!ev.altKey) && z > 0) {
         const r = snapTrim({
           it, side, total, a0, b0, a, b, beats, fps: f, tol: SNAP_PX / z, downTol: SNAP_DOWN_PX / z,
           clamp: (sd, want, other) => (sd === "in" ? clampTrim("in", want, total, 0, other) : clampTrim("out", want, total, other, 0)),
@@ -720,6 +722,14 @@ export function Timeline() {
         {!host().topBar && <PassToggle />}
         <span className="h3-group">
           <CutMenuButton />
+          <button className={`h3-btn h3-icon${magnet ? " h3-on" : ""}`} aria-label="Magnet" aria-pressed={magnet}
+            title={magnet ? "Magnet on: trims and splits snap to the music's beats, the recording's words and the hits (hold Alt to land on the frame). Click: off"
+              : "Magnet off: trims and splits land on the frame (hold Alt to snap to the beats, words and hits). Click: on"}
+            onClick={() => toggleMagnet()}><i className="pi pi-paperclip" /></button>
+          <button className="h3-btn h3-icon" aria-label="Split" disabled={pos == null}
+            title={pos == null ? "Split: open Play all and stop where the shot should change (Ctrl+K)"
+              : `Split the clip at the playhead into two shots (Ctrl+K; ${magnet ? "snaps to a beat, a word or a hit near it, Alt: on the frame" : "on the frame, Alt: snapped"}). Ctrl+Z undoes it`}
+            onClick={(e) => void splitAtPlayhead(e.altKey)}><i className="pi pi-arrows-v" /></button>
           <button className="h3-btn h3-icon" aria-label="Undo" disabled={!undo?.undo} title={undo?.undo ? `Undo: ${undo.undo} (Ctrl+Z)` : "Nothing to undo (Ctrl+Z)"} onClick={() => void undoCut()}><i className="pi pi-undo" /></button>
           <button className="h3-btn h3-icon" aria-label="Redo" disabled={!undo?.redo} title={undo?.redo ? `Redo: ${undo.redo} (Ctrl+Shift+Z)` : "Nothing to redo (Ctrl+Shift+Z)"} onClick={() => void redoCut()}><i className="pi pi-refresh" style={{ transform: "scaleX(-1)" }} /></button>
         </span>

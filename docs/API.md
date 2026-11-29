@@ -694,6 +694,47 @@ it, then rebuilt. Answers the state as GET does, with `changed` and `build` (nul
 nothing changed). 400 for a shot not in the cut, a script that doesn't parse, or an `end`
 that isn't a string or null.
 
+### `POST /seriesmith/shot/split`
+Body `{"ep", "pass", "shot", "frame", "base_hash"}` ([SPLITTING.md](SPLITTING.md)): the shot in
+two at `frame`, a frame of its take at the cut's rate counted from its first (an anchor's frame).
+The script: the shot ends there and a new one goes straight after it with its lines copied but
+for its time (`dur:`, the `audio:` window), its keyframes, `continuous:`, the comments, and the
+dialogue, each line to the side the recording's words put it on (a line across the split divided
+at a word; with no words heard, all on the left). The new shot's action is under `// split from
+<shot>: give it its own action`. The take each pass's cut plays is cut in two, each side's next
+take, picked (`cut_from` on its record: never stale). `cut.json` gets the new shot after it (the
+lock, colour and flag carried, the tail trim moved to it); in `mix.json` whatever was anchored
+past the split is anchored in the new shot at the same place. Answers `{"made", "lines",
+"lines_moved", "takes": {pass: {"from", "left", "right"}}, "note", "undo", "hash"}`. 409 when
+the script changed since `base_hash`; 400 for a frame outside the shot, a locked clip, a shot
+not in the script.
+
+### `POST /seriesmith/shot/merge`
+Body `{"ep", "pass", "shot", "base_hash", "next"?}`: the shot and the one after it in the script
+as one, the first's: its `dur:` and window run to the second's end, its `last:` is the second's,
+the second's dialogue joins its own (a line a split divided is one again); everything else the
+second said goes. With both picked takes there, the merged shot's next take is the two joined.
+The second's cut entry goes and what was anchored in it is anchored in the first, past its end.
+`next` (optional): the shot the caller expects after it, 400 when the script's is another (the
+cut can be in another order). Answers `{"merged", "gone", "takes": {pass: {"take", "from"}},
+"dropped" (the second's own action, "" for a split's copy), "undo", "hash"}`. 400 across a
+sequence or a beat, for the script's last shot, or a locked clip.
+
+### `POST /seriesmith/shot/split/undo`
+Body `{"ep", "token", "redo"?}`: the script, `cut.json` and `mix.json` put back as they were
+before the split or merge `token` (its `undo`) made; the takes it cut stay. With `redo: true`,
+it's made again and answers as the split or merge does (a new `undo`). 409 when the script
+changed since.
+
+### `GET /seriesmith/words?ep=…&pass=…`
+The words as the pass's cut plays them, for the hits lane: `{"words": [{"word", "at": {"shot",
+"frame"}, "end": {"shot", "frame"}}]}`. A shot with a window on the recording has the recording's
+words inside it (the transcript align heard; the vocal stem's when the series dubs from it), each
+in the shot whose window it starts in; any other shot has its take's own, as the take checks'
+Whisper heard them (`<sound>.words.json`; a clip playing another's sound has none). A shot with
+lines and nothing heard has its script's, laid over it by the speech pace (core/speech), each
+with `"script": true`.
+
 ### `PUT /seriesmith/cut`
 Body `{"ep", "pass", "entries": [{"shot", "take"?, "pass"?, "trim_in"?, "trim_out"?,
 "locked"?, "note"?, "audio"?, "out"?, "flag"?, "refine_faces"?, "color"?, "fade_in"?, "fade_out"?, "dissolve"?}, …]}`. Replaces that pass's list, for reordering and trims.

@@ -12,7 +12,7 @@ import type { DialogueLevels } from "./lib/levels";
 import type {
   AlignReady, AlignResult, BuildResult, Config, CutAudioSource, EpisodeStatus, EpisodeSummary, ModelList, Pass, Ref,
   ColdOpenState, CueResult, CueSummary, Issue, MasterJob, MixResult, RefDefaults, RefGenerateMissingResult, RefMatchResult, SeedMode, ShotDetail, SourceFile, TakeRef,
-  TargetList, PresetList, Anchor } from "./types";
+  TargetList, PresetList, Anchor, CutWord } from "./types";
 
 // ---------------------------------------------------------------------------
 // a tiny store
@@ -484,6 +484,11 @@ export interface AppState {
   upscaled: boolean;
   /** the timeline's sound lanes (hits, dialogue, effects, ambience, music) are unfolded */
   sound: boolean;
+  /** the timeline's magnet: trims and splits snap to the music's beats, the recording's words and
+   * the hits (Alt does the other); off, they land on the frame */
+  magnet: boolean;
+  /** the recording's words as the cut plays them (GET /seriesmith/words), by statusKey */
+  words: Record<string, CutWord[]>;
   /** GET /seriesmith/mix of the pass open, by statusKey (fetched with its status) */
   mix: Record<string, MixResult>;
   mixError: Record<string, string>;
@@ -691,6 +696,8 @@ export function initialState(prefs: Prefs = {}): AppState {
     upscaled: prefs.upscaled ?? false,
     // the clips' waveform lane was its own toggle before the sound lanes: one who had it on gets them
     sound: prefs.sound ?? prefs.waves ?? false,
+    magnet: prefs.magnet ?? true,
+    words: {},
     mix: {},
     mixError: {},
     mixDuck: {},
@@ -784,6 +791,8 @@ export interface Prefs {
   upscaled?: boolean;
   /** the timeline's sound lanes unfolded */
   sound?: boolean;
+  /** the timeline's magnet (absent: on) */
+  magnet?: boolean;
 }
 
 type KV = Pick<Storage, "getItem" | "setItem">;
@@ -808,17 +817,19 @@ export function loadPrefs(storage: KV | null = defaultStorage()): Prefs {
       waves: typeof p.waves === "boolean" ? p.waves : undefined,
       upscaled: typeof p.upscaled === "boolean" ? p.upscaled : undefined,
       sound: typeof p.sound === "boolean" ? p.sound : undefined,
+      ...(typeof p.magnet === "boolean" ? { magnet: p.magnet } : {}),
     };
   } catch {
     return {};
   }
 }
 
-export function savePrefs(s: Pick<AppState, "ep" | "pass" | "zoom"> & { upscaled?: boolean; sound?: boolean }, storage: KV | null = defaultStorage()) {
+export function savePrefs(s: Pick<AppState, "ep" | "pass" | "zoom"> & { upscaled?: boolean; sound?: boolean; magnet?: boolean }, storage: KV | null = defaultStorage()) {
   try {
     storage?.setItem(PREFS_KEY, JSON.stringify({ ep: s.ep, pass: s.pass, zoom: s.zoom,
                                                ...(s.upscaled != null ? { upscaled: s.upscaled } : {}),
-                                               ...(s.sound != null ? { sound: s.sound } : {}) }));
+                                               ...(s.sound != null ? { sound: s.sound } : {}),
+                                               ...(s.magnet === false ? { magnet: false } : {}) }));
   } catch {
     /* private window or blocked storage: not remembering is fine */
   }
@@ -826,12 +837,12 @@ export function savePrefs(s: Pick<AppState, "ep" | "pass" | "zoom"> & { upscaled
 
 /** Save prefs whenever they change. Returns the unsubscribe. */
 export function persistPrefs(st: Store<AppState>, storage: KV | null = defaultStorage()): () => void {
-  let last = { ep: st.get().ep, pass: st.get().pass, zoom: st.get().zoom, upscaled: st.get().upscaled, sound: st.get().sound };
+  let last = { ep: st.get().ep, pass: st.get().pass, zoom: st.get().zoom, upscaled: st.get().upscaled, sound: st.get().sound, magnet: st.get().magnet };
   return st.subscribe(() => {
     const s = st.get();
     if (s.ep !== last.ep || s.pass !== last.pass || s.zoom !== last.zoom
-        || s.upscaled !== last.upscaled || s.sound !== last.sound) {
-      last = { ep: s.ep, pass: s.pass, zoom: s.zoom, upscaled: s.upscaled, sound: s.sound };
+        || s.upscaled !== last.upscaled || s.sound !== last.sound || s.magnet !== last.magnet) {
+      last = { ep: s.ep, pass: s.pass, zoom: s.zoom, upscaled: s.upscaled, sound: s.sound, magnet: s.magnet };
       savePrefs(last, storage);
     }
   });

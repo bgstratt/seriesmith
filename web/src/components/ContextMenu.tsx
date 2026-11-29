@@ -8,6 +8,9 @@ import {
 } from "../actions";
 import { frameToShot, holdFrameAfter, pickTakeFile, saveFrame } from "../takeActions";
 import { newCue } from "../cueActions";
+import { mergeWithNext, splitAtPlayhead } from "../splitActions";
+import { currentPlaylist } from "../actions";
+import { locate } from "../lib/playlist";
 import { currentMix, makeEffects, makeVoiceStems, pickSoundFile, setShotVoicesMix, toggleSound } from "../mixActions";
 import { firstOf, voicePlays, voicesOnly } from "../lib/mix";
 import { host } from "../host";
@@ -48,6 +51,8 @@ export function ContextMenu() {
   const cutSt = useApp((s) => (s.ep ? s.status[statusKey(s.ep, s.pass)] : undefined));
   // the cold open (the In the cut group's Cold open ends here): with the other hooks, before any return
   const coldOpen = useApp((s) => (s.ep ? s.coldOpen[statusKey(s.ep, s.pass)] : undefined));
+  // the Play all playhead (Split at the playhead splits the clip under it)
+  const playPos = useApp((s) => (s.viewer?.kind === "cut" ? s.cutPlay.pos : null));
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; flip: boolean; up: boolean } | null>(null);
   const { list: targets, seriesDefault } = useTargets();
@@ -117,6 +122,13 @@ export function ContextMenu() {
   const locked = !!cutShot?.cut?.locked;
   const trimmed = !!cutShot && ((cutShot.cut.trim_in ?? 0) > 0 || (cutShot.cut.trim_out ?? 0) > 0);
   const cutIdx = cutSt?.shots.findIndex((x) => x.shot === menu.shot) ?? -1;
+  // the clip under the Play all playhead (Split here splits there)
+  const underPlayhead = (() => {
+    if (playPos == null) return null;
+    const items = currentPlaylist();
+    return items[locate(items, playPos).index]?.shot ?? null;
+  })();
+  const nextInCut = cutIdx >= 0 ? cutSt?.shots.slice(cutIdx + 1).find((x) => !x.orphan) : undefined;
   // Phase 9d: what this clip plays, if not its own take's sound
   const clipAudio = audioOf(cutShot?.cut);
   const run = (fn: () => void) => () => {
@@ -421,6 +433,20 @@ export function ContextMenu() {
         onClick={run(() => void toggleOut(menu.shot))}
       >
         <i className={cutShot?.cut.out ? "pi pi-plus-circle" : "pi pi-minus-circle"} /> {cutShot?.cut.out ? "Put back in the cut" : "Leave out of the cut"}
+      </button>
+      <div className="h3-menu-sep" />
+      <button disabled={locked || underPlayhead !== menu.shot}
+        title={locked ? `${menu.shot} is locked: unlock it first`
+          : underPlayhead !== menu.shot ? `Stop the Play all playhead inside ${menu.shot} first: it splits there (Ctrl+K)`
+          : `${menu.shot} in two at the playhead: it ends there and a new shot carries on, with its cast and place; a picked take is cut in two, so both keep the picture. The magnet snaps it to a beat, a word or a hit (Ctrl+K; Alt the other way). Ctrl+Z undoes it`}
+        onClick={run(() => void splitAtPlayhead())}>
+        <i className="pi pi-arrows-v" /> Split at the playhead
+      </button>
+      <button disabled={locked || !nextInCut || !!nextInCut.cut.locked}
+        title={!nextInCut ? `${menu.shot} is the cut's last shot` : locked || nextInCut.cut.locked ? "A locked clip can't be merged: unlock it first"
+          : `${menu.shot} and ${nextInCut.shot} as one shot, ${menu.shot}'s: its action and cast stay, ${nextInCut.shot}'s lines join it; with both rendered, its take is the two joined. Ctrl+Z undoes it`}
+        onClick={run(() => void mergeWithNext(menu.shot))}>
+        <i className="pi pi-link" /> Merge with {nextInCut?.shot ?? "the next"}
       </button>
       <div className="h3-menu-sep" />
       <button disabled={locked || cutIdx <= 0} title="Alt+← in the timeline" onClick={run(() => void nudgeClip(menu.shot, -1))}>
