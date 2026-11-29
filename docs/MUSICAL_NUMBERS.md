@@ -66,9 +66,10 @@ in the cue window (POST /seriesmith/cue/number, number.py) does the setting up:
   three-second shots written up front wouldn't fit what the person sees when they watch it; a shot
   per section is the length people think of a song in, and Split (docs/SPLITTING.md) cuts them up
   while it plays.
-- **Each section's length** is its share of the take by its bars, from the take's measured
-  downbeat: a take seldom keeps the plan's length (MiniMax Music 3's Night Fishing ran about 3 s a
-  bar against 2.14 planned), and align puts every shot on the song anyway.
+- **Each section's window** (`audio:`) is its share of the take by its bars, from the take's
+  measured downbeat: a take seldom keeps the plan's length (MiniMax Music 3's Night Fishing ran
+  about 3 s a bar against 2.14 planned), and align puts every shot on the song anyway. Written as
+  a window, not a `dur:`, so the number builds as it's made (a dub needs a window) and opens built.
 - **Aligned at once** from the vocal stem (the stem made first, on local ComfyUI), unless unticked:
   align fills the instrumental sections' shots between the sung ones.
 

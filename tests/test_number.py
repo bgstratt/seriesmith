@@ -83,6 +83,9 @@ class NumberRouteTest(ApiTest):
         self.assertEqual(text.count("target: hold"), 3)
         self.assertIn("// section: verse\n## sh020\ntarget: hold\n", text)
         self.assertIn(f"{self.singer.upper()} (singing): Rain all night\n", text)
+        self.assertRegex(text, r"## sh010\ntarget: hold\naudio: 0\.000-\d+\.\d{3}\n")   # a window to start, so it builds
+        self.assertTrue(got["build"]["ok"], got["build"])
+        self.assertTrue(os.path.isfile(os.path.join(ep, "shotlist", "shotlist_proxy.json")))
         self.assertEqual([s["name"] for s in got["sections"]], ["intro", "verse", "outro"])
         self.assertAlmostEqual(sum(s["seconds"] for s in got["sections"]), 24.0, places=1)
         # a second one of that name is refused

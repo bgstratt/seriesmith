@@ -1253,10 +1253,11 @@ a new episode `<name>` beside this one (as `POST /seriesmith/episode/new` makes 
 `audio/song.wav` and `audio/song_full.wav` are the take; its series config is this episode's
 with `audio` set for a music video (`source_track` on `audio/song.wav`, `default_policy: dub`,
 `retention: fully_copy`, `dub_from: vocals`); its script one sequence in `place` with a held
-stand-in (`target: hold`) per section of the cue, under a `// section:` comment, each as long as
-its share of the take by its bars, its lyrics as `singer`'s sung lines. Nothing is aligned or
-rendered: align from the vocal stem is the next step. Answers `{"ep", "name", "shots", "sections":
-[{"name", "start", "seconds"}], "recording", "seconds", "check"}`. 400 for a take that isn't
+stand-in (`target: hold`) per section of the cue, under a `// section:` comment, each with its
+share of the take by its bars as its `audio:` window (so it builds before align has run), its
+lyrics as `singer`'s sung lines; then it's built. Nothing is aligned or rendered: align from the
+vocal stem is the next step, and writes the real windows. Answers `{"ep", "name", "shots",
+"sections": [{"name", "start", "seconds"}], "recording", "seconds", "check", "build"}`. 400 for a take that isn't
 finished, a singer who isn't a character, a place that isn't a location, a sung cue with no singer,
 or a name that isn't a folder name; 409 when the folder is already there.
 

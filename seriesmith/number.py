@@ -13,8 +13,9 @@ The number gets:
   fully_copy`), dubbed from its vocal stem (`dub_from: vocals`: so a model mouths the singing, not the
   band);
 - a script with one sequence in `place` and a held stand-in (`target: hold`) per section of the cue,
-  named in a `// section:` comment, as long as the section plays in the take (from its measured
-  downbeat and the plan's bars), each with its lyrics as `singer`'s sung lines.
+  named in a `// section:` comment, each with its share of the take by its bars as its `audio:`
+  window (so it builds before align has run: a dub needs one) and its lyrics as `singer`'s sung
+  lines; built once it's written.
 
 Align (from the vocal stem) then gives every shot its window on the song, and the shots are split
 where the picture should change (docs/SPLITTING.md). Nothing here renders.
@@ -84,7 +85,8 @@ def script(name: str, title: str, label: str, cid: str, take: int, place: str, s
            f"// A number: {label}, the songbook's cue {cid} take t{take:02d} as the recording ({SONG}).",
            "// A held stand-in per section to start. Align (the Recording window, from the vocal stem) puts",
            "// each shot on the song; then split them where the picture should change and give each its",
-           "// cast and action (docs/SPLITTING.md).",
+           "// cast and action (docs/SPLITTING.md). Until align runs, each shot's window is its section's",
+           "// share of the take by its bars.",
            "", f"# sq01  {place}", ""]
     for i, (sec, (a, b)) in enumerate(zip(sections, times)):
         lines = [ln.strip() for ln in (sec.get("lyrics") or "").splitlines() if ln.strip()]
@@ -94,7 +96,9 @@ def script(name: str, title: str, label: str, cid: str, take: int, place: str, s
         out.append("target: hold")
         if lines and singer:
             out.append(f"who: {singer}")
-        out.append(f"dur: {_secs(max(MIN_SECONDS, b - a))}")
+        # its place in the take as its window to start, so the number builds before align has run
+        # (a dub needs one); align writes the real ones over them
+        out.append(f"audio: {a:.3f}-{max(b, a + MIN_SECONDS):.3f}")
         out.append(f"Stand-in: the {sname}.")
         if singer:
             out += [f"{_speaker(singer)} (singing): {ln}" for ln in lines]
@@ -150,7 +154,9 @@ def make(songbook: str, cid: str, take: int, name: str, singer: str | None, plac
         F.copy(paths["wav"], os.path.join(ep, *SONG_FULL.split("/")))
     except OSError as e:
         raise NumberError(f"the number is made, but its recording couldn't be copied in: {e}") from None
-    return {"ep": ep, "name": os.path.basename(ep), "shots": len(times), "sections":
+    from seriesmith import edit as E
+    build = E.build_episode(ep)                       # so it opens built, its shotlists there
+    return {"ep": ep, "name": os.path.basename(ep), "shots": len(times), "build": build, "sections":
             [{"name": s.get("name"), "start": round(a, 2), "seconds": round(b - a, 2)}
              for s, (a, b) in zip(sections or [{}], times)],
             "recording": SONG, "seconds": round(seconds, 2), "check": made.get("check")}
