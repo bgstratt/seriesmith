@@ -2761,6 +2761,39 @@ export interface Anchor {
   frame: number;
 }
 
+/** A word of the recording as the cut plays it (GET /seriesmith/words): drawn on the hits lane,
+ * never saved in the mix. */
+export interface CutWord {
+  word: string;
+  at: Anchor;
+  end: Anchor;
+  /** where the script's timing puts it: nothing has been heard in the shot yet */
+  script?: boolean;
+}
+
+/** POST /seriesmith/shot/split: the shot in two (docs/SPLITTING.md). */
+export interface SplitAnswer {
+  made: string;
+  lines: number;
+  lines_moved: number;
+  /** by pass: the take cut from, and each side's new take */
+  takes: Partial<Record<Pass, { from: number; left: number; right: number }>>;
+  note: string;
+  undo: string;
+  hash: string;
+}
+
+/** POST /seriesmith/shot/merge: the shot and the one after it as one. */
+export interface MergeAnswer {
+  merged: string;
+  gone: string;
+  takes: Partial<Record<Pass, { take: number; from: number[] }>>;
+  /** the second shot's own action, gone with it ("" for a split's copy) */
+  dropped: string;
+  undo: string;
+  hash: string;
+}
+
 /** A track's fader (dB), mute, solo, and how far it dips under speech (not dialogue). */
 export interface MixTrackSettings {
   gain_db?: number;

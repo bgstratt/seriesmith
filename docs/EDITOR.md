@@ -461,7 +461,7 @@ groups that open beside the menu when you hover them.
 | **Make final from draft (1080p)…** | A Seedance proxy draft's final, exactly as drawn (paid; see **Finals from drafts**) |
 | **Cancel this render** | Stop a queued or running take |
 | **Upscale and post ›** | **Upscale (2x)…**, **Keep upscale**, **Remove upscale**: the take's upscale (see **Finishing**; a kept one is left alone by Master). **Post-process…**, **Remove post**: finish the upscale |
-| **In the cut ›** | **Flag to come back to** (see **Flagging clips**); **Mark for faces** (see **Marking clips for faces**); **Lock in the cut** (it can't be moved, trimmed or re-picked); **Leave out of the cut** (it keeps its place in the script and its takes; Export, Play all and Master skip it); **Move left / right in the cut** (`Alt+←` / `Alt+→`); **Clear trims**; **Cold open ends here** (every shot from the cut's first through this one plays before the opening titles: written into the script as `cold_open:`, the old one kept in `_history`; each cold-open clip carries a **Cold open** band and the last an **▸ Opening** marker; a band turns red, with a **Cold open** badge in the timeline's head, when a marked shot plays after one that isn't, and an **across the opening** badge says music crosses the break) and **No cold open** ([TITLES_GUIDE.md](TITLES_GUIDE.md)) |
+| **In the cut ›** | **Flag to come back to** (see **Flagging clips**); **Mark for faces** (see **Marking clips for faces**); **Lock in the cut** (it can't be moved, trimmed or re-picked); **Leave out of the cut** (it keeps its place in the script and its takes; Export, Play all and Master skip it); **Split at the playhead** (`Ctrl+K`) and **Merge with** the next shot (see [Splitting and merging shots](#splitting-and-merging-shots)); **Move left / right in the cut** (`Alt+←` / `Alt+→`); **Clear trims**; **Cold open ends here** (every shot from the cut's first through this one plays before the opening titles: written into the script as `cold_open:`, the old one kept in `_history`; each cold-open clip carries a **Cold open** band and the last an **▸ Opening** marker; a band turns red, with a **Cold open** badge in the timeline's head, when a marked shot plays after one that isn't, and an **across the opening** badge says music crosses the break) and **No cold open** ([TITLES_GUIDE.md](TITLES_GUIDE.md)) |
 | **Fades and dissolve ›** | **Fade in from black**, **Fade out to black**, **Dissolve from the clip before**: each on at 12 frames, or off (see **Fades and dissolves**) |
 | **Colour ›** | **Match the sequence to this by** skin, frame or luma (see **A clip's colour**) |
 | **Frames ›** | **Use previous shot's last frame as first frame** (continuity: chain this shot onto the one before); **Use this frame as the next shot's first frame** (the same, pushed forward); **Use this frame as another shot's keyframe…** (any shot you name, its first frame, or its last with `last` after the id: `sh5012 last`); **Save this frame as a picture** (a PNG kept in the episode's `refs\stills\`, its path copied for a `first:` or `last:` line, and downloaded); **Hold this frame after it…** (a freeze frame); **Character or place from this frame…** (in the viewer, at a frame); **Generate first frame** / **Clear keyframe** (make or drop its opening still) |
@@ -1521,6 +1521,8 @@ The cut as an editable track, along the bottom of the page.
   Either edge snaps the cut at the clip's end (a head trim moves it too), to the music that
   stays put while you drag: music anchored to an earlier clip, or to this one when you trim
   its tail.
+  The **magnet** in the timeline's head turns that snapping off and on (on by default); with it
+  off, Alt snaps.
 - **Drop a take from the gallery, or a video file**, onto a clip (that shot's take) or between
   two (a new shot there): [Takes from outside](#takes-from-outside). **Drop a picture** (png,
   jpg, webp) onto a clip or a shot's row and it's that shot's first keyframe, live at once,
@@ -1999,6 +2001,7 @@ These work while the timeline or Play all has focus, and never while you are typ
 | `Space` | Play / pause the cut |
 | `J` `K` `L` | Shuttle back / pause / forward |
 | `I` `O` | Trim the head or tail at the playhead |
+| `Ctrl+K` | Split the clip at the playhead in two shots (`Ctrl+Alt+K`: the magnet the other way) |
 | `N` | Note what is wrong with the clip (the one on screen in Play all) |
 | `M` | Flag or unflag the clip to come back to (the one on screen in Play all) |
 | `Shift+M` | Go to the next flagged clip |
@@ -2013,6 +2016,48 @@ These work while the timeline or Play all has focus, and never while you are typ
 | `[` `]` | The hit before / the next, in the spotting sheet |
 | `Escape` | Close a menu, or cancel a drag |
 | `Ctrl+S` | Save, in the Script and Series config windows |
+
+
+### Splitting and merging shots
+
+A shot that should be two is split where it plays, and two that should be one are merged: the
+script is written for you ([SPLITTING.md](SPLITTING.md) is the design).
+
+- **Split** (`Ctrl+K`, the split button in the timeline's head, or the clip's menu ▸ In the cut
+  ▸ **Split at the playhead**): stop Play all where the shot should change. The shot ends there
+  and a new one carries on for the rest of its time, straight after it, with its cast, place,
+  size and sound. Its action is the first one's under a `// split from` comment: give it its own
+  in Edit shot (`seriesmith check` warns about two shots in a row with the same action, a jump
+  cut).
+- **Where it lands.** With the **magnet** on (the paperclip in the timeline's head), a split
+  snaps to the nearest beat or downbeat of the music, the start of a word of the recording, or a
+  hit, within a quarter of a second; the message says which. Hold **Alt** for the frame the
+  playhead is on (with the magnet off, Alt snaps).
+- **Its lines.** Each line goes to the side it's heard on (the recording's words, or the take's
+  own), and a line sung or said across the split is divided at a word. A shot with nothing heard
+  divides them where the script's timing puts them (the grey words), and the message says so:
+  check them once it's rendered.
+- **Its take.** A rendered shot keeps its picture: the take the cut plays is cut in two, each
+  half the next take of its side, picked. Cut takes are never stale, so rendering the stale
+  shots doesn't redo them; render either side again when you want it new. The whole take stays
+  in the first shot's takes. A cut take upscales by the pixel methods or SeedVR2.
+- **Its window and the mix.** Each side gets its part of the shot's window on the recording, so
+  nothing needs aligning again; hits, music, volume points and duck regions past the split move
+  to the new shot and stay where they were.
+- **The words.** The hits lane shows the shots' words under the hits, each where it starts
+  (written out where there's room). In the text's own colour, the words heard: in an episode on
+  a recording, the recording's; in a shot whose model spoke its lines (generate, clone), its
+  take's own, as the take checks heard them. In grey italics, where the script's timing puts a
+  shot's lines while nothing in it has been heard (not rendered yet, or a take not checked): an
+  estimate, the speech pace `seriesmith check` uses, until the model times them. The hits keep
+  their colours. Words aren't hits: the cue window and the score draft don't see them.
+  Right-click one ▸ **Split before** it.
+- **Merge** (the clip's menu ▸ In the cut ▸ **Merge with** the next shot): the two become the
+  first, as long as both, its action and cast kept and the second's lines added to its own (a
+  line a split divided is one again). It asks first when the second had an action of its own.
+  With both rendered, its take is the two joined, so the cut plays as it did until you render it
+  as one. Not across a sequence or a beat, and only shots that follow each other in the script.
+- `Ctrl+Z` undoes a split or a merge, in turn with the cut's and the mix's edits.
 
 ## Where it all lands
 

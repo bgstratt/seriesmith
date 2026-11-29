@@ -28,7 +28,7 @@ import type {
   PromoteHashes, PromotePlan, PromoteResult, ShotPreview, SourceCheck, SourceDoc, SourceFile, SourceHash, SourceSaveRequest, SourceSaveResult, OwnerTake, PresetList, RelightRequest, RelightResult,
   LookPreset, OwnPresetRequest, PresetPictureSource, RelightPreset, ImportedShotTake, TakeCopyRequest, TakeImportRequest, TakeUploadRequest,
   AmbienceBed, FxShot, FxShotSummary, DubSources, ShotSound, Mix, MixResult, CuePreset, CueResult, CueSpec, CueSummary, CueTake, ColdOpenState, TitlesInfo, FontsInfo, SoundKind, SoundListing, SoundTakeDetail,
-  ScoreDraftResult,
+  ScoreDraftResult, CutWord, SplitAnswer, MergeAnswer,
 } from "./types";
 import { comboChoices } from "./lib/targets";
 import type { McpLaunch } from "./lib/mcpSetup";
@@ -390,6 +390,11 @@ export interface Api {
   /** PUT /seriesmith/cold-open: the cold open marked in the script as the cut has it, every shot up to `end`
    * (null: none); a history copy of the script kept, and rebuilt. */
   putColdOpen?(ep: string, pass: Pass, end: string | null): Promise<ColdOpenState & { changed: boolean }>;
+  /** docs/SPLITTING.md: a shot in two at a frame of its take, two merged, either undone */
+  splitShot?(req: { ep: string; pass: Pass; shot: string; frame: number; base_hash: string }): Promise<SplitAnswer>;
+  mergeShot?(req: { ep: string; pass: Pass; shot: string; base_hash: string; next?: string }): Promise<MergeAnswer>;
+  splitUndo?(req: { ep: string; token: string; redo?: boolean }): Promise<SplitAnswer | MergeAnswer | { undone: string }>;
+  words?(ep: string, pass: Pass): Promise<{ words: CutWord[] }>;
   /** GET /seriesmith/cues: the episode's music cues, each its spec and take counts; with
    * `pass`, each planned against that pass's cut too (its tempo, the take in the mix, what's stale). */
   cues(ep: string, pass?: Pass): Promise<{ cues: CueSummary[]; unreadable?: { id: string; error: string }[] }>;
@@ -956,6 +961,10 @@ export function createHttpApi(t: Transport): Api {
     },
     soundTake: (ep, pass, kind, id, take) => get<SoundTakeDetail>(`/seriesmith/sound/gallery/take?${qs({ ep, pass, kind, id, take: String(take) })}`),
     putColdOpen: (ep, pass, end) => call("PUT", "/seriesmith/cold-open", { ep, pass, end }),
+    splitShot: (req) => call("POST", "/seriesmith/shot/split", req),
+    mergeShot: (req) => call("POST", "/seriesmith/shot/merge", req),
+    splitUndo: (req) => call("POST", "/seriesmith/shot/split/undo", req),
+    words: (ep, pass) => get<{ words: CutWord[] }>(`/seriesmith/words?${qs({ ep, pass })}`),
     cues: async (ep, pass) => {
       const r = await get<Partial<{ cues: CueSummary[]; unreadable: { id: string; error: string }[] }>>(`/seriesmith/cues?${qs(pass ? { ep, pass } : { ep })}`);
       return { cues: Array.isArray(r?.cues) ? r.cues : [], unreadable: Array.isArray(r?.unreadable) ? r.unreadable : [] };

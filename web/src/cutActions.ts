@@ -59,6 +59,21 @@ export function setMixUndo(fn: MixUndo | null) {
   mixUndo = fn;
 }
 
+/** How a split or merge is undone or redone (splitActions sets it): the new token, or null. */
+type SplitUndo = (ep: string, pass: Pass, token: string, dir: "undo" | "redo", what: string) => Promise<string | null>;
+let splitUndo: SplitUndo | null = null;
+
+export function setSplitUndo(fn: SplitUndo | null) {
+  splitUndo = fn;
+}
+
+/** Ctrl+K: split at the playhead (splitActions sets it; Alt: the magnet the other way). */
+let splitHere: ((altKey: boolean) => void) | null = null;
+
+export function setSplitHere(fn: ((altKey: boolean) => void) | null) {
+  splitHere = fn;
+}
+
 /** For tests: forget every stack. */
 export function resetCutHistory() {
   stacks.clear();
@@ -157,7 +172,12 @@ async function step(dir: "undo" | "redo"): Promise<boolean> {
   }
   syncUndo(c.ep, c.pass);
   let ok: boolean;
-  if (edit.mix) {
+  if (edit.split) {
+    await cutSettled();
+    const token = splitUndo ? await splitUndo(c.ep, c.pass, edit.split.token, dir, `${dir} ${edit.label.toLowerCase()}`) : null;
+    ok = token != null;
+    if (token) edit.split.token = token;
+  } else if (edit.mix) {
     ok = !!mixUndo && (await mixUndo(c.ep, c.pass, dir === "undo" ? edit.mix.before : edit.mix.after, `${dir} ${edit.label.toLowerCase()}`));
   } else {
     const entries = applyEdit(entriesOf(c.st), edit, dir);
@@ -713,6 +733,10 @@ export function cutKey(e: KeyLike): boolean {
   if (mod && !e.altKey && (k === "z" || k === "y")) {
     if (k === "y" || e.shiftKey) void redoCut();
     else void undoCut();
+    return true;
+  }
+  if (mod && !e.shiftKey && k === "k") {
+    if (!e.repeat) splitHere?.(e.altKey);
     return true;
   }
   if (e.altKey && !mod && (k === "ArrowLeft" || k === "ArrowRight")) {

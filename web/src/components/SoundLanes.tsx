@@ -66,7 +66,8 @@ import { loadCues, newCue, openCue } from "../cueActions";
 import { cueTitle } from "../lib/cue";
 import { statusKey, store, useApp } from "../store";
 import { openSpotting } from "../spotActions";
-import type { Anchor, CueKind, EpisodeStatus, FxShot, FxTake, HitKind, Mix, MixBed, MixFx, MixHit, MixItem, MixPoint, MixRegion, MixTrack, MixVoices, TrackKind } from "../types";
+import { splitBeforeWord } from "../splitActions";
+import type { Anchor, CutWord, CueKind, EpisodeStatus, FxShot, FxTake, HitKind, Mix, MixBed, MixFx, MixHit, MixItem, MixPoint, MixRegion, MixTrack, MixVoices, TrackKind } from "../types";
 import { trackPointer } from "./hooks";
 import { PeaksCanvas, WaveLane, usePeaks, useSeen } from "./Waveform";
 
@@ -138,6 +139,8 @@ type BedPop = { bed: MixBed; x: number; y: number };
 type FxPop = { fx: MixFx; x: number; y: number };
 /** A duck region's menu (`i`: its index in the mix's regions), at the pointer. */
 type RegionPop = { i: number; x: number; y: number };
+/** A word's right-click: the word, and where. */
+type WordPop = { w: CutWord; x: number; y: number };
 
 /** The lane menu (a new cue), at the pointer: `at` where it was asked. */
 /** A lane's right-click: where, the lane (null: the hits lane) and the anchor under it. */
@@ -167,6 +170,9 @@ export const SoundLanes = memo(function SoundLanes({ ep, st, other, items, inner
   const [fxPop, setFxPop] = useState<FxPop | null>(null);
   const [trackPop, setTrackPop] = useState<TrackPop | null>(null);
   const [regionPop, setRegionPop] = useState<RegionPop | null>(null);
+  const [wordPop, setWordPop] = useState<WordPop | null>(null);
+  // the words heard (GET /seriesmith/words: the recording's, else each take's own): grey ticks along the hits lane, to cut by
+  const words = useApp((s) => s.words[statusKey(ep, s.pass)]);
   const suppress = useRef(false);
   // the episode's cues: which music blocks open the cue window (fetched again with the mix)
   const cueIds = useApp((s) => s.cues[ep]?.map((c) => `${c.spec.id}:${c.spec.kind ?? "score"}`).join(" ") ?? "");
@@ -507,6 +513,11 @@ export const SoundLanes = memo(function SoundLanes({ ep, st, other, items, inner
     const t = anchorTime(items, h.at, fps);
     return { h, x: t == null ? null : timeX(lay, t) };
   });
+  // each word's x, and whether there's room for it written out before the next one
+  const wordXs = (words ?? []).flatMap((w) => {
+    const t = anchorTime(items, w.at, fps);
+    return t == null ? [] : [{ w, x: timeX(lay, t) }];
+  }).map((p, i, all) => ({ ...p, room: (all[i + 1]?.x ?? Infinity) - p.x }));
   // the lanes: the mix's tracks (the one being dragged onto shows the block there)
   const lanes = trackList(mix);
   const soloed = lanes.some((t) => trackState(res, t.id).solo);
@@ -559,6 +570,22 @@ export const SoundLanes = memo(function SoundLanes({ ep, st, other, items, inner
             <div className={`h3-snd-region-edge h3-snd-region-${regionMode(r)}`} style={{ left: x1 - 3 }} data-region-edge={`${i}:to`} title="Drag: where the duck region ends (Esc cancels)"
               onPointerDown={(e) => onRegionEdgeDown(e, i, "to")} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} />
           </Fragment>
+        ))}
+        {wordXs.map(({ w, x, room }, i) => (
+          <div key={`w${i}`} className={`h3-snd-word${w.script ? " h3-snd-word-script" : ""}`} style={{ left: x, maxWidth: Math.max(2, room - 2) }}
+            title={w.script
+              ? `“${w.word}” · ${w.at.shot} frame ${w.at.frame}: where the script's timing puts it (grey: nothing heard in ${w.at.shot} yet; the model times it when it renders)
+right-click: split before this word`
+              : `“${w.word}” · ${w.at.shot} frame ${w.at.frame}: heard (the recording's, or the take's own), to cut by (not hits)
+right-click: split before this word`}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setWordPop({ w, x: e.clientX, y: e.clientY });
+            }}>
+            {room > w.word.length * 5 + 6 ? w.word : ""}
+          </div>
         ))}
         {hitXs.map(({ h, x }) => x != null && (
           <div key={h.id} className={`h3-snd-hit h3-hit-${h.kind ?? "accent"}${h.must === false ? " h3-hit-may" : ""}${drag?.what === "hit" && drag.id === h.id ? " h3-on" : ""}`}
@@ -690,11 +717,50 @@ export const SoundLanes = memo(function SoundLanes({ ep, st, other, items, inner
         <RegionMenu key={`${regionPop.i}:${regionPop.x}:${regionPop.y}`} pop={regionPop} region={res.mix.regions[regionPop.i]} onClose={() => setRegionPop(null)} />
       )}
       {bedPop && <BedMenu pop={bedPop} mix={res?.mix ?? {}} onClose={() => setBedPop(null)} />}
+      {wordPop && <WordMenu pop={wordPop} onClose={() => setWordPop(null)} />}
       {fxPop && <FxMenu ep={ep} pop={fxPop} mix={res?.mix ?? {}} onClose={() => setFxPop(null)} />}
       {trackPop && <TrackMenu pop={trackPop} mix={res?.mix ?? {}} voices={res?.voices} onClose={() => setTrackPop(null)} />}
     </div>
   );
 });
+
+/** A word's menu: split the shot right before it. */
+function WordMenu({ pop, onClose }: { pop: WordPop; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: pop.x, top: pop.y });
+  useLayoutEffect(() => {
+    const r = ref.current?.getBoundingClientRect();
+    if (r) setPos(onScreen(pop.x, pop.y, r));
+  }, [pop]);
+  useEffect(() => {
+    const down = (e: Event) => ref.current && !ref.current.contains(e.target as Node) && onClose();
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("keydown", key, true);
+    };
+  }, [onClose]);
+  const { w } = pop;
+  return (
+    <div ref={ref} className="h3-menu h3-snd-pop" style={pos} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+      <div className="h3-menu-head">“{w.word}” · {w.at.shot} frame {w.at.frame}</div>
+      <button disabled={w.at.frame < 1}
+        title={w.at.frame < 1 ? `“${w.word}” is where ${w.at.shot} starts already` : `${w.at.shot} in two right before “${w.word}”: the lines from here go to the new shot; a picked take is cut in two. Ctrl+Z undoes it`}
+        onClick={() => {
+          onClose();
+          void splitBeforeWord(w);
+        }}>
+        <i className="pi pi-arrows-v" /> Split before “{w.word}”
+      </button>
+    </div>
+  );
+}
 
 /** the closest ticks are drawn: beats closer than this (px) leave only the downbeats, downbeats closer leave none */
 const TICK_GAP = 5;

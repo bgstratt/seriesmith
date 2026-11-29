@@ -198,6 +198,7 @@ def story_warnings(story: ir.Episode, series_cfg: dict | None = None) -> list[st
                 f"location an angle per speaker and name it with `plate:`.")
     out += jump_cuts(story, person, name)
     out += appearing_cuts(story, person, name)
+    out += same_action(story)
     out += recurring_extras(story)
     out += uncropped_warnings(story, series_cfg or {})
     out += undescribed_warnings(story, series_cfg or {})
@@ -466,6 +467,18 @@ def uncropped(story: ir.Episode, series_cfg: dict) -> dict[str, list[tuple[str, 
             if not e.get("plate") or e.get("crop") is not None or e.get("framing") in ("medium", "close"):
                 continue
             out.setdefault(lid, []).append((sh.id, size))
+    return out
+
+
+def same_action(story: ir.Episode) -> list[str]:
+    """Two shots in a row with the same action word for word: a split's copy not yet given its
+    own (docs/SPLITTING.md), which renders the same shot twice, a jump cut."""
+    out = []
+    for sq in story.sequences:
+        for a, b in zip(sq.shots, sq.shots[1:]):
+            if a.action.strip() and " ".join(a.action.split()) == " ".join(b.action.split()):
+                out.append(f"{a.id} and {b.id} have the same action, so they render as the same "
+                           f"shot twice and cut as a jump: give {b.id} its own.")
     return out
 
 

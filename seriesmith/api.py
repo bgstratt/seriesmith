@@ -3614,6 +3614,69 @@ def post_storyboard_edit(ctx: Context, body):
 
 
 @handler
+def post_shot_split(ctx: Context, body):
+    """A shot in two at a frame of its take (splitshot.split, docs/SPLITTING.md): `{ep, pass, shot,
+    frame, base_hash}`; the script, the picked takes (a razor through them), cut.json and mix.json.
+    409 when the script changed since `base_hash`."""
+    from seriesmith import splitshot as SS
+    body = body_dict(body)
+    ep = check_ep(ctx, body.get("ep"))
+    pass_ = check_pass(body.get("pass"))
+    shot = check_shot(body.get("shot"))
+    base_hash = body.get("base_hash")
+    if not isinstance(base_hash, str) or not base_hash:
+        raise ApiError(400, "base_hash is required: the script's hash the split was asked at")
+    got = SS.split(ep, pass_, shot, body.get("frame"), base_hash)
+    episode_event(ctx, ep)
+    return 200, got
+
+
+@handler
+def post_shot_merge(ctx: Context, body):
+    """A shot and the one after it as one (splitshot.merge): `{ep, pass, shot, base_hash, next?}`
+    (`next`: the shot the merge expects after it; 400 when the script's is another)."""
+    from seriesmith import splitshot as SS
+    body = body_dict(body)
+    ep = check_ep(ctx, body.get("ep"))
+    pass_ = check_pass(body.get("pass"))
+    shot = check_shot(body.get("shot"))
+    base_hash = body.get("base_hash")
+    if not isinstance(base_hash, str) or not base_hash:
+        raise ApiError(400, "base_hash is required: the script's hash the merge was asked at")
+    nxt = body.get("next")
+    if nxt is not None:
+        nxt = check_shot(nxt)
+    got = SS.merge(ep, pass_, shot, base_hash, nxt)
+    episode_event(ctx, ep)
+    return 200, got
+
+
+@handler
+def post_shot_split_undo(ctx: Context, body):
+    """A split or a merge undone (`{ep, token, redo?}`): the script, cut.json and mix.json as they
+    were; with `redo`, made again (a new token). 409 when the script changed since."""
+    from seriesmith import splitshot as SS
+    body = body_dict(body)
+    ep = check_ep(ctx, body.get("ep"))
+    token = body.get("token")
+    if not isinstance(token, str):
+        raise ApiError(400, "token is the split's or merge's `undo`")
+    got = SS.redo(ep, token) if body.get("redo") is True else SS.undo(ep, token)
+    episode_event(ctx, ep)
+    return 200, got
+
+
+@handler
+def get_words(ctx: Context, query: dict):
+    """The recording's words as the pass's cut plays them (splitshot.words): `{words: [{word,
+    at: {shot, frame}, end: {shot, frame}}]}`, empty when nothing has been heard."""
+    from seriesmith import splitshot as SS
+    ep = check_ep(ctx, query.get("ep"))
+    pass_ = check_pass(query.get("pass"))
+    return 200, {"words": SS.words(ep, pass_)}
+
+
+@handler
 def post_storyboard_sketch(ctx: Context, body):
     """First frames for shots on the board, from each shot's action and refs on the keyframe image
     model (refs.keyframe_target). Body {ep, shots, backend?}. A shot that already has a picture is
@@ -7475,6 +7538,10 @@ ROUTES = [
     ("GET", "/seriesmith/storyboard", get_storyboard, "query"),
     ("POST", "/seriesmith/storyboard/edit", post_storyboard_edit, "body"),
     ("POST", "/seriesmith/storyboard/sketch", post_storyboard_sketch, "body"),
+    ("POST", "/seriesmith/shot/split", post_shot_split, "body"),
+    ("POST", "/seriesmith/shot/merge", post_shot_merge, "body"),
+    ("POST", "/seriesmith/shot/split/undo", post_shot_split_undo, "body"),
+    ("GET", "/seriesmith/words", get_words, "query"),
     ("POST", "/seriesmith/cue/comp", post_cue_comp, "body"),
     ("POST", "/seriesmith/cue/repaint", post_cue_repaint, "body"),
     ("GET", "/seriesmith/fx", get_fx, "query"),
