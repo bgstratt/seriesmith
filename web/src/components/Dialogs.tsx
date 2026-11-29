@@ -10,7 +10,8 @@ import { findTarget, isModelMismatch, isRetargeted, MODEL_MISMATCH_LABEL, modelW
 import { parseSize, sizeCheck, sizeRule, sizeText } from "../lib/size";
 import { SizePicker } from "./SizePicker";
 import { useApp } from "../store";
-import type { Pass, ShotDetail, TakeDetail, TargetList } from "../types";
+import type { Pass, ShotDetail, ShotStatus, TakeDetail, TargetList } from "../types";
+import { policyText, RETENTIONS, retentionText } from "../lib/retention";
 import { DiffView, LoraEditor, ModelSelect } from "./Fields";
 import { profileRunPatch, profilesOf } from "../lib/profiles";
 import { useSeriesConfig } from "./useSeriesConfig";
@@ -146,6 +147,29 @@ export function RedoDialog() {
       {derr && !d && <div className="h3-dialog-body"><div className="h3-note h3-note-err">{derr}</div></div>}
       {d && <RedoBody key={`${r.shot}|${r.pass}|${r.parent}`} d={d} shot={r.shot} openPass={r.pass} parent={r.parent} />}
     </Dialog>
+  );
+}
+
+/** How the take sounds, read-only: the shot's sound (Sound… or the script's policy) and, for a dub,
+ * how closely it copies its recording. Both are the shot's, set in Edit shot. */
+function SoundLine({ status }: { status: ShotStatus | undefined }) {
+  if (!status) return <span className="h3-small h3-muted">—</span>;
+  const override = status.sound?.mode;
+  const policy = override ? (override === "dub" ? (status.sound?.keep_foley === false ? "dub" : "dub_keep_foley") : override) : status.audio_policy;
+  const dubbed = policy === "dub" || policy === "dub_keep_foley";
+  // Sound… set to another policy than the build's compiles the shot again with it: its
+  // retention is then the script's, else the default for that policy
+  const rebuilt = !!override && policy !== status.audio_policy;
+  const ret = dubbed && !rebuilt ? status.audio_retention : undefined;
+  return (
+    <span className="h3-col" style={{ gap: 1 }}>
+      <span className="h3-small" title={RETENTIONS.find((r) => r.value === ret)?.about ?? ""}>
+        {policyText(policy) || "the series' default"}{override ? " (set for this shot)" : ""}
+        {ret ? <> · {retentionText(ret)}</> : null}
+        {dubbed && rebuilt ? <> · lip sync: the script's, else that sound's default</> : null}
+      </span>
+      <span className="h3-small h3-muted">the shot's: change them in Edit shot (Sound, Lip sync)</span>
+    </span>
   );
 }
 
@@ -408,6 +432,8 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
               ) : (
                 <input className="h3-in" aria-label="Steps" style={{ width: 80 }} inputMode="numeric" value={f.steps} onChange={(e) => set({ steps: e.target.value.replace(/[^\d]/g, "") })} />
               )}
+              <label>Sound</label>
+              <SoundLine status={targetStatus} />
             </div>
           </div>
 

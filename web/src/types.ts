@@ -246,6 +246,9 @@ export interface ShotStatus {
   /** the first sentence of what happens in it, as the script says it (the board) */
   action?: string;
   audio_policy: string | null;
+  /** how closely a dub copies its recording, as built (fully_copy | partially_copy | reference);
+   * absent: not dubbed */
+  audio_retention?: string;
   cut: CutInfo;
   override: { fields: string[]; stale: boolean };
   takes: TakeSummary[];

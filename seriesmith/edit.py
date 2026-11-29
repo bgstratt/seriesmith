@@ -625,6 +625,9 @@ def _episode_status(root: str, pass_: str, folder: str | None, listed: dict) -> 
             # the first sentence of what happens, as the script says it (the board)
             **({"action": actions[e.shot]} if actions.get(e.shot) else {}),
             "audio_policy": shot.get("audio_policy") if shot else None,
+            # how closely a dub copies its recording, as built (the script's
+            # `retention:`, else the series' audio.retention, else the model's for the policy)
+            **({"audio_retention": shot["audio_retention"]} if shot and shot.get("audio_retention") else {}),
             # the dub tracks it has (the Refs tab lists the shots with one), and
             # for those its lines, to read beside them
             **({"dub_tracks": n} if (n := len(T.take_numbers(root, T.PASSES[0], e.shot,
