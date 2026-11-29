@@ -3277,6 +3277,34 @@ def get_cue(ctx: Context, query: dict):
 
 
 @handler
+def post_cue_number(ctx: Context, body):
+    """A cue's finished take as a musical number (number.make, docs/MUSICAL_NUMBERS.md): `{ep, cue,
+    take, name, singer?, place, title?}`: a new episode `<name>` beside this one, the take its
+    recording, its own series config set for a music video, a held stand-in per section with its
+    lyrics as `singer`'s lines. Align (from the vocal stem) is the caller's next step. 400 for a take
+    that isn't finished, a singer or place the series config hasn't, a name that isn't a folder
+    name; 409 when the folder is already there."""
+    from seriesmith import number as NB
+    body = body_dict(body)
+    ep = check_ep(ctx, body.get("ep"))
+    spec = _cue_spec(ep, body.get("cue"))
+    n = body.get("take")
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ApiError(400, "take is a take number")
+    for k in ("name", "place"):
+        if not isinstance(body.get(k), str) or not body[k].strip():
+            raise ApiError(400, f"{k} is required")
+    for k in ("singer", "title"):
+        if body.get(k) is not None and not isinstance(body[k], str):
+            raise ApiError(400, f"{k} is text")
+    check_folder(ctx, os.path.dirname(os.path.abspath(ep)), "the show")
+    out = NB.make(ep, spec["id"], n, body["name"].strip(), (body.get("singer") or "").strip() or None,
+                  body["place"].strip(), (body.get("title") or "").strip() or None)
+    episode_event(ctx, out["ep"])
+    return 200, out
+
+
+@handler
 def post_cue_theme(ctx: Context, body):
     """A cue's finished take made a series theme: `{ep, cue, take, name, role?, words?, for?,
     everywhere?}` (`for`: the cast ids it belongs to, a character's theme; everywhere, default true: written into every episode's series config
@@ -7530,6 +7558,7 @@ ROUTES = [
     ("POST", "/seriesmith/cue/render", post_cue_render, "body"),
     ("POST", "/seriesmith/cue/pick", post_cue_pick, "body"),
     ("POST", "/seriesmith/cue/theme", post_cue_theme, "body"),
+    ("POST", "/seriesmith/cue/number", post_cue_number, "body"),
     ("POST", "/seriesmith/cue/draft", post_cue_draft, "body"),
     ("GET", "/seriesmith/structures", get_structures, "query"),
     ("POST", "/seriesmith/structures/own", post_structure_own, "body"),

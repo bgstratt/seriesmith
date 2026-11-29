@@ -47,6 +47,34 @@ had more cheaply by the joins below.
    number is exported with its stems and its `assemble --xml`, and joined in order in an NLE. A number's
    whole song, `audio/song_full.wav`, is there to lay its band intro under the act's last lines.
 
+## Made from a take (2026-11-29)
+
+Piece 2 was set up by hand: a folder beside the act, the take copied in, a series config with the
+music video's `audio`, and a script with every sung line. **Make a number…** on a song take's row
+in the cue window (POST /seriesmith/cue/number, number.py) does the setting up:
+
+- **The episode** beside the songbook, named from the cue's label, made as **New episode** makes
+  one (`source.new_episode`).
+- **The recording**: the take, as `audio/song.wav` and `audio/song_full.wav` (piece 5's whole song).
+  Cutting the band intro to about two bars before the first sung line is still by hand.
+- **Its series config**: the songbook's, with `audio` set for a music video: `source_track` on the
+  song, `default_policy: dub`, `retention: fully_copy` (the mouths follow the recording: the songs'
+  re-render of 2026-11-28 is why), `dub_from: vocals`.
+- **Its script**: one sequence in the place asked, and a held stand-in (`target: hold`) per
+  section of the cue, under a `// section:` comment, with that section's lyrics as the singer's
+  lines (one singer to start; the lines' speakers are changed in Edit shot). Thirty to eighty
+  three-second shots written up front wouldn't fit what the person sees when they watch it; a shot
+  per section is the length people think of a song in, and Split (docs/SPLITTING.md) cuts them up
+  while it plays.
+- **Each section's length** is its share of the take by its bars, from the take's measured
+  downbeat: a take seldom keeps the plan's length (MiniMax Music 3's Night Fishing ran about 3 s a
+  bar against 2.14 planned), and align puts every shot on the song anyway.
+- **Aligned at once** from the vocal stem (the stem made first, on local ComfyUI), unless unticked:
+  align fills the instrumental sections' shots between the sung ones.
+
+The singers aren't marked in the cue's lyrics: the song models take no singer per line, and who sings
+a line belongs to the number's script, which is what the voice pass works from.
+
 ## Outside seriesmith (decided 2026-11-16)
 
 seriesmith makes the song: a Song cue in the songbook, rendered on a music model that sings (MiniMax Music 3,
@@ -91,4 +119,8 @@ standalone tool already, and a take it makes comes back into seriesmith as any t
       long band intros are cut from the number (faded in at a bar line), kept whole as `audio\song_full.wav`;
       the act can carry the intro low under its last lines into the slot instead
 - [x] ~~the voice pass in seriesmith: a job~~: stays outside seriesmith, done by hand (decided 2026-11-16)
+- [x] a number made from a song take (2026-11-29): **Make a number…**, the episode, its recording and config,
+      a held shot per section with its lyrics, aligned from the vocal stem (number.py, tests/test_number.py)
+- [ ] tried on a real songbook take through the editor (the align from the stem, then splitting it)
+- [ ] the band intro cut to about two bars before the first sung line, when asked
 - [x] ~~the whole show as one cut in seriesmith~~: joined in an NLE (decided 2026-11-16; FILM.md, shelved)

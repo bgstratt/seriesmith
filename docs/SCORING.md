@@ -185,8 +185,15 @@ take lyrics). Set it top right in the inspector, with:
 - **Theme**: a melody carried from cue to cue (below: *Carrying a theme*).
 - **Tempo** in bpm (the fit may move it up to 8 % to land the hits; tick **fixed** to stop that),
   **Meter** (4/4, 3/4, 6/8, 7/8, or your own), **Key** (pick one, or leave it to the model),
-  **Style** (the sound: "romantic period strings, solo horn, no percussion"), **Tail** (seconds
-  it rings on past its out point), **Takes** per render.
+  **Style** (the sound: "romantic period strings, solo horn, no percussion"; a song's, the genre
+  and who sings it), **Tail** (seconds it rings on past its out point), **Takes** per render.
+- **Mood**: how it should feel ("tender, then hopeful"), told before the script's `music:` notes
+  of the shots under it (listed under the prompt, **From the script**). Style and Mood each hold
+  500 characters; the count under them turns red past that, and the text isn't saved until it's
+  shorter.
+- **Direction**: whether the show's score direction (the series config's `sound.score`) goes
+  before this cue's style. On for a score, off for a song unless you tick it: a song's style is
+  its own.
 
 **Start from a preset** if you don't know what to put in these: the inspector's **Preset**
 (top, "Start from a preset…") has worked examples, a score's (romantic swell, tension
@@ -238,6 +245,15 @@ whatever is picked. Each model hears it its own way:
   the tune goes. Keep the theme's tempo: a cue with a theme and no tempo of its own takes the
   theme's, and one played much faster or slower than its theme loses it (the inspector warns
   past 8 %). Length is free.
+
+**A song take as a number.** A song's finished take has **Make a number…** beside **★ Series
+theme**: a folder name (from the cue's label), who sings it, and where its first sequence is.
+It makes an episode of its own beside this one with the take as its recording, set up as a
+music video, and a held shot per section with that section's lyrics as the singer's lines.
+With **align it** ticked (the default) it's aligned from the vocal stem at once (the stem is
+made first, on local ComfyUI), so every shot lands on the song; then split the shots where the
+picture should change ([EDITOR.md](EDITOR.md#splitting-and-merging-shots)).
+[MUSICAL_NUMBERS.md](MUSICAL_NUMBERS.md#made-from-a-take) is the design.
 
 **Series themes.** A theme that runs through the show (the show's own, a character's, a
 place's) is named once in the series config and any episode's cue can carry it. Make one

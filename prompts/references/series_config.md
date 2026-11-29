@@ -272,7 +272,8 @@ optional; leave the block out for the defaults:
 ```
 
 - `score` is the series' score direction in words. It goes before each score cue's own
-  style in the music model's prompt, so write the sound of the show, not of one scene.
+  style in the music model's prompt (a song's only when the cue's Direction is ticked), so
+  write the sound of the show, not of one scene.
 - `music_model` is what score cues render on (`stable_audio3`, the default, or
   `ace_step15`); `song_model` what songs render on (`yue2`, the default, non-commercial).
   A cue given its own model in the editor keeps it.

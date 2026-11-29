@@ -18,7 +18,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { closeViewer, currentPlaylist } from "../actions";
-import { applyCuePreset, compCueTake, cueKey, deleteCue, loadCue, loadCues, pickCueTake, pinCueTheme, renderCue, repaintCueTake, saveCue } from "../cueActions";
+import { applyCuePreset, compCueTake, cueKey, deleteCue, loadCue, loadCues, makeNumber, pickCueTake, pinCueTheme, renderCue, repaintCueTake, saveCue } from "../cueActions";
 import { isTyping } from "../cutActions";
 import { api, host } from "../host";
 import {
@@ -1119,6 +1119,7 @@ function TakeRow({ ep, t, rank, g, pps, W, viewW, plan, pass, playing, onPlay, o
             {stale.length > 0 && <span className="h3-badge h3-b-stale" title={stale.join("\n")}>stale</span>}
             <span className="h3-grow" />
             <PinTheme take={t.take} />
+            {select?.spec.kind === "song" && t.status === "ok" && <MakeNumber take={t.take} label={select.spec.label ?? select.spec.id} />}
             <button className={`h3-btn${placed ? "" : " h3-primary"}`} style={{ width: "auto" }} disabled={placed}
               title={placed ? `${name} is the cue's item on the music track` : `Put ${name} on the music track of the ${pass} mix, its level fitted to the arc (breakpoints you can change on the timeline)`}
               onClick={() => void pickCueTake(t.take)}>
@@ -1177,6 +1178,68 @@ function PinTheme({ take }: { take: number }) {
           setBusy(true);
           void pinCueTheme(take, name, role || null, words.trim() || null, everywhere, cast).then((ok) => ok && setOpen(false)).finally(() => setBusy(false));
         }}>Save</button>
+      <button className="h3-btn h3-icon" title="Cancel" onClick={() => setOpen(false)}><i className="pi pi-times" /></button>
+    </span>
+  );
+}
+
+/** A folder name from a cue's label: "Song 3 Night Fishing (act 2)" -> "song_3_night_fishing_act_2". */
+export function numberName(label: string): string {
+  return label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "number";
+}
+
+/** A finished song take as a musical number (POST /seriesmith/cue/number): an episode of its own
+ * beside this one, the take its recording, a held stand-in per section with its lyrics as the
+ * singer's lines; aligned from its vocal stem at once unless unticked. */
+function MakeNumber({ take, label }: { take: number; label: string }) {
+  const ep = useApp((s) => s.ep) ?? "";
+  const sc = useSeriesConfig(ep);
+  const base = (sc.base as Record<string, unknown> | null) ?? {};
+  const subj = (base.subjects ?? {}) as Record<string, { kind?: string; of?: string; name?: string } | string>;
+  const chars = Object.entries(subj).flatMap(([id, e]) => typeof e === "object" && e && !e.of && (e.kind ?? "character") === "character" ? [[id, e.name ?? id] as const] : []);
+  const places = Object.entries((base.locations ?? {}) as Record<string, unknown>).flatMap(([id, e]) => (typeof e === "object" && e ? [id] : []));
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [singer, setSinger] = useState("");
+  const [place, setPlace] = useState("");
+  const [align, setAlign] = useState(true);
+  const [busy, setBusy] = useState(false);
+  if (!open) {
+    return (
+      <button className="h3-btn" style={{ width: "auto" }}
+        title={`Make ${tn(take)} a musical number: an episode of its own beside this one, ${tn(take)} its recording, a held shot per section with its lyrics as the singer's lines, aligned from the vocal stem. Then split the shots where the picture changes`}
+        onClick={() => {
+          setName(numberName(label));
+          setSinger(chars[0]?.[0] ?? "");
+          setPlace(places[0] ?? "");
+          setOpen(true);
+        }}>
+        <i className="pi pi-video" /> Make a number…
+      </button>
+    );
+  }
+  const bad = !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/.test(name) || !place;
+  return (
+    <span className="h3-row h3-small" style={{ gap: 4 }}>
+      <input className="h3-in h3-mono" style={{ width: 170 }} aria-label="Number's folder" autoFocus value={name}
+        title="The new episode's folder, beside this one" onChange={(e) => setName(e.target.value.trim())} />
+      <select className="h3-in" style={{ width: "auto" }} aria-label="Who sings it" value={singer} onChange={(e) => setSinger(e.target.value)}
+        title="Who sings its lines to start with: change a line's singer in Edit shot as you split">
+        {chars.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+      </select>
+      <select className="h3-in" style={{ width: "auto" }} aria-label="Where" value={place} onChange={(e) => setPlace(e.target.value)}
+        title="The place its first sequence is in">
+        {places.map((id) => <option key={id} value={id}>{id}</option>)}
+      </select>
+      <label className="h3-row" style={{ gap: 2 }} title="Align it from the vocal stem as soon as it's made (the stem is made first, on local ComfyUI), so every shot has its window on the song">
+        <input type="checkbox" checked={align} onChange={(e) => setAlign(e.target.checked)} /> align it
+      </label>
+      <button className="h3-btn h3-primary" style={{ width: "auto" }} disabled={bad || busy}
+        title={bad ? "A folder name (letters, digits, _ . -) and a place" : `Make ${name} and open it`}
+        onClick={() => {
+          setBusy(true);
+          void makeNumber(take, name, singer || null, place, align).then((ok) => ok && setOpen(false)).finally(() => setBusy(false));
+        }}>Make</button>
       <button className="h3-btn h3-icon" title="Cancel" onClick={() => setOpen(false)}><i className="pi pi-times" /></button>
     </span>
   );
@@ -1261,8 +1324,13 @@ function BarFixes({ t, bars, g, plan, placed, sel, viewW }: {
 // ---------------------------------------------------------------------------
 
 /** A text field saved a moment after typing stops (or on leaving it), not on every key. */
-function Draft({ value, onCommit, multiline, placeholder, label, rows = 3 }: {
+/** the most a cue's style or mood holds (cue.TEXT_MAX): longer is refused, so it's counted */
+export const CUE_TEXT_MAX = 500;
+
+function Draft({ value, onCommit, multiline, placeholder, label, rows = 3, max }: {
   value: string; onCommit: (v: string) => void; multiline?: boolean; placeholder?: string; label: string; rows?: number;
+  /** count the characters against this, warn past it, and keep a longer one from saving */
+  max?: number;
 }) {
   const [v, setV] = useState(value);
   const dirty = useRef(false);
@@ -1276,10 +1344,11 @@ function Draft({ value, onCommit, multiline, placeholder, label, rows = 3 }: {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (!dirty.current) return;
-    dirty.current = false;
     const l = latest.current;
+    if (max != null && l.v.replace(/\s+/g, " ").trim().length > max) return;   // said below; kept until it's short enough
+    dirty.current = false;
     if (l.v !== l.value) l.onCommit(l.v);
-  }, []);
+  }, [max]);
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
@@ -1289,9 +1358,21 @@ function Draft({ value, onCommit, multiline, placeholder, label, rows = 3 }: {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(commit, 700);
   };
-  return multiline
+  const box = multiline
     ? <textarea className="h3-in" aria-label={label} rows={rows} value={v} placeholder={placeholder} onChange={(e) => change(e.target.value)} onBlur={commit} />
     : <input className="h3-in" aria-label={label} value={v} placeholder={placeholder} onChange={(e) => change(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
+  if (max == null) return box;
+  const n = v.replace(/\s+/g, " ").trim().length;
+  const over = n > max;
+  return (
+    <span className="h3-col" style={{ gap: 2 }}>
+      {box}
+      <span className={`h3-small${over ? " h3-err" : n > max * 0.9 ? " h3-cue-offtext" : " h3-muted"}`} data-count={n}
+        title={`The model is told up to ${max} characters of it; a longer one isn't saved`}>
+        {over ? `${n} / ${max}: ${n - max} too many, not saved until it's shorter` : `${n} / ${max}`}
+      </span>
+    </span>
+  );
 }
 
 function LevelSelect({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
@@ -1501,7 +1582,19 @@ function CueInspector({ ep, pass, res, target, targets, presets, sel, sections, 
       ), "bpm asked; the fit moves it up to 8 % to put the must-hits on bar lines, unless fixed")}
       {field("Meter", <MeterPicker spec={spec} target={target} edit={edit} />, "Beats to the bar and the note a beat is; the tempo counts the beats")}
       {field("Key", <KeyPicker spec={spec} edit={edit} />)}
-      {field("Style", <Draft label="Style" multiline value={spec.style ?? ""} placeholder="romantic, solo horn for Edmund (after the series' score direction)" onCommit={(style) => edit({ style })} />)}
+      {field("Style", <Draft label="Style" multiline max={CUE_TEXT_MAX} value={spec.style ?? ""}
+        placeholder={spec.kind === "song" ? "the genre, the band, who sings: a slow country waltz, a duet for a man and a girl" : "romantic, solo horn for Edmund (after the series' score direction)"}
+        onCommit={(style) => edit({ style })} />)}
+      {field("Mood", <Draft label="Mood" multiline rows={2} max={CUE_TEXT_MAX} value={spec.mood ?? ""} placeholder="tender, then hopeful"
+        onCommit={(mood) => edit({ mood })} />,
+        "How it should feel, told to the model before the script's music: notes of the shots under it (listed below the prompt)")}
+      {field("Direction", (
+        <label className="h3-check">
+          <input type="checkbox" checked={plan?.direction_used ?? (spec.direction ?? spec.kind !== "song")}
+            onChange={(e) => edit({ direction: e.target.checked === (spec.kind !== "song") ? undefined : e.target.checked })} />
+          {" "}the show's score direction first{plan?.direction ? <span className="h3-muted">: “{plan.direction}”</span> : <span className="h3-muted"> (the series config has none: its sound.score)</span>}
+        </label>
+      ), "The series config's score direction (sound.score) before this cue's style. On for a score, off for a song by default: a song's style is its own")}
       {field("Tail", <Draft label="Tail seconds" value={String(spec.tail ?? 2)} onCommit={(t) => edit({ tail: num(t) === 2 ? undefined : num(t) })} />, "seconds after its out point, to ring out")}
       {field("Takes", <Draft label="Takes per render" value={spec.takes != null ? String(spec.takes) : ""} placeholder={String(TAKES_DEFAULT)} onCommit={(t) => edit({ takes: num(t) })} />, "how many takes a render makes (the model's preset's when empty)")}
       <div className="h3-cue-h">The fit</div>

@@ -413,6 +413,10 @@ export interface Api {
    * into the series config of this episode and (everywhere, the default) every episode beside it. */
   pinCueTheme(req: { ep: string; cue: string; take: number; name: string; role?: string | null; words?: string | null; for?: string[] | null; everywhere?: boolean }):
     Promise<{ theme: { name: string; ep: string; cue: string; take: number; role?: string; words?: string }; written: string[]; same: string[] }>;
+  /** POST /seriesmith/cue/number: a finished take as a musical number, an episode of its own beside this one
+   * (docs/MUSICAL_NUMBERS.md "Made from a take"): the take its recording, a held stand-in per section. */
+  makeNumber?(req: { ep: string; cue: string; take: number; name: string; singer?: string | null; place: string; title?: string | null }):
+    Promise<{ ep: string; name: string; shots: number; sections: { name: string; start: number; seconds: number }[]; recording: string; seconds: number }>;
   /** GET /seriesmith/structures: the story structures with a Music table, each with its beats' names. */
   structures(): Promise<{ structures: { id: string; name: string; beats: string[]; own?: boolean }[]; own_file?: string }>;
   /** POST /seriesmith/structures/own: a story structure of your own, for every show on this machine. */
@@ -978,6 +982,7 @@ export function createHttpApi(t: Transport): Api {
     renderCue: (req) => call("POST", "/seriesmith/cue/render", req),
     pickCue: (req) => call("POST", "/seriesmith/cue/pick", req),
     pinCueTheme: (req) => call("POST", "/seriesmith/cue/theme", req),
+    makeNumber: (req) => call("POST", "/seriesmith/cue/number", req),
     scoreDraft: (req) => call("POST", "/seriesmith/cue/draft", req),
     structures: () => get("/seriesmith/structures"),
     saveStructure: (req) => call("POST", "/seriesmith/structures/own", req),

@@ -3234,6 +3234,10 @@ export interface CueSpec {
   in: Anchor;
   out: Anchor;
   style?: string;
+  /** its own mood, told before the script's music: notes of the shots under it */
+  mood?: string;
+  /** the series' score direction before its style (absent: a score's yes, a song's no) */
+  direction?: boolean;
   bpm?: number;
   fixed_tempo?: boolean;
   /** beats/unit: "3/4", "6/8", "7/8", "12/8" (absent: 4/4; a bare number, the older form, is N/4) */
@@ -3365,6 +3369,8 @@ export interface CuePlan {
   alternatives?: CueTempo[];
   /** the series config's score direction (`sound.score`; "" when none), before the cue's style in the prompt */
   direction?: string;
+  /** whether it went before the style (the cue's `direction`, else a score's yes, a song's no) */
+  direction_used?: boolean;
   bars: number;
   /** seconds a bar */
   bar: number;

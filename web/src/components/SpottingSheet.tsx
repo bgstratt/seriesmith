@@ -574,7 +574,7 @@ function CueDetail({ ep, pass, res, block }: { ep: string; pass: Pass; res: CueR
             save={(patch) => void saveCueAt({ ep, pass, cue: spec.id, key: cueKey(ep, pass, spec.id) }, withSpec(spec, patch))} />
           {plan.blocked && <div className="h3-err h3-small">{plan.blocked}</div>}
           {(plan.direction || plan.notes?.length) ? <div className="h3-cue-h">Direction</div> : null}
-          {plan.direction && <div className="h3-small" title="the series config's score direction (sound.score), before every cue's style"><b>Series</b> {plan.direction}</div>}
+          {plan.direction && <div className="h3-small" title="the series config's score direction (sound.score), before each score cue's style (a song's only when its Direction is on)"><b>Series</b> {plan.direction}</div>}
           {plan.notes?.map((n) => <div key={n.shot} className="h3-small" title="the script's music: note for this shot"><b>{n.shot}</b> {n.music}</div>)}
         </>
       )}

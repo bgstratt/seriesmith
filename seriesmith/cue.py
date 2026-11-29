@@ -9,6 +9,9 @@ A cue lives in `<ep>/sound/<cue id>/`:
                  "model": null (the kind's: model_for) | "stable_audio3",
                  "in": {"shot", "frame"}, "out": {"shot", "frame"},
                  "style": "romantic, solo horn for Edmund", "bpm": 92, "fixed_tempo": false,
+                 "mood": "tender, then hopeful" (its own, before the script's music: notes),
+                 "direction": true | false (the series' score direction before its style:
+                              a score's by default, not a song's),
                  "meter": "4/4" (beats/unit: "7/8", "12/8"...; a bare 3 is 3/4),
                  "key": "D minor", "tail": 2.0,
                  "sections": [{"name": "intro", "bars": 4, "words": "solo french horn",
@@ -94,8 +97,8 @@ from seriesmith.core.ir import stable_seed
 
 SOUND_DIR = "sound"
 SPEC = "spec.json"
-SPEC_FIELDS = ("id", "kind", "label", "model", "in", "out", "style", "bpm", "fixed_tempo", "meter", "key",
-               "orchestra",
+SPEC_FIELDS = ("id", "kind", "label", "model", "in", "out", "style", "mood", "direction", "bpm", "fixed_tempo",
+               "meter", "key", "orchestra",
                "tail", "sections", "arc", "hits", "theme", "takes", "seed")
 SECTION_FIELDS = ("name", "bars", "words", "from", "to", "lyrics")
 # the orchestration grid's levels: who plays in a bar, and how much
@@ -105,6 +108,8 @@ DEFAULT_BPM = 100.0
 # what a cue is: score (underscore composed to the picture; the default) or a song (sung, its
 # sections' lyrics); each kind's default model, unless the series config's `sound` names one
 KINDS = ("score", "song")
+# the longest style or mood a cue keeps (characters): longer is refused, never cut short
+TEXT_MAX = 500
 KIND_MODEL = {"score": ("music_model", None), "song": ("song_model", "yue2")}
 # what a theme may be: a file of these (a recording, a gallery item, a take's video)
 THEME_EXTS = (".wav", ".flac", ".mp3", ".ogg", ".m4a", ".aac", ".opus", ".mp4", ".mov", ".webm", ".mkv")
@@ -166,12 +171,20 @@ def check_spec(raw) -> dict:
         out["out"] = MX.check_anchor(raw.get("out"), f"cue {cid}'s out")
     except ValueError as e:
         raise CueError(str(e)) from None
-    for k in ("label", "style", "key"):
+    for k in ("label", "style", "mood", "key"):
         if raw.get(k) is not None:
             if not isinstance(raw[k], str):
                 raise CueError(f"cue {cid}'s {k} is text")
-            if raw[k].strip():
-                out[k] = " ".join(raw[k].split())[:500]
+            text = " ".join(raw[k].split())
+            if k in ("style", "mood") and len(text) > TEXT_MAX:
+                raise CueError(f"cue {cid}'s {k} is {len(text)} characters: {TEXT_MAX} at most")
+            if text:
+                out[k] = text[:TEXT_MAX]
+    if raw.get("direction") is not None:
+        if not isinstance(raw["direction"], bool):
+            raise CueError(f"cue {cid}'s direction is true or false (the series' score direction before its style)")
+        if raw["direction"] != (kind == "score"):              # kept only when it isn't the kind's own
+            out["direction"] = raw["direction"]
     if raw.get("model") is not None:
         try:
             t = TG.load_target(raw["model"])
@@ -992,12 +1005,20 @@ def off_cut(root: str, pass_: str, spec: dict, shots: list[str]) -> str:
     return f"cue {spec['id']}: " + "; ".join(said)
 
 
+def uses_direction(spec: dict) -> bool:
+    """Whether the series config's score direction (`sound.score`) goes before a cue's style: its
+    `direction`, else a score's yes and a song's no (a song's style is its own: a singer, a genre)."""
+    d = spec.get("direction")
+    return d if isinstance(d, bool) else spec.get("kind", "score") == "score"
+
+
 def plan(root: str, pass_: str, spec: dict, series: dict | None = None) -> dict:
     """What a cue is asked, from its spec, the pass's cut and mix: {"spec", "target",
     "fps", "start_frame", "end_frame", "span", "hits": [{"id", "name", "kind", "must",
     "t", "at"}], "fit": {...}, "alternatives" (the best few tempos within FIT_SPREAD of
     the asked one, the fit's first unless the tempo is fixed: score.alternatives),
-    "direction" (the series config's score direction, `sound.score`; "" when none), "bars", "bar", "preroll", "seconds", "ask_seconds", "sections",
+    "direction" (the series config's score direction, `sound.score`; "" when none), "direction_used"
+    (whether it went before the style: uses_direction), "bars", "bar", "preroll", "seconds", "ask_seconds", "sections",
     "arc", "cue" (what the prompt writer gets), "prompt"}. CueError when its anchors
     aren't in the cut."""
     series = series if series is not None else (J.series_config(root) or {})
@@ -1069,7 +1090,8 @@ def plan(root: str, pass_: str, spec: dict, series: dict | None = None) -> dict:
             sec["from"], sec["to"] = round(arc[b0] * 2) / 2, round(arc[b0 + sec["bars"] - 1] * 2) / 2
             b0 += sec["bars"]
     direction = ((series.get("sound") or {}).get("score") or "").strip()
-    style = ", ".join(x for x in (direction.rstrip("."), spec.get("style", "")) if x)
+    use_direction = uses_direction(spec)
+    style = ", ".join(x for x in (direction.rstrip(".") if use_direction else "", spec.get("style", "")) if x)
     # the script's music: notes of the shots the cue plays over (each shot whose clip
     # overlaps its span), in cut order
     over = [x["id"] for x in layout
@@ -1081,7 +1103,8 @@ def plan(root: str, pass_: str, spec: dict, series: dict | None = None) -> dict:
            "bpm": fit.ask_bpm,
            "meter": "{}/{}".format(*parse_meter(spec.get("meter", 4))), "key": spec.get("key", ""),
            "seconds": round(seconds * fit.stretch, 3),
-           "sections": sections, "notes": [n["music"] for n in notes]}
+           "sections": sections,
+           "notes": ([spec["mood"]] if spec.get("mood") else []) + [n["music"] for n in notes]}
     if theme and theme["use"]:
         cue["theme"] = theme["use"]
     brief = target.cue_prompt(cue)
@@ -1102,7 +1125,7 @@ def plan(root: str, pass_: str, spec: dict, series: dict | None = None) -> dict:
             "fit": {"bpm": fit.bpm, "ask_bpm": fit.ask_bpm, "stretch": fit.stretch,
                     "errors": fit_errors, "worst_must": fit.worst_must},
             "alternatives": alts,
-            "direction": direction,
+            "direction": direction, "direction_used": use_direction,
             "bars": bars, "bar": round(bar, 5), "preroll": preroll, "seconds": seconds,
             "ask_seconds": cue["seconds"], "sections": sections, "arc": arc, "cue": cue,
             "prompt": brief}

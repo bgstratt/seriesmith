@@ -1,0 +1,156 @@
+"""
+number -- a picked song take as a musical number: an episode of its own beside the songbook, the take
+its recording, a held stand-in per section to cut from (docs/MUSICAL_NUMBERS.md, "Made from a take").
+
+    make(songbook, cue, take, name, singer, place, title=None) -> {"ep", "shots", "sections", ...}
+
+The number gets:
+
+- `audio/song.wav` (the take as it came, stretched to the cue's tempo) and `audio/song_full.wav`
+  (the same, kept whole for the act to lay its band intro under: MUSICAL_NUMBERS.md piece 5);
+- a series config of its own, the songbook's with `audio` made a music video's: the song as the
+  recording (`source_track`), every sung shot a dub of it (`default_policy: dub`, `retention:
+  fully_copy`), dubbed from its vocal stem (`dub_from: vocals`: so a model mouths the singing, not the
+  band);
+- a script with one sequence in `place` and a held stand-in (`target: hold`) per section of the cue,
+  named in a `// section:` comment, as long as the section plays in the take (from its measured
+  downbeat and the plan's bars), each with its lyrics as `singer`'s sung lines.
+
+Align (from the vocal stem) then gives every shot its window on the song, and the shots are split
+where the picture should change (docs/SPLITTING.md). Nothing here renders.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import re
+
+from seriesmith import cue as CU
+from seriesmith import jobs as J
+from seriesmith import source as H
+from seriesmith.core import fileio as F
+
+SONG = "audio/song.wav"
+SONG_FULL = "audio/song_full.wav"
+MUSIC_VIDEO_AUDIO = {"mode": "source_track", "track": SONG, "default_policy": "dub",
+                     "retention": "fully_copy", "dub_from": "vocals"}
+MIN_SECONDS = 1.0
+
+
+class NumberError(ValueError):
+    """A number that can't be made (400), said as it is."""
+    http_status = 400
+
+
+def _secs(v: float) -> str:
+    return f"{round(v, 2):g}"
+
+
+def section_times(sections: list[dict], sc: dict, seconds: float) -> list[tuple[float, float]]:
+    """Each section's (start, end) in the take, seconds. From its first bar line (the take's measured
+    downbeat, else its plan's pre-roll), each section gets its share of the rest by its bars: a take
+    seldom keeps the plan's length (a song model sings its own phrasing), so the plan's bar length
+    alone runs off the end; align puts them on the song itself. Sections without bars share the
+    take evenly; the first runs from the take's start."""
+    plan = sc.get("plan") or {}
+    if not sections:
+        return [(0.0, seconds)]
+    bars = [s.get("bars") if isinstance(s.get("bars"), int) and s.get("bars") > 0 else None for s in sections]
+    if None in bars:
+        step = seconds / len(sections)
+        return [(i * step, (i + 1) * step) for i in range(len(sections))]
+    first = (sc.get("measured") or {}).get("downbeat")
+    if not isinstance(first, (int, float)):
+        first = float(plan.get("preroll") or 0)
+    first = min(max(0.0, float(first)), seconds * 0.5)
+    per = (seconds - first) / sum(bars)
+    out, t = [], first
+    for i, n in enumerate(bars):
+        a = 0.0 if i == 0 else t
+        t += n * per
+        out.append((a, seconds if i == len(bars) - 1 else t))
+    return out
+
+
+def _speaker(sid: str) -> str:
+    return re.sub(r"[^A-Z0-9_]", "_", sid.upper())
+
+
+def script(name: str, title: str, label: str, cid: str, take: int, place: str, singer: str | None,
+           sections: list[dict], times: list[tuple[float, float]]) -> str:
+    """The number's first script: a held stand-in per section."""
+    out = [f"= {name}  {title}",
+           f"// A number: {label}, the songbook's cue {cid} take t{take:02d} as the recording ({SONG}).",
+           "// A held stand-in per section to start. Align (the Recording window, from the vocal stem) puts",
+           "// each shot on the song; then split them where the picture should change and give each its",
+           "// cast and action (docs/SPLITTING.md).",
+           "", f"# sq01  {place}", ""]
+    for i, (sec, (a, b)) in enumerate(zip(sections, times)):
+        lines = [ln.strip() for ln in (sec.get("lyrics") or "").splitlines() if ln.strip()]
+        sname = " ".join(str(sec.get("name") or f"section {i + 1}").split())
+        out.append(f"// section: {sname}")
+        out.append(f"## sh{(i + 1) * 10:03d}")
+        out.append("target: hold")
+        if lines and singer:
+            out.append(f"who: {singer}")
+        out.append(f"dur: {_secs(max(MIN_SECONDS, b - a))}")
+        out.append(f"Stand-in: the {sname}.")
+        if singer:
+            out += [f"{_speaker(singer)} (singing): {ln}" for ln in lines]
+        out.append("")
+    return "\n".join(out).rstrip("\n") + "\n"
+
+
+def make(songbook: str, cid: str, take: int, name: str, singer: str | None, place: str,
+         title: str | None = None) -> dict:
+    """`cid`'s take `take` (in the episode `songbook`) as a new number `<songbook's show>/<name>/`."""
+    try:
+        spec = CU.load_spec(songbook, cid)
+    except (OSError, ValueError) as e:
+        raise NumberError(f"no cue {cid} here: {e}") from None
+    paths = CU.take_paths(songbook, cid, take)
+    sc = F.read_json_or(paths["sidecar"], None, want=dict)
+    if not sc or sc.get("status") != "ok" or not os.path.isfile(paths["wav"]):
+        raise NumberError(f"{cid} t{take:02d} isn't a finished take")
+    series = J.series_config(songbook)
+    if not isinstance(series, dict):
+        raise NumberError("the songbook has no series config to start the number's from")
+    subjects = series.get("subjects") or {}
+    locations = series.get("locations") or {}
+    if not isinstance(locations.get(place), dict):
+        raise NumberError(f"{place!r} isn't a location in the series config")
+    sections = list(spec.get("sections") or [])
+    sung = any((s.get("lyrics") or "").strip() for s in sections)
+    if sung and not singer:
+        raise NumberError("who sings it: pick a character for its lines")
+    if singer and not (isinstance(subjects.get(singer), dict)
+                       and subjects[singer].get("kind", "character") == "character"):
+        raise NumberError(f"{singer!r} isn't a character in the series config")
+    # the cue's sections as its plan fills them (their bars), when the songbook's cut still holds it
+    try:
+        planned = CU.plan(songbook, sc.get("pass") or "final", spec, series)["sections"]
+        if len(planned) == len(sections) or not sections:
+            sections = [{**(sections[i] if i < len(sections) else {}), **{"name": p.get("name"), "bars": p.get("bars")}}
+                        for i, p in enumerate(planned)]
+    except (CU.CueError, OSError, ValueError, KeyError):
+        pass
+    seconds = CU.take_seconds(songbook, sc) or float((sc.get("plan") or {}).get("seconds") or 0) or 60.0
+    times = section_times(sections, sc, seconds)
+    label = spec.get("label") or cid
+    raw = copy.deepcopy(series)
+    raw["audio"] = {**(raw.get("audio") or {}), **MUSIC_VIDEO_AUDIO}
+    text = script(H.check_name(name), title or label, label, cid, take, place, singer, sections or [{}], times)
+    made = H.new_episode(os.path.dirname(os.path.abspath(songbook)), name, title=title or label,
+                         series=json.dumps(raw), script=text)
+    ep = made["ep"]
+    try:
+        os.makedirs(os.path.join(ep, "audio"), exist_ok=True)
+        F.copy(paths["wav"], os.path.join(ep, *SONG.split("/")))
+        F.copy(paths["wav"], os.path.join(ep, *SONG_FULL.split("/")))
+    except OSError as e:
+        raise NumberError(f"the number is made, but its recording couldn't be copied in: {e}") from None
+    return {"ep": ep, "name": os.path.basename(ep), "shots": len(times), "sections":
+            [{"name": s.get("name"), "start": round(a, 2), "seconds": round(b - a, 2)}
+             for s, (a, b) in zip(sections or [{}], times)],
+            "recording": SONG, "seconds": round(seconds, 2), "check": made.get("check")}
