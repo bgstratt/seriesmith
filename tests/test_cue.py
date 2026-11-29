@@ -214,6 +214,9 @@ class PlanTest(unittest.TestCase):
             {"name": "verse", "bars": 4, "lyrics": "Under the rain\nwe run"},
             {"name": "chorus", "words": "full band"}]), {})
         self.assertIn("[Verse]\nUnder the rain\nwe run", p["prompt"]["values"]["lyrics"])
+        # ACE-Step: a song's section without lyrics is its tag alone, never its words (it sang them)
+        self.assertTrue(p["prompt"]["values"]["lyrics"].endswith("we run\n[Chorus]"))
+        self.assertNotIn("full band", p["prompt"]["values"]["lyrics"])
         self.assertIn("instrumental", CU.plan(self.root, "final", self.spec(), {})["prompt"]["prompt"])
 
     def test_a_drop_on_the_out_point_is_the_end(self):
