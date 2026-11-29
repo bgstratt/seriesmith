@@ -86,6 +86,11 @@ class NumberRouteTest(ApiTest):
         self.assertRegex(text, r"## sh010\ntarget: hold\naudio: 0\.000-\d+\.\d{3}\n")   # a window to start, so it builds
         self.assertTrue(got["build"]["ok"], got["build"])
         self.assertTrue(os.path.isfile(os.path.join(ep, "shotlist", "shotlist_proxy.json")))
+        # each held shot has its grey card as its picture, so none waits for one to be made
+        from seriesmith.core import board as BD
+        for sid in ("sh010", "sh020", "sh030"):
+            with open(os.path.join(ep, "refs", "shots", sid, "first.png"), "rb") as fh:
+                self.assertEqual(fh.read(), BD.gray_card(), sid)
         self.assertEqual([s["name"] for s in got["sections"]], ["intro", "verse", "outro"])
         self.assertAlmostEqual(sum(s["seconds"] for s in got["sections"]), 24.0, places=1)
         # a second one of that name is refused

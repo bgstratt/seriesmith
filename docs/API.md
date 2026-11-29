@@ -1255,7 +1255,8 @@ with `audio` set for a music video (`source_track` on `audio/song.wav`, `default
 `retention: fully_copy`, `dub_from: vocals`); its script one sequence in `place` with a held
 stand-in (`target: hold`) per section of the cue, under a `// section:` comment, each with its
 share of the take by its bars as its `audio:` window (so it builds before align has run), its
-lyrics as `singer`'s sung lines; then it's built. Nothing is aligned or rendered: align from the
+lyrics as `singer`'s sung lines, a grey card its picture (`refs/shots/<shot>/first.png`, as a
+storyboard stand-in's); then it's built. Nothing is aligned or rendered: align from the
 vocal stem is the next step, and writes the real windows. Answers `{"ep", "name", "shots",
 "sections": [{"name", "start", "seconds"}], "recording", "seconds", "check", "build"}`. 400 for a take that isn't
 finished, a singer who isn't a character, a place that isn't a location, a sung cue with no singer,

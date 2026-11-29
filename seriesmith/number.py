@@ -15,7 +15,7 @@ The number gets:
 - a script with one sequence in `place` and a held stand-in (`target: hold`) per section of the cue,
   named in a `// section:` comment, each with its share of the take by its bars as its `audio:`
   window (so it builds before align has run: a dub needs one) and its lyrics as `singer`'s sung
-  lines; built once it's written.
+  lines, its picture a grey card (as a storyboard stand-in's); built once it's written.
 
 Align (from the vocal stem) then gives every shot its window on the song, and the shots are split
 where the picture should change (docs/SPLITTING.md). Nothing here renders.
@@ -154,6 +154,14 @@ def make(songbook: str, cid: str, take: int, name: str, singer: str | None, plac
         F.copy(paths["wav"], os.path.join(ep, *SONG_FULL.split("/")))
     except OSError as e:
         raise NumberError(f"the number is made, but its recording couldn't be copied in: {e}") from None
+    # each held shot's picture: a grey card, as the storyboard's stand-ins have, so nothing waits
+    # for a picture to be made (it goes when the shot is put on a video model: jobs._drop_gray_card)
+    from seriesmith.core import board as BD
+    from seriesmith import splitshot as SS
+    for i in range(len(times)):
+        card = SS.held_picture(ep, f"sh{(i + 1) * 10:03d}")
+        os.makedirs(os.path.dirname(card), exist_ok=True)
+        F.write_bytes(card, BD.gray_card())
     from seriesmith import edit as E
     build = E.build_episode(ep)                       # so it opens built, its shotlists there
     return {"ep": ep, "name": os.path.basename(ep), "shots": len(times), "build": build, "sections":

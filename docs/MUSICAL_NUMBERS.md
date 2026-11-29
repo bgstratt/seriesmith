@@ -62,7 +62,9 @@ in the cue window (POST /seriesmith/cue/number, number.py) does the setting up:
   re-render of 2026-11-28 is why), `dub_from: vocals`.
 - **Its script**: one sequence in the place asked, and a held stand-in (`target: hold`) per
   section of the cue, under a `// section:` comment, with that section's lyrics as the singer's
-  lines (one singer to start; the lines' speakers are changed in Edit shot). Thirty to eighty
+  lines (one singer to start; the lines' speakers are changed in Edit shot). Each holds a grey
+  card as its picture, as a storyboard stand-in does, so Refs doesn't ask for first frames to be
+  made; the card goes when the shot is put on a video model. Thirty to eighty
   three-second shots written up front wouldn't fit what the person sees when they watch it; a shot
   per section is the length people think of a song in, and Split (docs/SPLITTING.md) cuts them up
   while it plays.

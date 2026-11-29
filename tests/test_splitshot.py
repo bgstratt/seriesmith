@@ -121,6 +121,22 @@ class BoardSplitTest(unittest.TestCase):
             BD.merge_shots(doc, BD.shot_block(doc, "sh010"), 4.0)
 
 
+class HeldPictureTest(unittest.TestCase):
+    def test_a_held_shot_s_new_half_holds_its_picture(self):
+        import tempfile
+        from seriesmith.core import fileio
+        with tempfile.TemporaryDirectory() as root:
+            fileio.write_bytes(SS.held_picture(root, "sh010"), b"card")
+            os.makedirs(os.path.dirname(SS.held_picture(root, "sh010")), exist_ok=True)
+            SS._share_held_picture(root, "sh010", "sh015")
+            with open(SS.held_picture(root, "sh015"), "rb") as fh:
+                self.assertEqual(fh.read(), b"card")
+            fileio.write_bytes(SS.held_picture(root, "sh015"), b"its own")
+            SS._share_held_picture(root, "sh010", "sh015")             # one already there is kept
+            with open(SS.held_picture(root, "sh015"), "rb") as fh:
+                self.assertEqual(fh.read(), b"its own")
+
+
 class DivideLinesTest(unittest.TestCase):
     WORDS = [{"word": w, "start": 10.0 + i * 0.5, "end": 10.4 + i * 0.5}
              for i, w in enumerate("one two three four five six seven".split())]
