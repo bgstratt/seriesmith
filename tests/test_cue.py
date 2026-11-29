@@ -217,6 +217,16 @@ class PlanTest(unittest.TestCase):
         # ACE-Step: a song's section without lyrics is its tag alone, never its words (it sang them)
         self.assertTrue(p["prompt"]["values"]["lyrics"].endswith("we run\n[Chorus]"))
         self.assertNotIn("full band", p["prompt"]["values"]["lyrics"])
+        # MiniMax Music 3: the arrangement a line per section under its lyrics tag, so a
+        # section's direction lands on it; the singers are the style's, never one lead
+        p = CU.plan(self.root, "final", self.spec(kind="song", model="minimax_music3", sections=[
+            {"name": "verse", "bars": 4, "lyrics": "Under the rain\nwe run", "from": 3, "to": 3},
+            {"name": "Bridge", "words": "piano alone", "from": 2, "to": 4}]), {})
+        cap = p["prompt"]["prompt"]
+        self.assertTrue(cap.endswith("Arrangement:\n[verse] moderate.\n"
+                                     "[bridge] quiet, building to strong: piano alone."), cap)
+        self.assertIn("[bridge]", p["prompt"]["values"]["lyrics"])
+        self.assertNotIn("lead vocal", cap)
         self.assertIn("instrumental", CU.plan(self.root, "final", self.spec(), {})["prompt"]["prompt"])
 
     def test_a_drop_on_the_out_point_is_the_end(self):
