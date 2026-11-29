@@ -2056,11 +2056,14 @@ def check_import_type(ref: Ref, name: str) -> str:
 
 
 def import_take(s: Series, ref: Ref, view: str | None, source_path: str,
-                note: str = "", original_name: str | None = None) -> RefTake:
+                note: str = "", original_name: str | None = None,
+                target: str | None = None) -> RefTake:
     """Add a file from disk as a new take (source "imported"), status ok.
     `original_name` is an upload's own file name (POST /seriesmith/refs/import
     as multipart): `source_path` is then the upload's temporary file, which
-    is not recorded, and the type is judged by the original name."""
+    is not recorded, and the type is judged by the original name. `target`: the
+    model that made the file, when it's known (a voice cut from a video model's
+    clip), recorded as a generated take's is, so the take says which model it is."""
     view = check_view(ref, view, required=True, allow_sheet=True)
     if not isinstance(source_path, str) or not source_path:
         raise RefError("source_path is required: a file on this machine")
@@ -2075,7 +2078,8 @@ def import_take(s: Series, ref: Ref, view: str | None, source_path: str,
                                  "source": "imported", **origin,
                                  "comfy_prompt_id": None, "seed": None, "seed_source": None,
                                  "prompt": None, "model": None, "loras": None,
-                                 "steps": None, "note": note}, ext=ext)
+                                 "steps": None, "note": note,
+                                 **({"target": target} if target else {})}, ext=ext)
     try:
         _atomic_copy(source_path, t.paths.image)
     except BaseException as e:
@@ -4612,9 +4616,10 @@ def take_json(ep: str, ref: Ref, t: RefTake) -> dict:
                          "pass": sc.get("source_pass"), "frame": sc.get("source_frame"),
                          "frames": sc.get("source_frames")}}
                if sc.get("source") == "frame" else {}),
-            # a voice candidate: how long it was asked to be and what it says
+            # a voice candidate: how long it was asked to be, what it says and the model that made
+            # it (voices from several models side by side are told apart by it)
             **({"seconds": sc.get("seconds"), "line": sc.get("line"),
-                "line_source": sc.get("line_source")} if ref.is_audio else {}),
+                "line_source": sc.get("line_source"), "target": sc.get("target")} if ref.is_audio else {}),
             # a voice sample cut out of a video take (source "from_take")
             **({"from": {"shot": sc.get("source_shot"), "take": sc.get("source_take"),
                          "pass": sc.get("source_pass"), "start": sc.get("source_start"),

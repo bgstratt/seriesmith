@@ -7,7 +7,7 @@
   "code": "prompt.py",
 
   "capabilities": {
-    "_note": "Tags, lyrics with section tags, a whole bpm, a length, a time signature and a key. Measured on local ComfyUI 2026-11-01 (docs/SOUND.md 'Measured: ACE-Step 1.5 XL Turbo'): it holds a bpm when the music has a pulse (five of six within 0.3 %); sections and energy words don't make it follow an arc (the climax in place 1-3 of 8 seeds), so a cue's arc is kept by ranking takes and fitting gain. Its section tags each take one line per bar (prompt.py). About 4 s a cue on Turbo. For songs and a cue that must sit on a bpm.",
+    "_note": "Tags, lyrics with section tags, a whole bpm, a length, a time signature and a key. Measured on local ComfyUI 2026-11-01 (docs/SOUND.md 'Measured: ACE-Step 1.5 XL Turbo'): it holds a bpm when the music has a pulse (five of six within 0.3 %); sections and energy words don't make it follow an arc (the climax in place 1-3 of 8 seeds), so a cue's arc is kept by ranking takes and fitting gain. Its section tags each take one line per bar (prompt.py); in a song, a section without lyrics is its tag alone (it sang the words). About 4 s a cue on Turbo. For songs and a cue that must sit on a bpm.",
     "mode": "t2m",
     "tempo": "bpm",
     "structure": "sections",

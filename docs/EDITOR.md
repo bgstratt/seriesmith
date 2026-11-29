@@ -1475,7 +1475,8 @@ and line, each take a waveform with its length, newest first:
 - **Ambience**: each place's bed, its picked take badged **picked**.
 - **Effects**: each shot's effects for this pass, the one in the mix badged.
 - **Voices**: each voice's samples and each line's takes from a voice model, the picked one
-  badged.
+  badged; each tile names the model that made it beside its take number (**imported** for a
+  file brought in with no model recorded), since its foot shows the words.
 
 A video take's own sound isn't here (it's on the take), nor the stems made from other sound (a
 take's voices-only stem, a recording's vocal stem). Chips narrow it to a kind, a section's

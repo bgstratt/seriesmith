@@ -136,6 +136,27 @@ class SoundGalleryTest(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("Comfy Router", got["paid"])
 
+    def test_a_voice_says_its_model(self):
+        # a voice sample's tile shows its words, so its model must be there to tell takes apart:
+        # a generated one's target; one imported with the model that made it, that model; one
+        # imported with none recorded, "imported"
+        cfg = T.read_json(os.path.join(self.ep, "series.json"))
+        cfg["subjects"] = {"ada": {"kind": "character", "name": "Ada", "design": "a woman", "voice": "warm"}}
+        T.write_json(os.path.join(self.ep, "series.json"), cfg)
+        s = R.load_series(self.ep)
+        ref = R.find_ref(s, "voice:ada")
+        t = R.reserve_take(ref, None, {"status": "ok", "source": "generated", "target": "qwen3_tts",
+                                       "line": "Coffee's cold."}, ext=".wav")
+        silent_wav(t.paths.image)
+        clip = os.path.join(self._tmp.name, "clip.wav")
+        silent_wav(clip)
+        R.import_take(s, ref, None, clip, target="h3_hybrid")
+        R.import_take(s, ref, None, clip)
+        v = next(x for x in SG.listing(self.ep, "final")["sections"] if x["id"] == "voice:ada")
+        self.assertEqual([(i["take"], i["model"]) for i in v["items"]],
+                         [(3, "imported"), (2, "h3_hybrid"), (1, "qwen3_tts")])
+        self.assertEqual(dict(SG.take_detail(self.ep, "final", "voices", "voice:ada", 2)["rows"])["Model"], "h3_hybrid")
+
     def test_take_detail(self):
         d = SG.take_detail(self.ep, "final", "music", "m01", 2)
         self.assertEqual(d["prompt"], "a warm oud, take 2")

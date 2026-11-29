@@ -3,7 +3,9 @@ ace_step15: ACE-Step 1.5 XL (target.json beside this file). Its tags are the cue
 without the tempo (the bpm is its own input) and the script's music: notes; its lyrics are
 the sections as its own tags, each followed by one line per bar carrying the section's
 words, which timed sections best and made the climax loudest (docs/SOUND.md "Measured: ACE-Step 1.5 XL Turbo"); a song's
-lyrics, when a section has them, are its lines instead. A cue's theme is its timbre
+lyrics, when a section has them, are its lines instead. In a song, a section without lyrics
+(an intro, a break, an outro) is its tag alone: ACE-Step sings whatever lines a song's lyrics
+hold, so the section's words went out as sung lyrics. A cue's theme is its timbre
 reference (cue_graph).
 
 Stdlib only.
@@ -32,13 +34,14 @@ def keyscale(key: str) -> str | None:
 
 def lyrics(cue: dict) -> str:
     out = []
+    song = cue.get("kind") == "song"
     for s in cue.get("sections") or []:
         name = " ".join((s.get("name") or "section").split()).title()
         out.append(f"[{name}]")
         own = [ln.strip() for ln in (s.get("lyrics") or "").splitlines() if ln.strip()]
         if own:
             out += own
-        else:
+        elif not song:   # a song's words-only section would be sung: its tag alone
             out += [f"({C.section_words(s)})"] * max(1, int(s.get("bars") or 1))
     return "\n".join(out) or "[Instrumental]"
 
