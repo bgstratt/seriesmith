@@ -34,6 +34,7 @@ import { Hover, PicturePicker, Thumb, usePictureBrowse, type Named } from "./Pic
 import { useSeriesConfig } from "./useSeriesConfig";
 import { finishDroppedFile, isPicture } from "../takeActions";
 import { SoundCard } from "./SoundDialog";
+import { RETENTIONS, retentionText } from "../lib/retention";
 import { profileFromShot, profileNameOk, profilesOf, setProfile, shotOnProfile } from "../lib/profiles";
 import { ModelOptions, ModelsButton } from "./Targets";
 import { useRefs, useShotStatus } from "./hooks";
@@ -489,6 +490,13 @@ function ShotFormBody({ ep, shot, after, before = null, file = null, dur = null,
                     {!isNew && shot
                       ? <div className="h3-card" style={{ padding: 8 }}><SoundCard shot={shot} cut={false} /></div>
                       : <span className="h3-small h3-muted">The series' default. Once the shot is saved, its Sound can be set here.</span>}
+                  </Row>
+                  <Row label="Lip sync" help="How closely a dubbed shot copies the recording it's lip-synced to (the script's retention:). Copy it exactly makes the recording the whole soundtrack, so the mouths have to follow it; copy the voices lets the model add its own sound, and it may sing or say its own version. Only a dubbed shot uses it.">
+                    <select className="h3-in" aria-label="Lip sync" value={form.keys.retention ?? ""} onChange={(e) => set("retention", e.target.value)}
+                      title={RETENTIONS.find((r) => r.value === (form.keys.retention || status?.audio_retention))?.about ?? ""}>
+                      <option value="">{`the default${!form.keys.retention && status?.audio_retention ? `: ${retentionText(status.audio_retention)}` : ""}`}</option>
+                      {RETENTIONS.map((r) => <option key={r.value} value={r.value} title={r.about}>{r.label} ({r.value})</option>)}
+                    </select>
                   </Row>
                   <Row label="Pace" help="How fast its lines are spoken: slow 3.6, normal 4.4, fast 5.4 syllables a second (fast marks a deliberate rush).">
                     <select className="h3-in" value={form.keys.pace ?? ""} onChange={(e) => set("pace", e.target.value)}>

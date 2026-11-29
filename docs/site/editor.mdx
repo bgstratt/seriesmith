@@ -460,7 +460,7 @@ groups that open beside the menu when you hover them.
 | **Play** / **Play from here** | Open the take in the viewer; play the cut starting at this shot |
 | **Compare with…** | Compare two takes side by side or with a wipe |
 | **Use this take** | Put it in the cut |
-| **New take like this one…** | Re-render from *this* take's exact settings, with a new seed by default. The one you will reach for most |
+| **New take like this one…** | Re-render from *this* take's exact settings, with a new seed by default. The one you will reach for most. Its **Sound** line shows the shot's sound (generate, clone or dub) and a dub's lip sync, read-only: they're the shot's, changed in Edit shot (**Sound**, **Lip sync**) |
 | **Re-render part of this take…** | Make a stretch of the take again as a new take, keeping the rest and its sound (see **Re-rendering part of a take**) |
 | **Make final from draft (1080p)…** | A Seedance proxy draft's final, exactly as drawn (paid; see **Finals from drafts**) |
 | **Cancel this render** | Stop a queued or running take |
@@ -530,7 +530,16 @@ pictures to pick from, and pointing at a name shows it larger.
   with its candidates under it once the shot is saved: every finished take of that keyframe
   small (larger on hover), the live one ringed, and a click on another makes it live, as
   picking it on the Refs tab does (none shown when it's set to none or has no takes); the
-  audio policy, pace and profile.
+  audio policy, **Lip sync**, pace and profile.
+- **Lip sync** is how closely a dubbed shot copies the recording it's lip-synced to (the
+  script's `retention:`): *copy it exactly* (`fully_copy`: the recording is the shot's whole
+  soundtrack, so the mouths have to follow it), *copy the voices* (`partially_copy`: the model
+  adds its own sound, and may sing or say its own version, the mouths following that) or
+  *borrow the voice only* (`reference`). *The default* names what the shot gets without one:
+  the series config's `audio.retention`, else the model's for its sound (on H3, *copy it
+  exactly* for a dub, *copy the voices* for a dub keeping the model's effects, which a
+  recorded show's dialogue shots are unless the shot says otherwise). A song's on-camera
+  singing wants *copy it exactly*. Only a dubbed shot uses it.
 - **LoRAs** is a chain: one row per LoRA with its strength, **+ LoRA** for another, applied
   in order (it writes `lora: a.safetensors:0.6, b.safetensors`). A hosted model has no
   model file or LoRAs to pick, and its steps read *none (the provider's)*.

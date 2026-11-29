@@ -638,6 +638,15 @@ class AlignWritesTest(ApiTest):
         self.assertEqual(status["track"]["aligned"], len(placed))
         first = next(s for s in status["shots"] if s["shot"] == placed[0]["shot"])
         self.assertAlmostEqual(first["audio_in"], placed[0]["audio_in"], places=2)
+        # each dubbed shot says how closely it copies the track, as built (the script's
+        # `retention:`, else the model's for its policy); a shot not dubbed has none
+        built = {s["id"]: s for s in json.load(open(os.path.join(self.ep, "shotlist", "shotlist_proxy.json"),
+                                                     encoding="utf-8"))["shots"]}
+        dubbed = [s for s in status["shots"] if s["audio_policy"] in ("dub", "dub_keep_foley")]
+        self.assertTrue(dubbed)
+        for s in status["shots"]:
+            self.assertEqual(s.get("audio_retention"), built[s["shot"]].get("audio_retention") or None, s["shot"])
+        self.assertEqual({s["audio_retention"] for s in dubbed} - {"fully_copy", "partially_copy", "reference"}, set())
 
     def test_dry_run_writes_nothing(self):
         script = E.episode_script(self.ep)
