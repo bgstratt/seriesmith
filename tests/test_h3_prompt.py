@@ -121,7 +121,7 @@ class HeadcountTest(unittest.TestCase):
     def test_the_per_subject_clause_only_describes_its_picture(self):
         lines = defs_of(["ada", "bo"])
         for ln in lines[1:3]:
-            self.assertIn("Exactly one person appears in that image.", ln)
+            self.assertIn("Exactly one character appears in that image.", ln)
             self.assertNotIn("in this shot", ln)
 
 

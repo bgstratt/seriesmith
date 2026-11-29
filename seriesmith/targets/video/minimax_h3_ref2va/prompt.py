@@ -104,7 +104,7 @@ def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: 
         vname = ("a head-and-shoulders facial close-up" if panel_view == "face"
                  else "a three-quarter view of the whole body")
         ref_clause = (f"a single reference image of ONE character, {vname}. "
-                      f"Exactly one person appears in that image.")
+                      f"Exactly one character appears in that image.")
     else:
         views = ("four views (three-quarter body, side profile, back view, and a facial "
                  "close-up)" if panels == 4 else
@@ -117,7 +117,7 @@ def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: 
     # a character whose picture is one whole image (`sheet_panels: 1`, a
     # supplied portrait rather than a model sheet) is sent uncropped
     whole = ("a single reference image of ONE character, the whole picture of them. "
-             "Exactly one person appears in that image.")
+             "Exactly one character appears in that image.")
     # A group (`members: N`) is the one subject whose picture SHOULD hold more
     # than one figure. Said outright -- N different people, each once -- the
     # model reads the extra figures as the group rather than as duplicates.

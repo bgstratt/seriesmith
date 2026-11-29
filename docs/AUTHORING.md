@@ -1901,7 +1901,7 @@ over it.
 
 ### Crowds and extras
 
-On H3 Ref2VA a shot's prompt states that exactly one person appears in it per referenced
+On H3 Ref2VA a shot's prompt states that exactly one character appears in it per referenced
 character, which is what stops H3 drawing the same face twice. The moment the action puts
 someone else in frame — a dance partner, a mob, a crowd at a door — that sentence contradicts
 the action, and H3 resolves the contradiction by **duplicating the referenced character**,
