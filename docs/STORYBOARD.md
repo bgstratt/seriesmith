@@ -74,6 +74,7 @@ To change one, open an episode, save it again under the same name; **Delete save
 | One shot on every beat that has none | **One per beat** in the toolbar |
 | Add a shot at the end of a beat | **+** after its shots, or drop pictures or videos on it for a new shot each |
 | Add a shot next to another | Right-click it: **Add shot before** or **Add shot after** |
+| Make one shot two, or two one | Right-click it: **Split in two…** (where, in seconds into it; half way to begin with) or **Merge with the next shot**. The same as the timeline's ([EDITOR.md](EDITOR.md#splitting-and-merging-shots)): its lines go where they're heard, a take is cut in two, and `Ctrl+Z` on the timeline undoes it |
 | Bring a beat up to its target | **Fill** beside it |
 | Bring an act, or the whole episode, up to target | **Fill act** on its row, **Fill all** in the toolbar |
 | Fill in a shot | Select its tile and press **Enter**, or right-click it: **Edit shot…** |

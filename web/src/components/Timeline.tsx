@@ -34,7 +34,7 @@ import { HEAD_W, HITS_H, LANE_DEFAULT, LANE_MAX, LANE_MIN, LaneHeight, SoundLane
 import { trackList } from "../lib/mix";
 import { currentMix, toggleSound } from "../mixActions";
 import { openSpotting } from "../spotActions";
-import { snaps, splitAtPlayhead, toggleMagnet } from "../splitActions";
+import { snapPoints, snapSplit, snaps, splitAtPlayhead, toggleMagnet } from "../splitActions";
 import { dragHasFiles } from "../lib/lookback";
 import { TAKE_MIME, decodeTakeDrag, dragHasTake, dropAt } from "../lib/takeDrop";
 import { HOLD_MAX_SECONDS, dropFileBetween, dropTakeBetween, dropFileOnto, dropTakeOnto, holdLength } from "../takeActions";
@@ -126,6 +126,42 @@ function Playhead({ trackRef, wrapRef, zoom }: { trackRef: RefObject<HTMLDivElem
   }, [on, pos, items, zoom, trackRef, wrapRef, playing]);
   if (left == null) return null;
   return <div className="h3-playhead" style={{ left }} />;
+}
+
+/** Where a split at the playhead could land (docs/SPLITTING.md): with the magnet on and Play all
+ * paused, the beats, words and hits inside the clip under it as ticks on the ruler, the one Ctrl+K
+ * would take marked. */
+function SnapTicks({ trackRef, zoom }: { trackRef: RefObject<HTMLDivElement>; zoom: number }) {
+  const on = useApp((s) => s.viewer?.kind === "cut" && !s.cutPlay.playing && s.magnet);
+  const pos = useApp((s) => s.cutPlay.pos);
+  const items = useApp((s) => currentPlaylist(s));
+  // what the points come from: fetched with the episode, so the ticks follow them
+  const words = useApp((s) => (s.ep ? s.words[statusKey(s.ep, s.pass)] : undefined));
+  const beats = useApp((s) => (s.ep ? s.mixBeats[statusKey(s.ep, s.pass)] : undefined));
+  const mix = useApp((s) => (s.ep ? s.mix[statusKey(s.ep, s.pass)]?.mix : undefined));
+  const [ticks, setTicks] = useState<{ x: number; what: string; taken: boolean }[]>([]);
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!on || !track) return setTicks([]);
+    const { index } = locate(items, pos);
+    const it = items[index];
+    const el = it ? track.querySelector<HTMLElement>(`[data-shot="${CSS.escape(it.shot)}"]`) : null;
+    if (!it || !el || !(it.dur > 0)) return setTicks([]);
+    const tr = track.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const pts = snapPoints(items).filter((p) => p.t > it.start + 1 / 48 && p.t < it.start + it.dur - 1 / 48);
+    const taken = snapSplit(items, pos, pts);
+    setTicks(pts.map((p) => ({ x: r.left - tr.left + ((p.t - it.start) / it.dur) * r.width, what: p.what, taken: p === taken })));
+  }, [on, pos, items, zoom, trackRef, words, beats, mix]);
+  if (!ticks.length) return null;
+  return (
+    <>
+      {ticks.map((t, i) => (
+        <div key={i} className={`h3-snap-tick${t.taken ? " h3-on" : ""}${t.what.startsWith("before") ? " h3-snap-word" : ""}`}
+          style={{ left: t.x }} title={t.taken ? `Ctrl+K splits here: on ${t.what}` : t.what} />
+      ))}
+    </>
+  );
 }
 
 /** The ruler over one clip: a tick per second of the cut, its start time, click or drag to seek. */
@@ -877,6 +913,7 @@ Music across it, cut there by the intro: ${coldOpen.crossing.map((c) => c.label)
                 onDoubleClick={(e) => { e.stopPropagation(); setLaneWant(LANE_DEFAULT); }} />
             )}
             <Playhead trackRef={innerRef} wrapRef={wrapRef} zoom={zoom} />
+            <SnapTicks trackRef={innerRef} zoom={zoom} />
             <ColorDefs prefix="t" />
           </div>
         )}

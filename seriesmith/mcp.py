@@ -348,6 +348,30 @@ def edit_cut(c: Client, a: dict) -> dict:
                                      "entries": [by_shot[s] for s in order]})
 
 
+def _script_hash(c: Client, ep: str) -> str:
+    return (c.get("/seriesmith/source", ep=ep, file="script", hash_only="1") or {}).get("hash") or ""
+
+
+def split_shot(c: Client, a: dict) -> dict:
+    """POST /seriesmith/shot/split, at `frame` (of the shot's take, at the cut's rate) or `seconds`
+    into the shot; the script's hash read first, as the editor sends it."""
+    ep, pass_ = a["ep"], a.get("pass") or "proxy"
+    frame = a.get("frame")
+    if frame is None:
+        if a.get("seconds") is None:
+            raise ToolError("say where: frame (of the shot's take) or seconds (into the shot)")
+        fps = c.get("/seriesmith/episode", ep=ep, **{"pass": pass_}).get("fps") or 24
+        frame = round(float(a["seconds"]) * float(fps))
+    return c.post("/seriesmith/shot/split", {"ep": ep, "pass": pass_, "shot": a["shot"], "frame": int(frame),
+                                             "base_hash": _script_hash(c, ep)})
+
+
+def merge_shots(c: Client, a: dict) -> dict:
+    ep = a["ep"]
+    return c.post("/seriesmith/shot/merge", {"ep": ep, "pass": a.get("pass") or "proxy", "shot": a["shot"],
+                                             "base_hash": _script_hash(c, ep)})
+
+
 def issues_md(res: dict) -> str:
     return res.get("text", "") if isinstance(res, dict) else str(res)
 
@@ -511,6 +535,29 @@ TOOLS: list[Tool] = [
          "kept there).", {"ep": EP, "shot": SHOT, "take": TAKE, "pass": PASS},
          ("ep", "shot", "take"),
          route("POST", "/seriesmith/discard", "ep", "shot", "take", "pass"), writes=True),
+
+    Tool("cut_words", "The words heard as the cut plays them, to choose where to split a shot: each "
+         "word and where it starts (its shot and frame): the recording's in an episode on one, else "
+         "each take's own as the take checks heard them; `script: true` where the script's timing "
+         "puts a line nothing has been heard in yet.", {"ep": EP, "pass": PASS}, ("ep",),
+         run=lambda c, a: c.get("/seriesmith/words", ep=a["ep"], **{"pass": a.get("pass") or "proxy"})),
+    Tool("split_shot", "A shot in two (docs/SPLITTING.md): it ends at `frame` of its take (or `seconds` "
+         "into it) and a new shot carries on after it, with its cast, place and sound; its action is "
+         "the first's under a `// split from` comment (give it its own: read_source, save_source). "
+         "Each line goes to the side it's heard on; a picked take is cut in two, both kept, never "
+         "stale; the cut and the mix keep everything where it was. Returns the new shot (`made`) and "
+         "an `undo` token for undo_split.",
+         {"ep": EP, "shot": SHOT, "pass": PASS, "frame": {"type": "integer", "description": "a frame of the take at the cut's rate"},
+          "seconds": {"type": "number", "description": "seconds into the shot, when no frame is given"}},
+         ("ep", "shot"), run=split_shot, writes=True),
+    Tool("merge_shots", "A shot and the one after it in the script as one, the first's: its action and "
+         "cast stay, the second's lines join it, with both rendered its take is the two joined. Not "
+         "across a sequence or a beat. Returns `gone` (the second's id) and an `undo` token.",
+         {"ep": EP, "shot": SHOT, "pass": PASS}, ("ep", "shot"), run=merge_shots, writes=True),
+    Tool("undo_split", "Put back the script, the cut and the mix as they were before a split or merge "
+         "(its `undo` token); with redo true, make it again.",
+         {"ep": EP, "token": _s("the split's or merge's undo"), "redo": {"type": "boolean"}}, ("ep", "token"),
+         route("POST", "/seriesmith/shot/split/undo", "ep", "token", "redo"), writes=True),
 
     # the cut
     Tool("edit_cut", "Change the cut: per shot its take, trims (trim_in / trim_out, frames "
