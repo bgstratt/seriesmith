@@ -321,6 +321,9 @@ take says so.
 its frame whatever the character's size, so without it they come out the size of whoever they
 stand beside. It follows their picture in every shot's prompt on H3 (a wardrobe variant keeps
 its subject's). Size in the `design` sentence doesn't do it: the shots with a sheet don't send it.
+A prop takes a `scale` line too, for one that comes out too big or too small beside the people
+(`"scale": "about as wide as a grown man's chest"`): its picture fills its frame just the same, and
+inches in its design don't change that.
 
 ### Writing the `look` line
 

@@ -148,10 +148,16 @@ def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: 
             picture = whole if int(e.get("sheet_panels") or 0) == 1 else ref_clause
             defs.append(f"{subj[s]} is {e['name']}, defined by {pic[s]} — {picture}{scale(s)}")
         else:
+            # A prop's picture fills its frame too: a dish pan came out half the fridge's height in a
+            # wide shot, and inches in its design didn't shrink it. Its `scale` says its size apart
+            # from the picture.
+            size = scale(s)
+            if size:
+                size = " The picture shows how it looks, not how big it is:" + size.replace(" Beside", " beside", 1)
             defs.append(
                 f"{subj[s]} is {e['name']}, defined by {pic[s]} — a single reference image "
                 f"of the object on a plain background. Preserve its exact design, colors "
-                f"and proportions: {clause(e['design'])}.")
+                f"and proportions: {clause(e['design'])}.{size}")
     for s in unref:
         e = book[s]
         defs.append(f"{e['name']} has no reference image and is drawn from this "
