@@ -1,0 +1,73 @@
+{
+  "id": "hidream_o1_dev",
+  "kind": "image",
+  "label": "HiDream-O1-Image Dev (distilled: text to image, and edit from reference images)",
+  "default_rank": 85,
+  "short": "HiDream O1 Dev",
+  "code": "target.py",
+
+  "capabilities": {
+    "_note": "hidream_o1's graph on the distilled Dev checkpoint: one graph, both jobs (HiDreamO1ReferenceImages, cut out with no references: hidream_o1/target.py), up to 10 references. 28 steps at cfg 1, so no negative prompt (HiDream's docs: none needed). MIT licence.",
+    "mode": "edit",
+    "max_refs": 10
+  },
+
+  "template": {
+    "_note": "As hidream_o1's: its trained sizes, about 4 MP on a 32-pixel grid.",
+    "view_size": [2048, 2048],
+    "plate_size": [2560, 1440],
+    "object_size": [2048, 2048],
+    "size_multiple": 32,
+    "min_pixels": 3686400
+  },
+
+  "recipe": {
+    "_note": "As hidream_o1's.",
+    "ref_word": "image"
+  },
+
+  "binding": {
+    "_note": "An API graph built from ComfyUI's image_hidream_o1_dev.json (workflow templates 0.11.106), as hidream_o1's: ModelNoiseScale 7.6 (Dev's), no seam smoothing, BasicScheduler normal at 28 steps, SamplerLCM (s_noise 1 to 1, noise clipped at 2.5 std) into SamplerCustom at cfg 1. The negative CLIPTextEncode stays empty and unbound: at cfg 1 it has no effect. H3SaveRefTake takes the place of SaveImage.",
+    "workflow": "workflow.json",
+    "workflow_name": "seriesmith_hidream_o1_dev.json",
+    "env": "SERIESMITH_HIDREAM_O1_DEV_WORKFLOW",
+    "saver": {"class_type": "H3SaveRefTake",
+              "replace": {"class_type": "SaveImage", "inputs": {"images": "images"}}},
+    "prune": true,
+    "params": {
+      "model": {"class_type": "CheckpointLoaderSimple", "field": "ckpt_name"},
+      "loras": {"class_type": "LoraLoaderModelOnly", "name": "lora_name", "strength": "strength_model",
+                "input": "model", "chain": true,
+                "insert_after": {"class_type": "CheckpointLoaderSimple", "output": 0}},
+      "prompt": {"class_type": "CLIPTextEncode", "field": "text", "title": "Positive prompt"},
+      "width": {"class_type": "EmptyHiDreamO1LatentImage", "field": "width"},
+      "height": {"class_type": "EmptyHiDreamO1LatentImage", "field": "height"},
+      "steps": {"class_type": "BasicScheduler", "field": "steps"},
+      "scheduler": {"class_type": "BasicScheduler", "field": "scheduler"},
+      "seed": {"class_type": "SamplerCustom", "field": "noise_seed"},
+      "cfg": {"class_type": "SamplerCustom", "field": "cfg"}
+    }
+  },
+
+  "models": {
+    "_note": "One checkpoint: model, text encoder and VAE. Name-based identification only (targets/modelid.py): only a file named Dev is this one. The bf16 and mxfp8 copies stand in for the fp8_scaled one by family.",
+    "model": {"family": "hidream-o1-dev", "patterns": ["hidream_o1_image_dev*", "*hidream*o1*dev*"],
+              "tier": "required", "exclude": ["*lora*"]}
+  },
+
+  "presets": {
+    "_note": "The Dev template's settings: 28 steps, cfg 1, normal, on the LCM sampler; fp8_scaled as the template loads it.",
+    "final": {
+      "model": "hidream_o1_image_dev_fp8_scaled.safetensors",
+      "lora": "",
+      "steps": 28, "cfg": 1.0, "scheduler": "normal"
+    }
+  },
+
+  "downloads": {
+    "_note": "As hidream_o1's: Comfy-Org's repack. MIT licence.",
+    "hidream_o1_image_dev_fp8_scaled.safetensors": {"folder": "checkpoints", "url": "https://huggingface.co/Comfy-Org/HiDream-O1-Image/resolve/main/checkpoints/hidream_o1_image_dev_fp8_scaled.safetensors", "source": "ComfyUI template image_hidream_o1_dev.json (properties.models)"},
+    "hidream_o1_image_dev_bf16.safetensors": {"folder": "checkpoints", "url": "https://huggingface.co/Comfy-Org/HiDream-O1-Image/resolve/main/checkpoints/hidream_o1_image_dev_bf16.safetensors", "source": "the Hugging Face repo Comfy-Org/HiDream-O1-Image (file checked on the repo 2026-11-30): twice the fp8 file's size, resolved by family"},
+    "hidream_o1_image_dev_mxfp8.safetensors": {"folder": "checkpoints", "url": "https://huggingface.co/Comfy-Org/HiDream-O1-Image/resolve/main/checkpoints/hidream_o1_image_dev_mxfp8.safetensors", "source": "the Hugging Face repo Comfy-Org/HiDream-O1-Image (file checked on the repo 2026-11-30): MXFP8 (Blackwell), resolved by family"}
+  }
+}

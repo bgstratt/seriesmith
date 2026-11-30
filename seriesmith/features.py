@@ -107,17 +107,18 @@ PACKS: dict[str, dict] = {
 # The node classes seriesmith's graphs use (the shipped targets' workflows and
 # target.json, and the graphs built in Python: upscale, post, refs, chain) that
 # are ComfyUI's own, each found in ComfyUI's source (nodes.py, comfy_extras/,
-# comfy_api_nodes/; checked 2026-11-02; SamplerCustom and SaveText 2026-11-03; Fish Audio's 2026-11-07). Nothing to install but a newer ComfyUI:
+# comfy_api_nodes/; checked 2026-11-02; SamplerCustom and SaveText 2026-11-03; Fish Audio's 2026-11-07;
+# HiDream-O1's, ModelNoiseScale and SamplerLCM 2026-11-30, ComfyUI 0.45). Nothing to install but a newer ComfyUI:
 # a missing one says so. tests/test_features.py fails on a class a graph adds
 # that is neither one of these, seriesmith's own, nor a pack's above.
 CORE_CLASSES = frozenset({
     "AudioEncoderLoader", "BasicGuider", "BasicScheduler", "BlockSparseAttention", "CFGGuider",
     "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ComfySwitchNode",
     "ConditioningZeroOut", "CreateVideo", "DualCLIPLoader", "EmptyAceStep1.5LatentAudio",
-    "EmptyFlux2LatentImage", "EmptyImage", "EmptyLTXVLatentVideo", "EmptyLatentAudio",
+    "EmptyFlux2LatentImage", "EmptyHiDreamO1LatentImage", "EmptyImage", "EmptyLTXVLatentVideo", "EmptyLatentAudio",
     "EmptyLatentImage", "EmptySD3LatentImage", "EmptyYuE2LatentAudio", "Flux2Scheduler",
     "FluxGuidance", "FluxKVCache", "FluxKontextImageScale", "GetICLoRAParameters",
-    "GetVideoComponents", "ImageBatch", "ImageFromBatch", "ImageInvert", "ImageScale",
+    "GetVideoComponents", "HiDreamO1PatchSeamSmoothing", "HiDreamO1ReferenceImages", "ImageBatch", "ImageFromBatch", "ImageInvert", "ImageScale",
     "ImageUpscaleWithModel",
     "ImageScaleToTotalPixels", "ImageToMask", "KSampler", "KSamplerAdvanced", "KSamplerSelect",
     "LTXAVTextEncoderLoader", "LTXVAddGuide", "LTXVAudioVAEDecode", "LTXVAudioVAEEncode",
@@ -132,10 +133,10 @@ CORE_CLASSES = frozenset({
     "MiniMaxMusic3TextEncode", "EmptyMiniMaxMusic3LatentAudio",
     "ComfyCloudMiniMaxMusic3TextToAudioNode",
     "FishAudioTextToSpeech", "FishAudioInstantVoiceClone",
-    "ModelPatchLoader", "ModelSamplingAuraFlow", "ModelSamplingSD3", "OpticalFlowLoader",
+    "ModelNoiseScale", "ModelPatchLoader", "ModelSamplingAuraFlow", "ModelSamplingSD3", "OpticalFlowLoader",
     "QwenImage21Cache", "RandomNoise", "RebatchImages", "ReferenceLatent", "ReferenceMultiLatent",
     "ReferenceTimbreAudio", "RegexReplace", "RepeatImageBatch", "ResizeAndPadImage",
-    "ResizeImageMaskNode", "SUPIRApply", "SamplerCustom", "SamplerCustomAdvanced", "SaveAudio", "SaveImage", "SaveText",
+    "ResizeImageMaskNode", "SUPIRApply", "SamplerCustom", "SamplerCustomAdvanced", "SamplerLCM", "SaveAudio", "SaveImage", "SaveText",
     "SaveVideo", "SeedVR2Conditioning", "SeedVR2PostProcessing", "SeedVR2Preprocess",
     "SeedVR2TemporalChunk", "SeedVR2TemporalMerge", "SetLatentNoiseMask", "SheetSage2AudioToABC",
     "SolidMask", "SplitSigmas", "TextEncodeAceStepAudio1.5", "TextEncodeFibo2",
@@ -496,6 +497,10 @@ def catalog() -> list[Feature]:
                 "Bria's Fibo 2.0: text to image and edits (relights too), with a 4-step edit turbo. "
                 "Non-commercial licence (CC BY-NC 4.0).",
                 _merge(_target_items("fibo2_dev"), _target_items("fibo2_edit_turbo"))),
+        Feature("pictures.hidream_o1", "pictures", "HiDream-O1-Image",
+                "Text to image and edits from up to ten pictures, at about 4 MP, with a faster "
+                "distilled Dev. One checkpoint each (MIT licence).",
+                _merge(_target_items("hidream_o1"), _target_items("hidream_o1_dev"))),
         target_feature("pictures.moss_image_sft", "pictures", "moss_image_sft", "MOSS-Image SFT",
                        "Text to image, strong on lettering and layout (Apache 2.0). 50 steps."),
         target_feature("pictures.moss_image_base", "pictures", "moss_image_base", "MOSS-Image Base",

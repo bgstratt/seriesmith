@@ -96,6 +96,8 @@ for its new target when it is queued; no rebuild.
 | `qwen_image_21` | Qwen-Image 2.1: text to image, or an edit of up to 16 reference images |
 | `fibo2_dev` | Fibo 2.0 Dev: text to image, or an edit of up to 4 references (non-commercial licence) |
 | `fibo2_edit_turbo` | Fibo 2.0 Edit Turbo: 4-step edits only (non-commercial licence) |
+| `hidream_o1` | HiDream-O1-Image: text to image, or an edit of up to 10 references, at about 4 MP |
+| `hidream_o1_dev` | HiDream-O1-Image Dev: the same, distilled to 28 steps |
 | `qwen_rapid_aio` | Qwen-Image-Edit Rapid AIO: a 4-step all-in-one edit checkpoint, up to 3 references |
 | `klein_erp_360` | FLUX.2 Klein 9B with a 360 outpaint LoRA: a plate as an equirectangular panorama (the Refs tab's **Make 360**) |
 

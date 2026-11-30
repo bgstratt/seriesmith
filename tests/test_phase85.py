@@ -36,7 +36,8 @@ OBJECT_INFO_WAN = json.load(open(os.path.join(HERE, "fixtures", "workflows",
 OBJECT_INFO_LTX = json.load(open(os.path.join(HERE, "fixtures", "workflows",
                                               "object_info_ltx.json"), encoding="utf-8"))
 IMAGE_TARGETS = ("z_image_turbo", "flux2_klein", "flux2_klein_edit", "flux_kontext",
-                 "flux3_klein", "flux3_klein_turbo", "moss_image_sft", "moss_image_base")
+                 "flux3_klein", "flux3_klein_turbo", "moss_image_sft", "moss_image_base",
+                 "hidream_o1", "hidream_o1_dev")
 COMFY_MODELS = os.environ.get("COMFYUI_MODELS", r"C:\AI\ComfyUI\ComfyUI\models")
 
 _BUILT: dict = {}
@@ -149,9 +150,11 @@ class ImageTargetsTest(Episode):
                           and v["_meta"]["title"] == "Positive prompt")
             self.assertEqual(prompt["inputs"]["text"], job.prompt)
             sizes = [v["inputs"] for v in g.values()
-                     if v["class_type"] in ("EmptySD3LatentImage", "EmptyFlux2LatentImage")]
-            self.assertEqual([(x["width"], x["height"]) for x in sizes], [(1344, 768)], tid)
-            # a LoRA splices in after the UNETLoader
+                     if v["class_type"] in ("EmptySD3LatentImage", "EmptyFlux2LatentImage",
+                                            "EmptyHiDreamO1LatentImage")]
+            plate = tuple(t.spec["template"]["plate_size"])      # 1344x768; HiDream's 2560x1440
+            self.assertEqual([(x["width"], x["height"]) for x in sizes], [plate], tid)
+            # a LoRA splices in after the model's loader
             job.loras = [{"name": "style.safetensors", "strength": 0.5}]
             g = R.image_graph(base, job, None)
             lo = [v for v in g.values() if v["class_type"] == "LoraLoaderModelOnly"]
@@ -269,6 +272,53 @@ class ImageTargetsTest(Episode):
         # the distilled checkpoint alone does not stand in for the base
         installed["diffusion_models"] = ["flux3_image_klein_sd_bf16.safetensors"]
         job = self.job("flux3_klein")
+        missing = R.resolve_job_models(job, lambda spec: installed.get(spec["folder"]))
+        self.assertEqual([m["param"] for m in missing], ["model"])
+
+    def test_hidream_o1_references(self):
+        # HiDreamO1ReferenceImages takes every picture on its autogrow slots
+        # (image_1, image_2, ...); with none it is cut out and the sampler
+        # reads the prompts themselves (test_every_graph_passes_object_info)
+        for tid in ("hidream_o1", "hidream_o1_dev"):
+            t = TG.load_target(tid, "image")
+            names = [f"h3pipe/{n}.png" for n in "abcdefghijkl"]       # 12, over max_refs
+            job = self.job(tid)
+            job.inputs = {"references": names}
+            g = R.image_graph(J.load_graph(t.binding.workflow), job, None)
+            self.assertEqual(J.check_graph(g, OBJECT_INFO), [], tid)
+            (rid,) = [k for k, v in g.items() if v["class_type"] == "HiDreamO1ReferenceImages"]
+            refs = g[rid]["inputs"]
+            slots = sorted((k for k in refs if k.startswith("images.")),
+                           key=lambda k: int(k.removeprefix("images.image_")))
+            self.assertEqual(slots, [f"images.image_{i}" for i in range(1, 11)], tid)
+            self.assertEqual([g[refs[k][0]]["inputs"]["image"] for k in slots], names[:10], tid)
+            sampler = next(v for v in g.values() if v["class_type"] == "SamplerCustom")["inputs"]
+            self.assertEqual((sampler["positive"], sampler["negative"]), ([rid, 0], [rid, 1]), tid)
+            sched = next(v for v in g.values() if v["class_type"] == "BasicScheduler")["inputs"]
+            self.assertEqual((sched["steps"], sampler["cfg"]),
+                             (40, 5.0) if tid == "hidream_o1" else (28, 1.0), tid)
+            # with none, the sampler reads the two encoders
+            job.inputs = {"references": []}
+            g = R.image_graph(J.load_graph(t.binding.workflow), job, None)
+            sampler = next(v for v in g.values() if v["class_type"] == "SamplerCustom")["inputs"]
+            self.assertEqual([g[sampler[k][0]]["_meta"]["title"] for k in ("positive", "negative")],
+                             ["Positive prompt", "Negative prompt"], tid)
+
+    def test_hidream_o1_resolution(self):
+        # one checkpoint each, told apart by name: the full model's fp8 copy
+        # stands in for its bf16, and Dev's bf16 for its fp8_scaled
+        installed = {"checkpoints": ["hidream_o1_image_fp8_scaled.safetensors",
+                                     "hidream_o1_image_dev_bf16.safetensors"]}
+        for tid, model in (("hidream_o1", "hidream_o1_image_fp8_scaled.safetensors"),
+                           ("hidream_o1_dev", "hidream_o1_image_dev_bf16.safetensors")):
+            job = self.job(tid)
+            missing = R.resolve_job_models(job, lambda spec: installed.get(spec["folder"]))
+            self.assertEqual(missing, [], tid)
+            self.assertEqual(job.model, model, tid)
+            self.assertEqual(job.resolved["model"]["how"], "family", tid)
+        # Dev alone does not stand in for the full model
+        installed["checkpoints"] = ["hidream_o1_image_dev_bf16.safetensors"]
+        job = self.job("hidream_o1")
         missing = R.resolve_job_models(job, lambda spec: installed.get(spec["folder"]))
         self.assertEqual([m["param"] for m in missing], ["model"])
 
