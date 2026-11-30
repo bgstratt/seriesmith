@@ -47,8 +47,10 @@ default) snaps it, as it snaps an edge trim today, to the nearest:
 within a quarter of a second of the playhead, inside the clip (never its own edges). Hold **Alt**
 to do the other: the frame the playhead is on with the magnet on, a snap with it off. The magnet
 is one setting for trims and splits both: a second toggle for splits alone would be two rules to
-learn. The message after a split says which point it took ("on a downbeat", "before “night”");
-drawing the snap points as ticks on the ruler while the playhead is over a clip is still to do.
+learn. While Play all is paused with the magnet on, the snap points inside the clip under the
+playhead are ticks on its ruler (a word's in the text's colour, a beat's or a hit's grey), the one
+Ctrl+K would take in the playhead's red; the message after a split says which it took ("on a
+downbeat", "before “night”").
 
 Not snapping is safe in an episode on a recording: the recording plays unbroken under the
 cut, so a split only decides which picture is on screen. A word cut in two goes, as a line, to
@@ -186,15 +188,17 @@ edit.
 - [x] `cut.json` and `mix.json` re-anchored; the undo snapshot and restore
 - [x] `seriesmith check`: two shots in a row with the same action warned (`build.same_action`)
 - [x] the API routes (docs/API.md)
-- [ ] MCP tools for split and merge
+- [x] MCP tools: `split_shot` (a frame, or seconds into the shot), `merge_shots`, `undo_split`,
+      `cut_words`
 - [x] the timeline: Split (`Ctrl+K`, the head's button, the clip menu), Merge with the next, the
       magnet toggle (trims too) and Alt, on the undo stack
-- [ ] the snap ticks drawn on the ruler while the playhead is over a clip (the message says which
-      it took, for now)
+- [x] the snap ticks on the ruler of the clip under the paused playhead, the one Ctrl+K takes marked
 - [x] the words on the hits lane, their menu
 - [x] EDITOR.md (the timeline, the clip menu, the keys), site docs
-- [ ] tried live on a song episode (a split on a rendered shot, its lines, undo)
-- [ ] the storyboard: Split and Merge on a shot's card (later)
+- [x] tried live on a song episode (2026-11-29: splits and merges on a number)
+- [x] the storyboard: **Split in two…** (seconds into the shot, half by default) and **Merge with
+      the next shot** on a shot's menu, the same edits as the timeline's (Ctrl+Z on the timeline
+      undoes them)
 
 ## Open questions
 

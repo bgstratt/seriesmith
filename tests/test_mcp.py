@@ -50,7 +50,8 @@ ARGS = {"ep": "C:/Shows/s/ep01", "file": "script", "text": "x", "series": "{}",
         "shot": "sh010", "path": "refs/a.png", "base_hash": "h", "parent": "C:/Shows",
         "name": "ep01", "scripts": [{"name": "ep01.md", "text": "x"}], "ref": "subject:a",
         "take": 1, "source_path": "C:/a.png", "id": "j1", "action": "queue", "keep": True,
-        "fields": {"note": "x"}, "items": "all", "hashes": {}, "what": "all", "from_shot": "sh020", "base": "sh010"}
+        "fields": {"note": "x"}, "items": "all", "hashes": {}, "what": "all", "from_shot": "sh020", "base": "sh010",
+        "frame": 12, "token": "20261129-120000-001-1"}
 
 
 def rpc(server, method, params=None, mid=1):
@@ -68,6 +69,15 @@ class ToolsTest(unittest.TestCase):
             self.assertTrue(c.calls, tool.name)
             for method, path, _q, _b in c.calls:
                 self.assertIn((method, path), have, tool.name)
+
+    def test_split_shot_takes_seconds_and_sends_the_script_s_hash(self):
+        c = Recorder()
+        res = M.Server(c).call_tool("split_shot", {"ep": "C:/Shows/s/ep01", "shot": "sh010", "seconds": 1.5})
+        self.assertFalse(res["isError"], res)
+        method, path, _q, body = c.calls[-1]
+        self.assertEqual((method, path, body["frame"], body["shot"]), ("POST", "/seriesmith/shot/split", 36, "sh010"))
+        self.assertIn("base_hash", body)
+        self.assertTrue(M.Server(Recorder()).call_tool("split_shot", {"ep": "C:/x", "shot": "sh010"})["isError"])
 
     def test_arguments_become_the_body_and_none_is_left_out(self):
         c = Recorder()

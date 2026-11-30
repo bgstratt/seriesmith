@@ -224,6 +224,8 @@ ref's own. Every picture model, and the voice model:
 | `fasth3_omni_still` | FastH3 Omni as an image model, as `minimax_h3_still`: up to 9 reference images, 8 steps, no turbo LoRA |
 | `fibo2_dev` | Bria's Fibo 2.0 Dev: text to image, or an edit of up to 4 reference images (relights too); 50 steps at cfg 5. Non-commercial licence (CC BY-NC 4.0) |
 | `fibo2_edit_turbo` | Fibo 2.0 Edit Turbo: edits only (it needs a picture to start from), 4 steps at cfg 1. Non-commercial licence |
+| `hidream_o1` | HiDream-O1-Image — like `qwen_image_21`, one model for both jobs: text to image, or an edit of up to 10 reference images. 40 steps at cfg 5 with a real negative prompt, drawing at about 4 MP. One checkpoint (15 GB at bf16) holds the model, its text encoder and VAE. MIT licence |
+| `hidream_o1_dev` | HiDream-O1-Image Dev, distilled: the same as `hidream_o1` in 28 steps at cfg 1, without a negative prompt |
 | `moss_image_sft` | MOSS-Image SFT, text to image: strong on lettering and layout, 50 steps at cfg 3 with a real negative prompt |
 | `moss_image_base` | MOSS-Image Base: the model the SFT is tuned from, for LoRAs trained on the base |
 | `qwen_rapid_aio` | Qwen-Image-Edit Rapid AIO: a 4-step all-in-one edit checkpoint, up to 3 reference images |
@@ -251,6 +253,8 @@ What each picture model takes (generated from the models by `python tools/make_r
 | `flux3_klein` | Klein 3 | your ComfyUI | up to 10 | edits and new pictures |
 | `flux3_klein_turbo` | Klein 3 turbo | your ComfyUI | up to 10 | edits and new pictures |
 | `flux_kontext` | Kontext | your ComfyUI | up to 1 | edits and new pictures |
+| `hidream_o1` | HiDream O1 | your ComfyUI | up to 10 | edits and new pictures |
+| `hidream_o1_dev` | HiDream O1 Dev | your ComfyUI | up to 10 | edits and new pictures |
 | `klein_erp_360` | Klein 360 | your ComfyUI | up to 1 | new pictures |
 | `krea2` | krea2 | your ComfyUI | none | new pictures |
 | `minimax_h3_image` | H3 Image | your ComfyUI | up to 16 | edits and new pictures |

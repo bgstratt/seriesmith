@@ -5,6 +5,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { isPaidBackend, openSeriesForm, openShotForm, openSource, openStoryboard, openViewer, refreshEpisode, requestRender, updateViewer, uploadRef } from "../actions";
 import { moveClip } from "../cutActions";
+import { mergeWithNext, splitShotAt } from "../splitActions";
 import { dropFileOnto, importTakeFile, videoSeconds } from "../takeActions";
 import { gapAfter } from "../lib/takeDrop";
 import { api } from "../host";
@@ -243,7 +244,7 @@ function BoardMenu({ menu, choices, busy, edit, close, rename, fresh }: {
   close: () => void;
   rename: (beat: BoardBeat) => void;
 }) {
-  const [asking, setAsking] = useState<"beat" | "act" | "rename" | "place" | "convert" | null>(null);
+  const [asking, setAsking] = useState<"beat" | "act" | "rename" | "place" | "convert" | "split" | null>(null);
   const models = videoTargets(useApp((s) => s.targets)).filter((t) => t.id !== "hold");
   const held = heldIds(menu.kind === "sequence" ? menu.run.shots
     : menu.kind === "beat" ? menu.beat.runs.flatMap((r) => r.shots)
@@ -292,6 +293,11 @@ function BoardMenu({ menu, choices, busy, edit, close, rename, fresh }: {
             </button>
             <button disabled={busy} onClick={run({ op: "add_after", block: menu.shot.block, before: true })}><i className="pi pi-plus" /> Add shot before</button>
             <button disabled={busy} onClick={run({ op: "add_after", block: menu.shot.block })}><i className="pi pi-plus" /> Add shot after</button>
+            <button disabled={busy || !menu.shot.seconds} title={menu.shot.seconds ? `${menu.shot.id} in two: it ends where you say and a new shot carries on, with its cast, place and lines (each to the side it's heard on); a picked take is cut in two. Ctrl+Z on the timeline undoes it` : `${menu.shot.id} has no length to split yet (dur: auto or model): build it, or split it on the timeline`}
+              onClick={() => setAsking("split")}><i className="pi pi-arrows-v" /> Split in two…</button>
+            {asking === "split" && menu.shot.seconds && <SplitAsk shot={menu.shot.id} seconds={menu.shot.seconds} busy={busy} close={close} />}
+            <button disabled={busy || menu.last} title={menu.last ? "The sequence's last shot: shots merge inside one" : `${menu.shot.id} and the shot after it as one, ${menu.shot.id}'s: its action and cast stay, the other's lines join it. Ctrl+Z on the timeline undoes it`}
+              onClick={() => { void mergeWithNext(menu.shot.id); close(); }}><i className="pi pi-link" /> Merge with the next shot</button>
             <button disabled={busy || !menu.last} title={menu.last ? "" : "Only after a sequence's last shot: a new one in the middle would move the shots after it"}
               onClick={() => setAsking("place")}><i className="pi pi-map-marker" /> New sequence after…</button>
             {asking === "place" && choices && choices.places.map((p) => (
@@ -349,6 +355,29 @@ function BoardMenu({ menu, choices, busy, edit, close, rename, fresh }: {
 }
 
 /** Text that's committed on Enter or leaving the field; Escape puts it back. */
+/** Where a shot splits, in seconds from its start (half way to begin with). */
+function SplitAsk({ shot, seconds, busy, close }: { shot: string; seconds: number; busy: boolean; close: () => void }) {
+  const [at, setAt] = useState(String(Math.round((seconds / 2) * 10) / 10));
+  const fps = useApp((s) => (s.ep ? s.status[statusKey(s.ep, s.pass)]?.fps : 0) || 24);
+  const t = Number(at);
+  const ok = Number.isFinite(t) && t > 0 && t < seconds;
+  const go = () => {
+    if (!ok) return;
+    close();
+    void splitShotAt({ shot, frame: Math.round(t * fps) }, `${t} s in`);
+  };
+  return (
+    <div className="h3-sb-menuask">
+      <span className="h3-small h3-muted">Split at (seconds into its {seconds} s)</span>
+      <span className="h3-row" style={{ gap: 4 }}>
+        <input className="h3-in" autoFocus value={at} aria-label="Split at seconds" style={{ width: 70 }}
+          onChange={(e) => setAt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(); if (e.key === "Escape") close(); }} />
+        <button className="h3-btn h3-primary" style={{ width: "auto" }} disabled={busy || !ok} onClick={go}>Split</button>
+      </span>
+    </div>
+  );
+}
+
 function NameField({ value, busy, commit, cancel, className, size }: {
   value: string;
   busy: boolean;

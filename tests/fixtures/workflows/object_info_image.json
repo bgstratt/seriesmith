@@ -1,4 +1,53 @@
 {
+ "BasicScheduler": {
+  "input": {
+   "required": {
+    "model": [
+     "MODEL",
+     {}
+    ],
+    "scheduler": [
+     "COMBO",
+     {
+      "multiselect": false,
+      "options": [
+       "simple",
+       "sgm_uniform",
+       "karras",
+       "exponential",
+       "ddim_uniform",
+       "beta",
+       "normal",
+       "linear_quadratic",
+       "kl_optimal",
+       "beta57"
+      ]
+     }
+    ],
+    "steps": [
+     "INT",
+     {
+      "default": 20,
+      "min": 1,
+      "max": 10000
+     }
+    ],
+    "denoise": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01
+     }
+    ]
+   }
+  },
+  "output": [
+   "SIGMAS"
+  ],
+  "name": "BasicScheduler"
+ },
  "CFGGuider": {
   "input": {
    "required": {
@@ -30,6 +79,28 @@
    "GUIDER"
   ],
   "name": "CFGGuider"
+ },
+ "CheckpointLoaderSimple": {
+  "input": {
+   "required": {
+    "ckpt_name": [
+     [
+      "Qwen-Rapid-AIO-SFW-v19.safetensors",
+      "hidream_o1_image_bf16.safetensors",
+      "hidream_o1_image_dev_fp8_scaled.safetensors"
+     ],
+     {
+      "tooltip": "The name of the checkpoint (model) to load."
+     }
+    ]
+   }
+  },
+  "output": [
+   "MODEL",
+   "CLIP",
+   "VAE"
+  ],
+  "name": "CheckpointLoaderSimple"
  },
  "CLIPLoader": {
   "input": {
@@ -222,6 +293,42 @@
   ],
   "name": "EmptyFlux2LatentImage"
  },
+ "EmptyHiDreamO1LatentImage": {
+  "input": {
+   "required": {
+    "width": [
+     "INT",
+     {
+      "default": 2048,
+      "min": 64,
+      "max": 4096,
+      "step": 32
+     }
+    ],
+    "height": [
+     "INT",
+     {
+      "default": 2048,
+      "min": 64,
+      "max": 4096,
+      "step": 32
+     }
+    ],
+    "batch_size": [
+     "INT",
+     {
+      "default": 1,
+      "min": 1,
+      "max": 64
+     }
+    ]
+   }
+  },
+  "output": [
+   "LATENT"
+  ],
+  "name": "EmptyHiDreamO1LatentImage"
+ },
  "EmptySD3LatentImage": {
   "input": {
    "required": {
@@ -365,6 +472,145 @@
    "STRING"
   ],
   "name": "H3SaveRefTake"
+ },
+ "HiDreamO1PatchSeamSmoothing": {
+  "input": {
+   "required": {
+    "model": [
+     "MODEL",
+     {}
+    ],
+    "start_percent": [
+     "FLOAT",
+     {
+      "tooltip": "Sampling progress (0=start, 1=end) at which the blend turns ON.",
+      "default": 0.8,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01
+     }
+    ],
+    "end_percent": [
+     "FLOAT",
+     {
+      "tooltip": "Sampling progress at which the blend turns OFF.",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01
+     }
+    ],
+    "pattern": [
+     "COMBO",
+     {
+      "tooltip": "Shift layout. single_shift: one pass at the natural patch grid + others offset. symmetric: all passes off-grid, shifts split around origin.",
+      "default": "single_shift",
+      "multiselect": false,
+      "options": [
+       "single_shift",
+       "symmetric"
+      ]
+     }
+    ],
+    "passes": [
+     "COMBO",
+     {
+      "tooltip": "Number of passes per gated step. 2/4 = fixed. ramp_*: pass count increases as sampling approaches end (more smoothing where seams are most visible).",
+      "default": "2",
+      "multiselect": false,
+      "options": [
+       "2",
+       "4",
+       "ramp_2_4",
+       "ramp_2_4_8"
+      ]
+     }
+    ],
+    "blend": [
+     "COMBO",
+     {
+      "tooltip": "average: equal-weight mean. window: Hann-windowed weighting favoring each pass away from its patch boundaries. median: per-pixel median, rejects wraparound-outlier passes.",
+      "default": "average",
+      "multiselect": false,
+      "options": [
+       "average",
+       "window",
+       "median"
+      ]
+     }
+    ],
+    "strength": [
+     "FLOAT",
+     {
+      "tooltip": "Interpolation between the natural-grid pred (0) and the averaged result (1).",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01
+     }
+    ]
+   }
+  },
+  "output": [
+   "MODEL"
+  ],
+  "name": "HiDreamO1PatchSeamSmoothing"
+ },
+ "HiDreamO1ReferenceImages": {
+  "input": {
+   "required": {
+    "positive": [
+     "CONDITIONING",
+     {}
+    ],
+    "negative": [
+     "CONDITIONING",
+     {}
+    ]
+   },
+   "optional": {
+    "images": [
+     "COMFY_AUTOGROW_V3",
+     {
+      "tooltip": "Reference images are used in numeric socket order.",
+      "template": {
+       "input": {
+        "required": {
+         "image": [
+          "IMAGE",
+          {}
+         ]
+        }
+       },
+       "names": [
+        "image_1",
+        "image_2",
+        "image_3",
+        "image_4",
+        "image_5",
+        "image_6",
+        "image_7",
+        "image_8",
+        "image_9",
+        "image_10",
+        "image_11",
+        "image_12",
+        "image_13",
+        "image_14",
+        "image_15",
+        "image_16"
+       ],
+       "min": 0
+      }
+     }
+    ]
+   }
+  },
+  "output": [
+   "CONDITIONING",
+   "CONDITIONING"
+  ],
+  "name": "HiDreamO1ReferenceImages"
  },
  "ImageScaleToTotalPixels": {
   "input": {
@@ -658,6 +904,29 @@
   ],
   "name": "LoraLoaderModelOnly"
  },
+ "ModelNoiseScale": {
+  "input": {
+   "required": {
+    "model": [
+     "MODEL"
+    ],
+    "noise_scale": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 0.0,
+      "max": 64.0,
+      "step": 0.01,
+      "tooltip": "Absolute training noise scale. For example HiDream-O1 base: 8.0, dev: 7.5."
+     }
+    ]
+   }
+  },
+  "output": [
+   "MODEL"
+  ],
+  "name": "ModelNoiseScale"
+ },
  "ModelSamplingAuraFlow": {
   "input": {
    "required": {
@@ -805,6 +1074,67 @@
   ],
   "name": "ReferenceMultiLatent"
  },
+ "SamplerCustom": {
+  "input": {
+   "required": {
+    "model": [
+     "MODEL",
+     {}
+    ],
+    "add_noise": [
+     "BOOLEAN",
+     {
+      "advanced": true,
+      "default": true
+     }
+    ],
+    "noise_seed": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 18446744073709551615,
+      "control_after_generate": true
+     }
+    ],
+    "cfg": [
+     "FLOAT",
+     {
+      "default": 8.0,
+      "min": 0.0,
+      "max": 100.0,
+      "step": 0.1,
+      "round": 0.01
+     }
+    ],
+    "positive": [
+     "CONDITIONING",
+     {}
+    ],
+    "negative": [
+     "CONDITIONING",
+     {}
+    ],
+    "sampler": [
+     "SAMPLER",
+     {}
+    ],
+    "sigmas": [
+     "SIGMAS",
+     {}
+    ],
+    "latent_image": [
+     "LATENT",
+     {}
+    ]
+   }
+  },
+  "output": [
+   "LATENT",
+   "LATENT"
+  ],
+  "name": "SamplerCustom"
+ },
  "SamplerCustomAdvanced": {
   "input": {
    "required": {
@@ -835,6 +1165,46 @@
    "LATENT"
   ],
   "name": "SamplerCustomAdvanced"
+ },
+ "SamplerLCM": {
+  "input": {
+   "required": {
+    "s_noise": [
+     "FLOAT",
+     {
+      "tooltip": "Per-step noise multiplier at the first step (1.0 = match training).",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 64.0,
+      "step": 0.01
+     }
+    ],
+    "s_noise_end": [
+     "FLOAT",
+     {
+      "tooltip": "Per-step noise multiplier at the last step. Set equal to s_noise for a constant schedule.",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 64.0,
+      "step": 0.01
+     }
+    ],
+    "noise_clip_std": [
+     "FLOAT",
+     {
+      "tooltip": "Clamp per-step noise to +/- N*std. 0 disables.",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 10.0,
+      "step": 0.01
+     }
+    ]
+   }
+  },
+  "output": [
+   "SAMPLER"
+  ],
+  "name": "SamplerLCM"
  },
  "SaveImage": {
   "input": {

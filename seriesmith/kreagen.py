@@ -510,7 +510,7 @@ def main(argv: list[str] | None = None) -> int:
         if r.is_audio:
             size = f"{args.voice_seconds:g}s" if args.voice_seconds else "preset s"
         else:
-            w, h = R.gen_size(r, (vw, vh))
+            w, h = R.gen_size(r, (vw, vh), tgt)
             size = f"{vw}x{vh} x4" if r.has_views else f"{w}x{h}"
         print(f"  [{mark}] {j['out']:<44} {size:>12}  blocks {j['blocks']}")
         if not have or args.redo:

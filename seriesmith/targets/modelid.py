@@ -117,6 +117,10 @@ FAMILIES: dict[str, dict] = {
     "fibo2-dev": {"label": "Fibo 2.0 Dev", "parent": "fibo2", "names": ["*fibo*2*dev*"]},
     "fibo2-edit-turbo": {"label": "Fibo 2.0 Edit Turbo", "parent": "fibo2",
                          "names": ["*fibo*2*edit*turbo*", "*fibo*2*turbo*"]},
+    # HiDream-O1-Image (targets/image/hidream_o1, hidream_o1_dev): one checkpoint
+    # each, model, text encoder and VAE; told apart by name
+    "hidream-o1": {"label": "HiDream-O1-Image"},
+    "hidream-o1-dev": {"label": "HiDream-O1-Image Dev (distilled)"},
     # the image targets of Phase 8.5: Z-Image, FLUX.2 Klein, FLUX.1 Kontext
     "z-image": {"label": "Z-Image"},
     "z-image-turbo": {"label": "Z-Image Turbo", "parent": "z-image", "names": ["*turbo*"]},

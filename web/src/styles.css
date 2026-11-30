@@ -838,6 +838,14 @@
 }
 .h3-snd-hit.h3-hit-may { background: color-mix(in srgb, var(--h3-hit) 45%, transparent); color: var(--h3-fg); }
 .h3-snd-hit.h3-on { box-shadow: 0 0 0 1px var(--h3-fg); }
+/* where a split at the playhead could land (docs/SPLITTING.md): ticks on the ruler of the clip under
+   it, the one Ctrl+K takes in the playhead's colour */
+.h3-snap-tick {
+  position: absolute; top: 0; width: 0; height: 7px; margin-left: -1px; z-index: 4;
+  border-left: 1px solid var(--h3-muted); pointer-events: auto; cursor: help;
+}
+.h3-snap-tick.h3-snap-word { border-left-color: var(--h3-fg); }
+.h3-snap-tick.h3-on { height: 12px; border-left: 2px solid #ff3b3b; }
 /* the words on the hits lane (docs/SPLITTING.md), under the hits, never saved: heard ones in the
    text's own colour, the script's estimate (nothing heard yet) grey; the hits keep their colours */
 .h3-snd-word {

@@ -1,0 +1,76 @@
+{
+  "id": "hidream_o1",
+  "kind": "image",
+  "label": "HiDream-O1-Image (text to image, and edit from reference images)",
+  "default_rank": 80,
+  "short": "HiDream O1",
+  "code": "target.py",
+
+  "capabilities": {
+    "_note": "One graph, both jobs: HiDreamO1ReferenceImages attaches each reference image to both conditionings, and with none it is cut out and the graph is text to image (target.py). Up to 10 references (the template's note). The full model at 40 steps with a real negative prompt (cfg 5): slower than hidream_o1_dev (28 steps, no negative pass). MIT licence. Live 2026-11-30 on local ComfyUI 0.45 (RTX 5090, bf16): a plate and four edits of it at 2560x1440, about 3 minutes each. Text to image is sharp but loose with the prompt (a figure in an empty plate, an aircraft for an aircraft-warning light); edits keep the place but barely move the camera (another angle, a closer crop came back near the reference's framing) and look over-sharpened. hidream_o1_dev the same day: about 8x faster, and worse (its note).",
+    "mode": "edit",
+    "max_refs": 10
+  },
+
+  "template": {
+    "_note": "HiDream-O1 is trained at about 4 MP on a 32-pixel grid (EmptyHiDreamO1LatentImage's description: lower resolutions go off-distribution and quality regresses noticeably), so refs are generated at its trained sizes (2048x2048, 2560x1440) and a keyframe at its shot's render size scaled up to at least min_pixels (2560x1440's: a 1280x720 shot's keyframe is exactly that). The model scales each reference to fit the output itself (comfy/ldm/hidream_o1/conditioning.py), so no resize node.",
+    "view_size": [2048, 2048],
+    "plate_size": [2560, 1440],
+    "object_size": [2048, 2048],
+    "size_multiple": 32,
+    "min_pixels": 3686400
+  },
+
+  "recipe": {
+    "_note": "The prompt names each reference by its number ('image 1', 'image 2', ...; `ref_word`) and says what to take from it (targets/image/common.py reference_intro), up to max_refs.",
+    "ref_word": "image"
+  },
+
+  "binding": {
+    "_note": "An API graph built from ComfyUI's image_hidream_o1.json (workflow templates 0.11.106): CheckpointLoaderSimple (model, text encoder and VAE in one file), ModelNoiseScale 8 (the base model's training noise scale), HiDreamO1PatchSeamSmoothing as the template sets it, BasicScheduler normal, KSamplerSelect dpmpp_2m_sde_gpu, SamplerCustom; a positive and an empty negative CLIPTextEncode into HiDreamO1ReferenceImages. The template's switches between text to image and edit are graph code here (target.py); its edit path's latent sized from the first reference is left out, the latent is an EmptyHiDreamO1LatentImage at the job's size either way. Its prompt refiner (a Gemma 4 E4B TextGenerate, off by default) is left out: the prompts seriesmith writes are already full captions. H3SaveRefTake takes the place of SaveImage.",
+    "workflow": "workflow.json",
+    "workflow_name": "seriesmith_hidream_o1.json",
+    "env": "SERIESMITH_HIDREAM_O1_WORKFLOW",
+    "saver": {"class_type": "H3SaveRefTake",
+              "replace": {"class_type": "SaveImage", "inputs": {"images": "images"}}},
+    "prune": true,
+    "params": {
+      "model": {"class_type": "CheckpointLoaderSimple", "field": "ckpt_name"},
+      "loras": {"class_type": "LoraLoaderModelOnly", "name": "lora_name", "strength": "strength_model",
+                "input": "model", "chain": true,
+                "insert_after": {"class_type": "CheckpointLoaderSimple", "output": 0}},
+      "prompt": {"class_type": "CLIPTextEncode", "field": "text", "title": "Positive prompt"},
+      "negative": {"class_type": "CLIPTextEncode", "field": "text", "title": "Negative prompt"},
+      "width": {"class_type": "EmptyHiDreamO1LatentImage", "field": "width"},
+      "height": {"class_type": "EmptyHiDreamO1LatentImage", "field": "height"},
+      "steps": {"class_type": "BasicScheduler", "field": "steps"},
+      "scheduler": {"class_type": "BasicScheduler", "field": "scheduler"},
+      "seed": {"class_type": "SamplerCustom", "field": "noise_seed"},
+      "cfg": {"class_type": "SamplerCustom", "field": "cfg"},
+      "sampler": {"class_type": "KSamplerSelect", "field": "sampler_name"}
+    }
+  },
+
+  "models": {
+    "_note": "One checkpoint: model, text encoder and VAE. Name-based identification only: no header fingerprint is recorded for HiDream-O1 yet (targets/modelid.py). The Dev checkpoint is left out (`exclude`): it wants 28 steps at cfg 1 on the LCM sampler, which is hidream_o1_dev. The fp8_scaled and mxfp8 copies stand in for the bf16 one by family.",
+    "model": {"family": "hidream-o1", "patterns": ["hidream_o1_image*", "*hidream*o1*"],
+              "tier": "required", "exclude": ["*dev*", "*lora*"]}
+  },
+
+  "presets": {
+    "_note": "The template's settings: 40 steps (HiDream's card says 50), cfg 5, dpmpp_2m_sde_gpu / normal. The negative is empty, as the template's. bf16 as the template loads it: 15 GB, which a 32 GB card holds whole.",
+    "final": {
+      "model": "hidream_o1_image_bf16.safetensors",
+      "lora": "",
+      "steps": 40, "cfg": 5.0, "sampler": "dpmpp_2m_sde_gpu", "scheduler": "normal",
+      "negative": ""
+    }
+  },
+
+  "downloads": {
+    "_note": "Comfy-Org's repack for ComfyUI's native support (ComfyUI PR #13817). MIT licence.",
+    "hidream_o1_image_bf16.safetensors": {"folder": "checkpoints", "url": "https://huggingface.co/Comfy-Org/HiDream-O1-Image/resolve/main/checkpoints/hidream_o1_image_bf16.safetensors", "source": "ComfyUI template image_hidream_o1.json (properties.models)"},
+    "hidream_o1_image_fp8_scaled.safetensors": {"folder": "checkpoints", "url": "https://huggingface.co/Comfy-Org/HiDream-O1-Image/resolve/main/checkpoints/hidream_o1_image_fp8_scaled.safetensors", "source": "the Hugging Face repo Comfy-Org/HiDream-O1-Image (file checked on the repo 2026-11-30): half the bf16 file's size, resolved by family"},
+    "hidream_o1_image_mxfp8.safetensors": {"folder": "checkpoints", "url": "https://huggingface.co/Comfy-Org/HiDream-O1-Image/resolve/main/checkpoints/hidream_o1_image_mxfp8.safetensors", "source": "the Hugging Face repo Comfy-Org/HiDream-O1-Image (file checked on the repo 2026-11-30): MXFP8 (Blackwell), resolved by family"}
+  }
+}
