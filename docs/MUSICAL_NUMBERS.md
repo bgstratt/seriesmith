@@ -59,7 +59,10 @@ in the cue window (POST /seriesmith/cue/number, number.py) does the setting up:
   Cutting the band intro to about two bars before the first sung line is still by hand.
 - **Its series config**: the songbook's, with `audio` set for a music video: `source_track` on the
   song, `default_policy: dub`, `retention: fully_copy` (the mouths follow the recording: the songs'
-  re-render of 2026-11-28 is why), `dub_from: vocals`.
+  re-render of 2026-11-28 is why), `dub_from: vocals`, and `keep_whole: true`: align starts the
+  first shot at the song's start and ends the last at its end. Without it align keeps the intro
+  and outro shots about their scripted length, and Two Forty's first test lost its 31 s band
+  intro to a 9 s shot, the picture starting 21.75 s into the song the mix plays from its start.
 - **Its script**: one sequence in the place asked, and a held stand-in (`target: hold`) per
   section of the cue, under a `// section:` comment, with that section's lyrics as the singer's
   lines (one singer to start; the lines' speakers are changed in Edit shot). Each holds a grey

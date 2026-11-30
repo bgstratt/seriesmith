@@ -11,7 +11,8 @@ The number gets:
 - a series config of its own, the songbook's with `audio` made a music video's: the song as the
   recording (`source_track`), every sung shot a dub of it (`default_policy: dub`, `retention:
   fully_copy`), dubbed from its vocal stem (`dub_from: vocals`: so a model mouths the singing, not the
-  band);
+  band), and `keep_whole` (align starts the first shot at the song's start and ends the last at its
+  end, so the picture runs the whole song the mix plays);
 - a script with one sequence in `place` and a held stand-in (`target: hold`) per section of the cue,
   named in a `// section:` comment, each with its share of the take by its bars as its `audio:`
   window (so it builds before align has run: a dub needs one) and its lyrics as `singer`'s sung
@@ -37,7 +38,10 @@ from seriesmith.core import fileio as F
 SONG = "audio/song.wav"
 SONG_FULL = "audio/song_full.wav"
 MUSIC_VIDEO_AUDIO = {"mode": "source_track", "track": SONG, "default_policy": "dub",
-                     "retention": "fully_copy", "dub_from": "vocals"}
+                     "retention": "fully_copy", "dub_from": "vocals",
+                     # the picture runs the whole song: align starts the first shot at its start and
+                     # ends the last at its end, as the mix plays it from its start (song_mix)
+                     "keep_whole": True}
 MIN_SECONDS = 1.0
 
 
