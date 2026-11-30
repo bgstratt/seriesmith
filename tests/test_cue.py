@@ -64,6 +64,19 @@ class SpecTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(CU.CueError):
                 CU.check_spec(bad)
 
+    def test_mood_direction_and_the_style_s_length(self):
+        got = CU.check_spec(self.spec(mood="  tender,  then hopeful ", direction=True))
+        self.assertEqual(got["mood"], "tender, then hopeful")
+        self.assertNotIn("direction", got)                                   # a score's own
+        self.assertEqual(CU.check_spec(self.spec(direction=False))["direction"], False)
+        self.assertNotIn("direction", CU.check_spec(self.spec(kind="song", direction=False)))
+        self.assertEqual(CU.check_spec(self.spec(kind="song", direction=True))["direction"], True)
+        self.assertEqual(len(CU.check_spec(self.spec(style="x" * 500))["style"]), 500)
+        with self.assertRaisesRegex(CU.CueError, "501 characters: 500 at most"):
+            CU.check_spec(self.spec(style="x" * 501))
+        with self.assertRaises(CU.CueError):
+            CU.check_spec(self.spec(direction="yes"))
+
     def test_kind(self):
         self.assertNotIn("kind", CU.check_spec(self.spec(kind="score")))       # the default
         self.assertEqual(CU.check_spec(self.spec(kind="song"))["kind"], "song")
@@ -169,6 +182,19 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(p["direction"], "")
         self.assertEqual(CU.plan(self.root, "final", self.spec(), {"sound": {"score": "sparse strings."}})["direction"],
                          "sparse strings.")
+        # the direction goes before a score's style, not a song's, unless the cue says
+        show = {"sound": {"score": "sparse strings."}}
+        self.assertTrue(CU.plan(self.root, "final", self.spec(style="a waltz"), show)["cue"]["style"]
+                        .startswith("sparse strings, a waltz"))
+        song = CU.plan(self.root, "final", self.spec(kind="song", model="ace_step15", style="a waltz"), show)
+        self.assertEqual((song["cue"]["style"], song["direction_used"]), ("a waltz", False))
+        self.assertEqual(CU.plan(self.root, "final", self.spec(kind="song", model="ace_step15", style="a waltz",
+                                                                direction=True), show)["cue"]["style"],
+                         "sparse strings, a waltz")
+        self.assertEqual(CU.plan(self.root, "final", self.spec(style="a waltz", direction=False), show)["cue"]["style"],
+                         "a waltz")
+        # the mood is told first, before the script's music: notes
+        self.assertEqual(CU.plan(self.root, "final", self.spec(mood="tender"), {})["cue"]["notes"][0], "tender")
         # a fixed tempo is kept, and the others near it still offered
         fixed = CU.plan(self.root, "final", self.spec(fixed_tempo=True), {})
         self.assertEqual(fixed["fit"]["bpm"], 92)

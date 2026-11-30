@@ -6,7 +6,7 @@
 // sections, arc, prompt) is the server's to work out.
 
 import { errText } from "./api";
-import { currentPlaylist, onCueEvent, report } from "./actions";
+import { closeViewer, currentPlaylist, loadEpisodes, onCueEvent, openEpisodeAt, report, runAlign } from "./actions";
 import { api, host } from "./host";
 import { confirmPaid } from "./lib/paid";
 import { applyPreset, barsLabel, meterText, newCueId, newCueSpan, presetBase } from "./lib/cue";
@@ -264,6 +264,29 @@ export async function pickCueTake(take: number): Promise<boolean> {
   }
   host().toast("success", `${o.cue}: t${String(take).padStart(2, "0")} in the mix`, "On the music track from the cue's in point, its level fitted to the arc.");
   await Promise.all([loadMix(o.ep, o.pass), loadCue(o.ep, o.pass, o.cue), loadCues(o.ep)]);
+  return true;
+}
+
+/** A take of the open cue as a musical number (POST /seriesmith/cue/number): the new episode opened,
+ * and (`align`) aligned from its vocal stem at once, so its shots have their windows on the song. */
+export async function makeNumber(take: number, name: string, singer: string | null, place: string, align: boolean): Promise<boolean> {
+  const o = openCueRef();
+  const make = api().makeNumber;
+  if (!o || !make) return false;
+  let r;
+  try {
+    r = await make({ ep: o.ep, cue: o.cue, take, name, singer, place });
+  } catch (e) {
+    report(`Couldn't make ${o.cue} t${String(take).padStart(2, "0")} a number`, e);
+    return false;
+  }
+  host().toast("success", `${r.name}: a number from ${o.cue} t${String(take).padStart(2, "0")}`,
+    `${r.shots} held shot${r.shots === 1 ? "" : "s"}, one per section, over ${Math.round(r.seconds)} s of song.`
+    + (align ? " Aligning it from the vocal stem (made first on local ComfyUI): the Recording window shows it." : " Align it from the Recording window."));
+  closeViewer();
+  await loadEpisodes();
+  if (!(await openEpisodeAt(r.ep, null))) return true;
+  if (align) void runAlign({ vocals: true });
   return true;
 }
 

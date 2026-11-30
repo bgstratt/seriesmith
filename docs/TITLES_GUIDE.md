@@ -210,6 +210,10 @@ there's a cut:
 This works for any music you want before there's picture, not only a theme. You can also make
 the song in ComfyUI directly, with the same models, and import the file the same way.
 
+A song that characters sing on screen goes the other way: its take becomes an episode of its own,
+cut as a music video. The take's row in the cue window has **Make a number…**, which makes that
+episode with the take as its recording and a held shot per section ([SCORING.md](SCORING.md)).
+
 ## Changing it later
 
 - **A new intro for a new season**: a new intro episode, a new file, and its path in that

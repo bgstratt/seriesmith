@@ -411,6 +411,20 @@ def _mix_after_merge(mix: dict, keep: str, gone: str, frames: dict[str, int]) ->
     return out
 
 
+def held_picture(root: str, sid: str) -> str:
+    """Where a held shot's picture is when its script names none: its first keyframe's place
+    (refs/shots/<shot>/first.png; a storyboard stand-in's or a number's grey card goes there)."""
+    return os.path.join(root, "refs", "shots", T.safe_id(sid), "first.png")
+
+
+def _share_held_picture(root: str, sid: str, new: str) -> None:
+    """A held shot split in two: the new half holds the same picture, so it doesn't wait for one."""
+    src, dst = held_picture(root, sid), held_picture(root, new)
+    if os.path.isfile(src) and not os.path.isfile(dst):
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        F.copy(src, dst)
+
+
 def _keep(root: str, name: str) -> None:
     """The file as it is now into _history, as the timeline's own edits keep it."""
     path = os.path.join(root, name)
@@ -584,7 +598,10 @@ def split(root: str, pass_: str, sid: str, frame: int, base_hash: str) -> dict:
         razor[p] = (lt.take, rt.take)
         made[p] = {"from": t.take, "left": lt.take, "right": rt.take}
 
+    held = doc["blocks"][block]["shot"]["target"] == "hold"
     before = _before(root, src)
+    if held:
+        _share_held_picture(root, sid, new)
     after = _save_script(root, BD.text_of(doc), src.hash, "split")
     cut = T.load_cut(root)
     _write_cut(root, _cut_after_split(cut, sid, new, razor))

@@ -284,7 +284,11 @@ def quietest(pcm, a: float, b: float) -> float:
 # timeline
 
 def build_windows(shots: list[dict], pcm, duration: float, fps: float, snap: bool,
-                  notes: list[str]) -> None:
+                  notes: list[str], whole: bool = False) -> None:
+    """Each shot's window (`window`). With `whole` (the series config's `audio.keep_whole`: a
+    musical number, its song played unbroken under the picture), the shots before the first line
+    start at the recording's start and those after the last end at its end, stretched to fill
+    them; else they keep about their scripted length."""
     speaking = [i for i, s in enumerate(shots) if s["lines"]]
     if not speaking:
         sys.exit("  !! the script has no dialogue to align")
@@ -327,11 +331,11 @@ def build_windows(shots: list[dict], pcm, duration: float, fps: float, snap: boo
     a0 = shots[first]["span"][0]
     if lead_ids:
         want = sum(shots[i]["dur"] or 3.04 for i in lead_ids)
-        start = max(0.0, a0 - LEAD - want)
+        start = 0.0 if whole else max(0.0, a0 - LEAD - want)
         fill_silent(lead_ids, start, a0 - LEAD, "opening")
         cut = a0 - LEAD
     else:
-        cut = max(0.0, a0 - LEAD)
+        cut = 0.0 if whole else max(0.0, a0 - LEAD)
     prev_cut = cut
 
     for n, i in enumerate(speaking):
@@ -363,7 +367,9 @@ def build_windows(shots: list[dict], pcm, duration: float, fps: float, snap: boo
         else:
             tail_ids = list(range(i + 1, len(shots)))
             end = min(duration, b + TAIL)
-            if snap and not tail_ids:
+            if whole and not tail_ids:
+                end = duration                      # the last line's shot runs to the song's end
+            if snap and not tail_ids and not whole:
                 want = s["snap"](max(1, round((end - prev_cut) * fps))) / fps
                 if prev_cut + want <= duration:
                     end = prev_cut + want
@@ -372,7 +378,7 @@ def build_windows(shots: list[dict], pcm, duration: float, fps: float, snap: boo
                 want = sum(shots[k]["dur"] or 3.04 for k in tail_ids)
                 room = duration - end
                 if room >= MIN_SILENT * len(tail_ids):
-                    fill_silent(tail_ids, end, min(duration, end + want), "ending")
+                    fill_silent(tail_ids, end, duration if whole else min(duration, end + want), "ending")
                 else:
                     notes.append(f"!  ending: {', '.join(shots[k]['id'] for k in tail_ids)} run "
                                  f"past the end of the recording; they keep their `dur:`.")
@@ -608,7 +614,8 @@ def main(argv: list[str] | None = None) -> int:
         elif ln["coverage"] < 0.6:
             notes.append(f"!  {ln['shot']}: only {ln['coverage']:.0%} of \"{ln['text'][:50]}\" "
                          f"matched (heard: \"{ln.get('heard', '')[:60]}\").")
-    build_windows(shots, pcm, duration, fps, args.snap, notes)
+    build_windows(shots, pcm, duration, fps, args.snap, notes,
+                  whole=bool((series_cfg.get("audio") or {}).get("keep_whole")))
 
     # report
     print(f"\n  {os.path.basename(md_p)}  ·  {os.path.basename(rec_abs)} "
