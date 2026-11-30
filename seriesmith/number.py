@@ -15,7 +15,9 @@ The number gets:
 - a script with one sequence in `place` and a held stand-in (`target: hold`) per section of the cue,
   named in a `// section:` comment, each with its share of the take by its bars as its `audio:`
   window (so it builds before align has run: a dub needs one) and its lyrics as `singer`'s sung
-  lines, its picture a grey card (as a storyboard stand-in's); built once it's written.
+  lines, its picture a grey card (as a storyboard stand-in's); built once it's written;
+- a mix with the whole song on the Music track at 0 dB, no ducking, the Dialogue track (the
+  stem's windows) muted: Play all and the export hear the song with its band.
 
 Align (from the vocal stem) then gives every shot its window on the song, and the shots are split
 where the picture should change (docs/SPLITTING.md). Nothing here renders.
@@ -106,6 +108,20 @@ def script(name: str, title: str, label: str, cid: str, take: int, place: str, s
     return "\n".join(out).rstrip("\n") + "\n"
 
 
+def song_mix() -> dict:
+    """A number's mix (MUSIC_VIDEO.md "Export with the song unbroken"): the whole song on the Music
+    track from the first shot, at 0 dB with no ducking, and the Dialogue track (each shot's window of
+    the vocal stem it dubs from) muted, so Play all and the export play the song with its band."""
+    return {"tracks": {"dialogue": {"mute": True}, "music": {"gain_db": 0, "duck_db": 0}},
+            "items": [{"id": "song", "track": "music", "path": SONG, "in": {"shot": "sh010", "frame": 0}}]}
+
+
+def _song_mix(ep: str) -> None:
+    from seriesmith import mix as MX
+    for p in MX.PASSES:
+        MX.write(ep, p, song_mix())
+
+
 def make(songbook: str, cid: str, take: int, name: str, singer: str | None, place: str,
          title: str | None = None) -> dict:
     """`cid`'s take `take` (in the episode `songbook`) as a new number `<songbook's show>/<name>/`."""
@@ -164,6 +180,7 @@ def make(songbook: str, cid: str, take: int, name: str, singer: str | None, plac
         F.write_bytes(card, BD.gray_card())
     from seriesmith import edit as E
     build = E.build_episode(ep)                       # so it opens built, its shotlists there
+    _song_mix(ep)
     return {"ep": ep, "name": os.path.basename(ep), "shots": len(times), "build": build, "sections":
             [{"name": s.get("name"), "start": round(a, 2), "seconds": round(b - a, 2)}
              for s, (a, b) in zip(sections or [{}], times)],

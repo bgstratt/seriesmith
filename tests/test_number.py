@@ -86,6 +86,13 @@ class NumberRouteTest(ApiTest):
         self.assertRegex(text, r"## sh010\ntarget: hold\naudio: 0\.000-\d+\.\d{3}\n")   # a window to start, so it builds
         self.assertTrue(got["build"]["ok"], got["build"])
         self.assertTrue(os.path.isfile(os.path.join(ep, "shotlist", "shotlist_proxy.json")))
+        # the mix: the whole song on the Music track, the stem's windows on Dialogue muted
+        from seriesmith import mix as MX
+        for p in ("final", "proxy"):
+            m = MX.load(ep)[p]
+            self.assertEqual([(i["track"], i["path"], i["in"]) for i in m["items"]],
+                             [("music", "audio/song.wav", {"shot": "sh010", "frame": 0})])
+            self.assertTrue(m["tracks"]["dialogue"]["mute"])
         # each held shot has its grey card as its picture, so none waits for one to be made
         from seriesmith.core import board as BD
         for sid in ("sh010", "sh020", "sh030"):

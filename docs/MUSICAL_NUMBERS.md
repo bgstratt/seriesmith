@@ -72,6 +72,10 @@ in the cue window (POST /seriesmith/cue/number, number.py) does the setting up:
   measured downbeat: a take seldom keeps the plan's length (MiniMax Music 3's Night Fishing ran
   about 3 s a bar against 2.14 planned), and align puts every shot on the song anyway. Written as
   a window, not a `dur:`, so the number builds as it's made (a dub needs a window) and opens built.
+- **Its mix**: the whole song on the Music track from the first shot, at 0 dB with no ducking, and
+  the Dialogue track muted (MUSIC_VIDEO.md "Export with the song unbroken"). The Dialogue track is
+  each shot's window of what it dubs from, the vocal stem here, so without this Play all and the
+  export would hear the singing without the band.
 - **Aligned at once** from the vocal stem (the stem made first, on local ComfyUI), unless unticked:
   align fills the instrumental sections' shots between the sung ones.
 

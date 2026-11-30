@@ -249,7 +249,8 @@ whatever is picked. Each model hears it its own way:
 **A song take as a number.** A song's finished take has **Make a number…** beside **★ Series
 theme**: a folder name (from the cue's label), who sings it, and where its first sequence is.
 It makes an episode of its own beside this one with the take as its recording, set up as a
-music video, and a held shot per section with that section's lyrics as the singer's lines.
+music video (the whole song on its Music track, the Dialogue track muted), and a held shot per
+section with that section's lyrics as the singer's lines.
 With **align it** ticked (the default) it's aligned from the vocal stem at once (the stem is
 made first, on local ComfyUI), so every shot lands on the song; then split the shots where the
 picture should change ([EDITOR.md](EDITOR.md#splitting-and-merging-shots)).
