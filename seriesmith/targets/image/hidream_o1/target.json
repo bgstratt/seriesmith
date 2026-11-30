@@ -7,7 +7,7 @@
   "code": "target.py",
 
   "capabilities": {
-    "_note": "One graph, both jobs: HiDreamO1ReferenceImages attaches each reference image to both conditionings, and with none it is cut out and the graph is text to image (target.py). Up to 10 references (the template's note). The full model at 40 steps with a real negative prompt (cfg 5): slower than hidream_o1_dev (28 steps, no negative pass). MIT licence. Live 2026-11-30 on local ComfyUI 0.45 (RTX 5090, bf16): a plate and four edits of it at 2560x1440, about 3 minutes each. Text to image is sharp but loose with the prompt (a figure in an empty plate, an aircraft for an aircraft-warning light); edits keep the place but barely move the camera (another angle, a closer crop came back near the reference's framing) and look over-sharpened. hidream_o1_dev not yet tried live.",
+    "_note": "One graph, both jobs: HiDreamO1ReferenceImages attaches each reference image to both conditionings, and with none it is cut out and the graph is text to image (target.py). Up to 10 references (the template's note). The full model at 40 steps with a real negative prompt (cfg 5): slower than hidream_o1_dev (28 steps, no negative pass). MIT licence. Live 2026-11-30 on local ComfyUI 0.45 (RTX 5090, bf16): a plate and four edits of it at 2560x1440, about 3 minutes each. Text to image is sharp but loose with the prompt (a figure in an empty plate, an aircraft for an aircraft-warning light); edits keep the place but barely move the camera (another angle, a closer crop came back near the reference's framing) and look over-sharpened. hidream_o1_dev the same day: about 8x faster, and worse (its note).",
     "mode": "edit",
     "max_refs": 10
   },

@@ -7,7 +7,7 @@
   "code": "target.py",
 
   "capabilities": {
-    "_note": "hidream_o1's graph on the distilled Dev checkpoint: one graph, both jobs (HiDreamO1ReferenceImages, cut out with no references: hidream_o1/target.py), up to 10 references. 28 steps at cfg 1, so no negative prompt (HiDream's docs: none needed). MIT licence.",
+    "_note": "hidream_o1's graph on the distilled Dev checkpoint: one graph, both jobs (HiDreamO1ReferenceImages, cut out with no references: hidream_o1/target.py), up to 10 references. 28 steps at cfg 1, so no negative prompt (HiDream's docs: none needed). MIT licence. Live 2026-11-30 on local ComfyUI 0.45 (RTX 5090, fp8_scaled): the same plate and four edits as hidream_o1's at 2560x1440, about 22 seconds each (against the full model's 3 minutes). Washed out, a grey haze for a night scene; as loose with the prompt as the full model (a figure, an aircraft for an aircraft-warning light), and its edits add both to an empty plate and barely move the camera.",
     "mode": "edit",
     "max_refs": 10
   },
