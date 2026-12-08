@@ -3250,6 +3250,15 @@ def series_model_families(root: str) -> dict:
     return TG.series_model_families(F.read_json_or(p, {}, want=dict)) if p else {}
 
 
+def own_families(root: str) -> dict:
+    """series_model_families, {} for no episode or a malformed block (a render or the
+    readiness check says what's wrong with it)."""
+    try:
+        return series_model_families(root) if root else {}
+    except ValueError:
+        return {}
+
+
 def model_values(job: Job) -> dict[str, str]:
     """{param: file} for every model param the job's target declares a family
     for: the job's model, the shotlist's (else the preset's) text encoder,

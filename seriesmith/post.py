@@ -163,6 +163,7 @@ class PostJob:
     faces: dict | None = None            # resolved: {"denoise": ..., "subjects": [...] or absent}
     face_passes: list = field(default_factory=list)  # one per character: face_passes()
     face_detectors: tuple | None = None  # (face, body) as this ComfyUI names them: not_ready
+    face_vae: str = ""                   # the H3 video VAE installed here, as a render picks it: not_ready
     width: int = 0
     height: int = 0
     fps: float = 24.0
@@ -574,7 +575,7 @@ def faces_nodes(g: dict, job: PostJob, images: list, audio: list | None) -> list
             "model": ["pf_unet", 0], "lora_name": FACES_LORA, "strength_model": 1.0}},
         "pf_clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": FACES_CLIP, "type": "minimax",
                                                           "device": "default"}},
-        "pf_vae": {"class_type": "VAELoader", "inputs": {"vae_name": FACES_VAE}},
+        "pf_vae": {"class_type": "VAELoader", "inputs": {"vae_name": job.face_vae or FACES_VAE}},
         "pf_avae": {"class_type": "VAELoader", "inputs": {"vae_name": FACES_AUDIO_VAE}},
         "pf_sampler": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "er_sde"}},
     })
@@ -726,7 +727,8 @@ def not_ready(jobs: list[PostJob], object_info: dict | None) -> list[str]:
             file_in("UNETLoader", "unet_name", FACES_UNET, "diffusion_models")
             file_in("LoraLoaderModelOnly", "lora_name", FACES_LORA, "loras")
             file_in("CLIPLoader", "clip_name", FACES_CLIP, "text_encoders")
-            file_in("VAELoader", "vae_name", FACES_VAE, "vae")
+            job.face_vae = face_vae(job.root, J.choices_in(object_info, "VAELoader", "vae_name"))
+            file_in("VAELoader", "vae_name", job.face_vae, "vae")
             file_in("VAELoader", "vae_name", FACES_AUDIO_VAE, "vae")
             dets = J.choices_in(object_info, "H3FaceTrackCrop", "detector")
             if dets is not None:
@@ -740,6 +742,15 @@ def not_ready(jobs: list[PostJob], object_info: dict | None) -> list[str]:
             need(BLUR_NODES)
             file_in("OpticalFlowLoader", "model_name", RAFT_FILE, "optical_flow", RAFT_URL)
     return out
+
+
+def face_vae(root: str, have: list | None) -> str:
+    """The H3 video VAE the face pass loads of those installed (`have`), as a render of the
+    show chooses it (H3 Ref2VA's `prefer`, the show's model_families first); FACES_VAE when
+    none is."""
+    r = J.TG.resolve_file(J.TG.load_target("minimax_h3_ref2va"), "video_vae", FACES_VAE, have or [],
+                        extra=J.own_families(root))
+    return r["using"] if r else FACES_VAE
 
 
 def face_detectors(faces: list, bodies: list) -> tuple | None:

@@ -423,6 +423,10 @@ def catalog() -> list[Feature]:
                              (U.LTX_VAE, "vae"))]
         return [pack, *base, *(Item("model", n, folder=f, url=u) for n, (f, u) in U.LTX_DOWNLOADS.items())]
 
+    def h3_vae(name):
+        d = TG.load_target("minimax_h3_ref2va").downloads.get(name) or {}
+        return Item("model", name, folder=d.get("folder") or "vae", url=d.get("url") or "")
+
     h3_up = TG.load_target("minimax_h3_ref2va").downloads.get("minimax_h3_latent_upscaler_3d_fp16.safetensors") or {}
     hosted_video, hosted_image = _hosted_models("video"), _hosted_models("image")
     feats = [
@@ -516,6 +520,14 @@ def catalog() -> list[Feature]:
                 "ComfyUI-PlagueKind-Nodes: the attention H3's turbo LoRAs were trained with. "
                 "Without it H3 renders without it (degraded). The location tours need it.",
                 [_pack("ComfyUI-PlagueKind-Nodes")], restart=True),
+        Feature("h3.vae_mt", "h3", "H3 MT video VAE (int8)",
+                "Optional, for every H3 model: lovartai's fine-tune of H3's video decoder, in Kijai's "
+                "int8. Used instead of the stock VAE once it's installed, for renders, upscales and "
+                "Refine faces; takes you already have still fit. MiniMax H3 Community License.",
+                [h3_vae("minimax_h3_mt_video_vae_int8_convrot.safetensors")]),
+        Feature("h3.vae_mt_fp16", "h3", "H3 MT video VAE (fp16)",
+                "Optional: the same VAE as lovartai publishes it. Used when the int8 one isn't installed.",
+                [h3_vae("minimax_h3_video_vae_mt_fp16.safetensors")]),
         Feature("sound.voice", "sound", "Generated voice samples",
                 "A voice per character, that `clone` shots speak in: ComfyUI-LTXVideo and three LTX-2.5 "
                 "files (gated). H3 FL2VA's clone shots make their lines with it too.",

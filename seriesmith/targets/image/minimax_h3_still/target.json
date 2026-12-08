@@ -140,7 +140,7 @@
     },
     "video_vae": {
       "family": "minimax-h3-video-vae",
-      "prefer": ["*h3*video*vae*fp16*", "*h3*video*vae*"],
+      "prefer": ["*h3*_mt_*int8*", "*h3*_mt_*", "*h3*video*vae*fp16*", "*h3*video*vae*"],
       "patterns": [
         "*h3*video*vae*"
       ],

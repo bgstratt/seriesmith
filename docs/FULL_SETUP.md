@@ -121,6 +121,13 @@ their pictures and lip-syncs what they say.
   - Without it, H3 renders with the node left out, and the editor marks H3 as
     **degraded**.
   - With it, you get the quality and speed the LoRAs were made for.
+- **The MT video VAE** (optional, Features: H3 MT video VAE) is lovartai's fine-tune of H3's
+  video decoder. Once it's in `models/vae/`, every H3 model's renders and upscales, and
+  Refine faces, use it instead of the stock one. With several installed, the order is MT
+  int8, MT fp16, stock fp16, stock int8;
+  [`model_families`](#renamed-or-merged-model-files-model_families) sets another for a show.
+  Both files: [int8](https://huggingface.co/Kijai/MiniMax-H3-experimental/resolve/main/minimax_h3_mt_video_vae_int8_convrot.safetensors),
+  [fp16](https://huggingface.co/lovartai/H3-VAE-MT/resolve/main/comfy/minimax_h3_video_vae_mt_fp16.safetensors).
 - **The default H3 stack** wants a recent NVIDIA card. seriesmith is developed on a 32 GB
   RTX 5090.
 
@@ -549,6 +556,9 @@ config so the pipeline knows which one it is:
 - Values are file-name patterns: `*` matches anything, case doesn't matter. They add to
   the target's own patterns; they don't replace them.
 - A matching name is trusted without reading the file, so keep the patterns specific.
+- Where a model ranks its files (H3's video VAE, Drama 3), the show's patterns come first, so
+  this also chooses between installed files. To keep a show on H3's stock video VAE:
+  `"model_families": {"minimax-h3-video-vae": ["minimax_h3_video_vae_fp16*"]}`.
 
 ## Software outside ComfyUI
 
