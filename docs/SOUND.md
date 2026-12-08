@@ -1096,8 +1096,7 @@ Four places with different kinds of sound (a quiet country-house hall, a park by
 rooftop in heavy rain, a diner at night), each written as what's heard there and "No music, no
 voices, no speech.", two seeds each on Stable Audio 3 Medium (30 s, its 8-step LCM settings)
 and MMAudio large 44k v2 with no video (10 s, 25 steps, cfg 4.5, negative "music, melody,
-singing, speech, talking, voices"). The files are in `ComfyProjects\_ambience_test`, each also
-looped to 60 s.
+singing, speech, talking, voices"), each also looped to 60 s.
 
 - **The loop's crossfade was linear and dipped 2-3 dB at every seam** on a steady bed (rain,
   hum): a linear fade between two unalike signals loses 3 dB halfway. `mix.looped` now fades at
