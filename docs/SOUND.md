@@ -1068,7 +1068,7 @@ that must sit on a bpm, where its integer `bpm` input is the surer tempo.
 KSampler 32 steps dpm_2 sgm_uniform cfg 1 -> `VAEDecodeAudio`), a warm acoustic pop style
 asking 96 BPM, four sections of original lyrics, three seeds, three ways: **A** the tempo in the
 style words only (no plan), **B** YuE2's own ABC plan, **C** that plan with its `Q:` line set
-to `1/4=96`. Files in `ComfyProjects\_yue2_test`.
+to `1/4=96`.
 
 - **The plan comes first and is real structure**: ABC in ~23 s with `M:` (2/4 or 4/4), `Q:`
   (93-94, near the asked 96), `K:`, a vocal and an instrumental voice, and the sections as
@@ -1191,7 +1191,7 @@ every beat), CupsMV ep01 m03 t02 (ACE-Step, a sung song with m02 t01 as its timb
 bars mid-take and the last 2 bars to the end, three seeds (two on the CupsMV takes), and for
 ACE-Step four ways: the text encoder at the take's seed (**its codes**: ACE-Step's language
 model writes the same 5 Hz semantic codes the take was made from) or a new one (**new codes**),
-at denoise 1.0, 0.85 and 0.7. Files and the probe's numbers in `ComfyProjects\_repaint_test`.
+at denoise 1.0, 0.85 and 0.7.
 
 | | Kept bars (a) | Grid in the span (b) | Seams (c) | Change in the span (d) | Render (e) |
 |---|---|---|---|---|---|
@@ -1258,8 +1258,7 @@ steps, cfg 7, the final pass's); bars 5-7 (2 bars) and 7-11 (4 bars); three seed
 drop out". Measured as "Measured: repaint" (the grid: onsets within 40 ms of the take's beats;
 the seams) and for the words: the span's level in bands (below 150 Hz: kick and bass; above 5
 kHz: cymbals), its harmonic and percussive energy (median-filter HPSS), its spectral centroid,
-each against the take's own bars and against a plain repaint's. Files and numbers in
-`ComfyProjects\_repaint_test` (`words_*`).
+each against the take's own bars and against a plain repaint's.
 
 | | Grid in the span (take: 6/8, 11/16 Turbo; 5/8, 14/16 SFT) | W1 "solo piano": cymbals (>5 kHz), percussive | Seams | Render |
 |---|---|---|---|---|

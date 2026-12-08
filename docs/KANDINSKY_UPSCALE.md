@@ -70,10 +70,3 @@ script:
   25.7 GB). But it redraws rather than sharpens: the eyes changed shape a little, and motion
   blur came out sharp. It wasn't kept for pictures either, because nothing else in seriesmith
   upscales a picture that way, and the user doesn't expect to use it.
-
-The files are in `F:\ComfyProjects\_ltxup_test\_compare\`:
-- `kand_sh030_f20.png`: sh030 frame 20, the splash, by each method.
-- `kand_sh060_face.png`: sh060's face by each method.
-- `kand_h3_sh060_face.png`: H3 latent 2x stretched, + SeedVR2, and + Kandinsky.
-- `ksr_face.png`, `ksr_case.png`: ImageSR on sh060's still.
-- `kand_sh0x0.json`: the measurements.

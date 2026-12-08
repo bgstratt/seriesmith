@@ -1792,7 +1792,7 @@ docs/IMPORT_XML.md is the user's side, API.md `POST /seriesmith/import/xml`, COM
   test/xmlImport.test.ts (the choice in the wizard, the dry run, the media option, Import).
 - [x] **Live** (2026-11-02, local only): Ballroom ep02's final cut exported (`assemble --xml
   --name` a scratch name, moved out of its renders/) and imported into
-  ComfyProjects/_xmlimport_test: 10 shots, 10 takes (handles: 18 s), 13 mix items (10 effects,
+  a scratch folder: 10 shots, 10 takes (handles: 18 s), 13 mix items (10 effects,
   the park_table bed as an ambience item, 2 cues), 3 sequences (sq01-03 from its markers), the
   4 voice-stem shots their stem as their sound and the 6 silent ones silent. Exported again:
   V1 identical (every start, end, length), all 17 audio clips at the same spans, the same
