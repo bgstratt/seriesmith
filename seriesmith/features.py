@@ -478,8 +478,10 @@ def catalog() -> list[Feature]:
                        "One picture brought to life, very good motion. No sound."),
         target_feature("video.wan22_ti2v", "video", "wan22_ti2v", "Wan 2.2 5B",
                        "Small and quick, from words or a first picture. No sound."),
-        target_feature("pictures.krea2", "pictures", "krea2", "Krea 2",
-                       "The default picture model: character sheets, props and plates."),
+        Feature("pictures.krea2", "pictures", "Krea 2",
+                "The default picture model: character sheets, props and plates. Raw, the "
+                "undistilled model, is a slower second choice.",
+                _merge(_target_items("krea2"), _target_items("krea2_raw"))),
         Feature("pictures.flux2_klein", "pictures", "FLUX.2 Klein 9B",
                 "Text to image, and keyframes drawn from the characters' and places' pictures. Gated.",
                 _merge(_target_items("flux2_klein"), _target_items("flux2_klein_edit"))),
@@ -582,14 +584,15 @@ def catalog() -> list[Feature]:
                        "The same model hosted on Comfy Cloud through ComfyUI's partner node: paid "
                        "per take, nothing to download; a Comfy API key in Settings.",
                        [Item("key", "api_key")]),
-        Feature("sound.ambience", "sound", "Ambience beds (MMAudio)",
-                "A place's room tone or air, made once from its `ambience` words and looped under "
-                "its shots: kijai's ComfyUI-MMAudio and its four files (MIT). The default.",
-                [_pack("ComfyUI-MMAudio")] + _target_items("mmaudio_ambience"), restart=True),
         target_feature("sound.ambience_sfx", "sound", "sa3_sfx_ambience",
                        "Ambience beds (Stable Audio 3 Small SFX)",
-                       "Livelier beds, second choice to MMAudio: Stable Audio 3's small sound-effects "
-                       "model (Stability AI Community License)."),
+                       "A place's room tone or air, made once from its `ambience` words and looped "
+                       "under its shots: Stable Audio 3's small sound-effects model (Stability AI "
+                       "Community License, free under its revenue threshold). The default."),
+        Feature("sound.ambience", "sound", "Ambience beds (MMAudio; non-commercial)",
+                "Steadier beds, first by ear in the 2026-11-01 test, but its weights are CC BY-NC "
+                "4.0: not for a show that's sold. kijai's ComfyUI-MMAudio (MIT) and its four files.",
+                [_pack("ComfyUI-MMAudio")] + _target_items("mmaudio_ambience"), restart=True),
         target_feature("sound.effects", "sound", "h3_foley", "Effects (MiniMax H3)",
                        "A shot's sync sound made from its take's frames (a clip's Sound menu, "
                        "seriesmith fx): H3 FL2VA's files, which H3 FL2VA shots use too. The default."),

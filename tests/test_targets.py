@@ -60,7 +60,7 @@ class LoadingTest(unittest.TestCase):
                                ("image", "minimax_h3_image"),
                                ("image", "minimax_h3_still"), ("image", "qwen_image_21"),
                                ("image", "qwen_rapid_aio"), ("image", "klein_erp_360"),
-                               ("image", "moss_image_sft"), ("image", "moss_image_base"),
+                               ("image", "moss_image_sft"), ("image", "moss_image_base"), ("image", "krea2_raw"),
                                ("image", "krea_2_router"),
                                ("video", "fasth3_omni"), ("image", "fasth3_omni_still"),
                                ("image", "fibo2_dev"), ("image", "fibo2_edit_turbo"),
@@ -452,7 +452,7 @@ class TargetsRouteTest(ApiTest):
                                    "flux2_klein", "flux2_klein_edit", "flux_kontext",
                                    "flux3_klein", "flux3_klein_turbo", "minimax_h3_image",
                                    "minimax_h3_still", "qwen_image_21", "qwen_rapid_aio",
-                                   "moss_image_sft", "moss_image_base",
+                                   "moss_image_sft", "moss_image_base", "krea2_raw",
                                    "klein_erp_360", "ltx2_voice", "drama3", "qwen3_tts", "fishaudio_drama3", "seedance_2_5", "krea_2_router",
                                    "fasth3_omni", "fasth3_omni_still", "fibo2_dev", "fibo2_edit_turbo",
                                    "hidream_o1", "hidream_o1_dev"})
@@ -514,12 +514,12 @@ class TargetsRouteTest(ApiTest):
                       lt["downloads"])
         self.assertEqual(data["default"],
                          {"video": H3, "image": "krea2", "audio": "ltx2_voice", "music": "stable_audio3",
-                          "ambience": "mmaudio_ambience", "foley": "h3_foley"})
+                          "ambience": "sa3_sfx_ambience", "foley": "h3_foley"})
         images = self.ok(A.get_targets(self.ctx, {"kind": "image"}))["targets"]
         self.assertEqual([t["id"] for t in images if t["id"] not in ROUTER],
                          ["fasth3_omni_still", "fibo2_dev", "fibo2_edit_turbo",
                           "flux2_klein", "flux2_klein_edit", "flux3_klein", "flux3_klein_turbo",
-                          "flux_kontext", "hidream_o1", "hidream_o1_dev", "klein_erp_360", "krea2", "krea_2_router",
+                          "flux_kontext", "hidream_o1", "hidream_o1_dev", "klein_erp_360", "krea2", "krea2_raw", "krea_2_router",
                           "minimax_h3_image", "minimax_h3_still", "moss_image_base", "moss_image_sft", "qwen_image_21",
                           "qwen_rapid_aio", "z_image_turbo"])
         # seriesmith's fields (where a job runs, whether it repeats) are the same
@@ -539,6 +539,8 @@ class TargetsRouteTest(ApiTest):
         # MOSS-Image: text to image, with a live negative (cfg 3)
         for tid in ("moss_image_sft", "moss_image_base"):
             self.assertEqual(caps[tid], {"mode": "t2i", "max_refs": 0, "negative_prompt": True})
+        # Krea 2 Raw: undistilled, cfg 3.5, so its negative is live (turbo's isn't)
+        self.assertEqual(caps["krea2_raw"], {"mode": "t2i", "max_refs": 0, "negative_prompt": True})
         # FLUX.3 Klein: one graph, both jobs; only the base has a live negative
         self.assertEqual(caps["flux3_klein"],
                          {"mode": "edit", "max_refs": 10, "negative_prompt": True})

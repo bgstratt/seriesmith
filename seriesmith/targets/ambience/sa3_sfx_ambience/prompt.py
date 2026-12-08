@@ -1,6 +1,6 @@
 """
-sa3_sfx_ambience (target.json beside this file): the place's words and "No music, no voices, no
-speech." (targets/ambience/common.py), at the template's length.
+sa3_sfx_ambience (target.json beside this file): the place's words alone
+(targets/ambience/common.py; no negative at cfg 1), at the template's length.
 
 Stdlib only.
 """

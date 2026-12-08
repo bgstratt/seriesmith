@@ -1,6 +1,6 @@
 """
-mmaudio_ambience (target.json beside this file): the place's words and "No music, no voices, no
-speech." (targets/ambience/common.py), at the template's length.
+mmaudio_ambience (target.json beside this file): the place's words alone
+(targets/ambience/common.py; its negative keeping out music and voices), at the template's length.
 
 Stdlib only.
 """

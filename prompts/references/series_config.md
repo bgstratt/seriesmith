@@ -234,8 +234,8 @@ the first of `keyframe_target` and `target` that can. `turn_target` is the one a
 turned on: `qwen_image_21` adds the multiple-angles LoRA, any other edit model is told the
 turn in words; left out, Qwen 2.1 + angles when it's installed, else `edit_target`.)
 
-(`ambience_target` makes the places' ambience beds: `mmaudio_ambience`, the default, or
-`sa3_sfx_ambience`. `voice_target` can also name a video model that renders a dub track,
+(`ambience_target` makes the places' ambience beds: `sa3_sfx_ambience`, the default, or
+`mmaudio_ambience` (non-commercial weights: not for a show that's sold). `voice_target` can also name a video model that renders a dub track,
 `minimax_h3_ref2va`, `fasth3_omni` or `ltx2`: the editor's dub tracks then start on it, and
 voice samples stay on `ltx2_voice`; a voice sample can still come from H3, as a dub track whose
 voices are made from their descriptions (seriesmith's commands guide, `render --dub-track --dub-voice generate`). Three voice models clone a character's sample rather than

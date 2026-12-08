@@ -257,6 +257,7 @@ What each picture model takes (generated from the models by `python tools/make_r
 | `hidream_o1_dev` | HiDream O1 Dev | your ComfyUI | up to 10 | edits and new pictures |
 | `klein_erp_360` | Klein 360 | your ComfyUI | up to 1 | new pictures |
 | `krea2` | krea2 | your ComfyUI | none | new pictures |
+| `krea2_raw` | Krea 2 Raw | your ComfyUI | none | new pictures |
 | `minimax_h3_image` | H3 Image | your ComfyUI | up to 16 | edits and new pictures |
 | `minimax_h3_still` | H3 still | your ComfyUI | up to 9 | edits and new pictures |
 | `moss_image_base` | MOSS base | your ComfyUI | none | new pictures |
@@ -368,21 +369,22 @@ line of its own).
 
 **Ambience beds** are a place's room tone or air, made once from its location's `ambience`
 words and looped under its shots in the mix ([AUTHORING.md](AUTHORING.md), "What a place
-sounds like"). The default, `mmaudio_ambience`, needs
-[ComfyUI-MMAudio](https://github.com/kijai/ComfyUI-MMAudio) (MIT; ComfyUI-Manager installs
-it and its requirements) and four files in `models/mmaudio`, from
+sounds like"). The default, `sa3_sfx_ambience` (Stable Audio 3 Small SFX, ComfyUI's own
+nodes), needs `stable_audio_3_small_sfx.safetensors` in `checkpoints` and
+`t5gemma_b_b_ul2.safetensors` in `text_encoders`
+([Comfy-Org/stable-audio-3](https://huggingface.co/Comfy-Org/stable-audio-3)); Stability AI's
+Community License, free under its revenue threshold, and Gemma's terms for the text encoder.
+`mmaudio_ambience` makes steadier beds, but its weights are CC BY-NC 4.0, not for a show that's
+sold. It needs [ComfyUI-MMAudio](https://github.com/kijai/ComfyUI-MMAudio) (MIT; ComfyUI-Manager
+installs it and its requirements) and four files in `models/mmaudio`, from
 [Kijai/MMAudio_safetensors](https://huggingface.co/Kijai/MMAudio_safetensors):
 `mmaudio_large_44k_v2_fp16`, `mmaudio_vae_44k_fp16`, `mmaudio_synchformer_fp16` and
 `apple_DFN5B-CLIP-ViT-H-14-384_fp16` (`.safetensors`), and NVIDIA's BigVGAN v2 vocoder
 (`config.json` and `bigvgan_generator.pt` from
 [nvidia/bigvgan_v2_44khz_128band_512x](https://huggingface.co/nvidia/bigvgan_v2_44khz_128band_512x))
-in `models/mmaudio/nvidia/bigvgan_v2_44khz_128band_512x`, where the pack looks for it: the
-Features window downloads all of them. (Left to itself the pack would fetch the whole BigVGAN
-repo, 4 GB, the first time a bed is made; seriesmith doesn't queue a bed until it's there.) `sa3_sfx_ambience` (Stable Audio 3 Small SFX, ComfyUI's
-own nodes) needs `stable_audio_3_small_sfx.safetensors` in `checkpoints` and
-`t5gemma_b_b_ul2.safetensors` in `text_encoders`
-([Comfy-Org/stable-audio-3](https://huggingface.co/Comfy-Org/stable-audio-3)). The Features
-window has both under Sound.
+in `models/mmaudio/nvidia/bigvgan_v2_44khz_128band_512x`, where the pack looks for it. (Left to
+itself the pack would fetch the whole BigVGAN repo, 4 GB, the first time a bed is made;
+seriesmith doesn't queue a bed until it's there.) The Features window has both under Sound.
 
 **Effects** are a shot's sync sound made from the frames of the take the cut plays (a clip's
 Sound ▸ Make effects, `seriesmith fx`). With the Dialogue track on **Voices only** the takes'

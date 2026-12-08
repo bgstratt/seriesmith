@@ -278,6 +278,15 @@ def dialogue_lines(shot: dict, speaker_label, subj: dict, copying: bool) -> list
     return desc
 
 
+def object_moves(e: dict, people: bool) -> str:
+    """How an object's retention line says it moves. "Handled" only where someone in the shot
+    can handle it: said of a bicycle or a truck in a shot with nobody in it, it drew an
+    animator's hand into the frame, moving a model on a miniature set."""
+    if e.get("kind") == "vehicle":
+        return "while it moves naturally"
+    return "while it is handled and moved naturally" if people else "while it moves as the action describes"
+
+
 def subject_pictures(subjects: list[str], plate_slot: str) -> dict[str, str]:
     """Each subject's <Picture N>, in order, past the plate's number: with the
     plate <Picture 4>, the fourth subject is <Picture 5>."""
@@ -370,6 +379,7 @@ def build_prompt(shot: dict, seq: dict, series_cfg: dict, panels: int,
 
     # ---- retention_analysis -------------------------------------------------
     ret = ["retention_analysis:"]
+    people = any(book[s].get("kind", "character") == "character" for s in subjects) or bool(unref)
     for s in subjects:
         e = book[s]
         if s in group:
@@ -387,8 +397,8 @@ def build_prompt(shot: dict, seq: dict, series_cfg: dict, panels: int,
         else:
             ret.append(
                 f"{subj[s]} (appears in [Shot 1]): fully_preserved - the object's design, "
-                f"colors, materials and proportions are retained from {pic[s]} while it is "
-                f"handled and moved naturally.")
+                f"colors, materials and proportions are retained from {pic[s]} "
+                f"{object_moves(e, people)}.")
     # The environment marker scales with framing. Declaring partially_preserved
     # on a close-up over-weights a plate that occupies a small fraction of the
     # frame, and the plate then competes with the subject sheets for influence
@@ -568,6 +578,8 @@ def build_multishot_prompt(group: dict, shots: list[dict], seq: dict, series_cfg
     ret = ["retention_analysis:"]
     for s in subjects:
         e = book[s]
+        # anyone in a shot it's in, to handle it
+        people = any(sh["cast"] for sh in shots if s in sh["props"])
         if e.get("kind", "character") == "character":
             ret.append(f"{subj[s]} (appears in {where_in(s)}): fully_preserved - facial identity, "
                        f"hairstyle, body proportions, wardrobe and colors are retained from "
@@ -575,7 +587,7 @@ def build_multishot_prompt(group: dict, shots: list[dict], seq: dict, series_cfg
         else:
             ret.append(f"{subj[s]} (appears in {where_in(s)}): fully_preserved - the object's "
                        f"design, colors, materials and proportions are retained from {pic[s]} "
-                       f"while it is handled and moved naturally.")
+                       f"{object_moves(e, people)}.")
     on_plate = [i for i, sh in enumerate(shots)
                 if (sh.get("plate") or seq["location_key"]) == head_key
                 or framing.canonical(sh["size"]) in ("ecu", "cu")]

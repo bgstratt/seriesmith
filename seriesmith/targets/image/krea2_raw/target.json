@@ -1,0 +1,78 @@
+{
+  "id": "krea2_raw",
+  "kind": "image",
+  "label": "Krea 2 Raw (text to image, undistilled)",
+  "short": "Krea 2 Raw",
+  "code": "target.py",
+
+  "capabilities": {
+    "_note": "Text to image only: no reference images. Krea 2 Raw is the undistilled base the turbo is made from: full sampling with guidance (52 steps, cfg 3.5), so a take is several times slower than turbo's. Krea's model card calls it a base for fine-tuning and LoRA training rather than for drawing (\"train on Raw, run on Turbo\"); here for comparing, and for LoRAs trained on it. Not picked as a default by itself (no default_rank).",
+    "mode": "t2i",
+    "max_refs": 0
+  },
+
+  "template": {
+    "_note": "Sizes a series ref is generated at (as krea2's). Krea 2 is trained up to about 1 MP. A keyframe is generated at its shot's render size, scaled up (same aspect, multiples of size_multiple) to at least min_pixels.",
+    "view_size": [1024, 1024],
+    "plate_size": [1344, 768],
+    "object_size": [1024, 1024],
+    "size_multiple": 16,
+    "min_pixels": 786432
+  },
+
+  "recipe": {
+    "_note": "Series refs are worded as krea2 words them (targets/image/common.py). Keyframes: targets/image/common.py keyframe_prompt."
+  },
+
+  "binding": {
+    "_note": "An API graph after krea2's (UNETLoader + CLIPLoader krea2 + Wan 2.1 VAE, KSampler euler / beta), with a real negative prompt, since Raw samples with guidance; Krea names no sampler or scheduler for Raw, so these are the turbo template's. H3SaveRefTake takes the place of SaveImage; prune drops anything it doesn't need.",
+    "workflow": "workflow.json",
+    "workflow_name": "seriesmith_krea2_raw.json",
+    "env": "SERIESMITH_KREA2_RAW_WORKFLOW",
+    "saver": {"class_type": "H3SaveRefTake",
+              "replace": {"class_type": "SaveImage", "inputs": {"images": "images"}}},
+    "prune": true,
+    "params": {
+      "model": {"class_type": "UNETLoader", "field": "unet_name"},
+      "text_encoder": {"class_type": "CLIPLoader", "field": "clip_name"},
+      "vae": {"class_type": "VAELoader", "field": "vae_name"},
+      "loras": {"class_type": "LoraLoaderModelOnly", "name": "lora_name", "strength": "strength_model",
+                "input": "model", "chain": true,
+                "insert_after": {"class_type": "UNETLoader", "output": 0}},
+      "prompt": {"class_type": "CLIPTextEncode", "field": "text", "title": "Positive prompt"},
+      "negative": {"class_type": "CLIPTextEncode", "field": "text", "title": "Negative prompt"},
+      "width": {"class_type": "EmptyLatentImage", "field": "width"},
+      "height": {"class_type": "EmptyLatentImage", "field": "height"},
+      "steps": {"class_type": "KSampler", "field": "steps"},
+      "seed": {"class_type": "KSampler", "field": "seed"},
+      "cfg": {"class_type": "KSampler", "field": "cfg"},
+      "sampler": {"class_type": "KSampler", "field": "sampler_name"}
+    }
+  },
+
+  "models": {
+    "_note": "Raw and turbo have the same tensors (family krea2), so Raw is told by name (krea2-raw); turbo files are excluded so one never stands in. The text encoder is the fp8 Qwen3-VL 4B krea2 uses (the bf16 copy counts too; the fp8 is the preset, the smaller beside a bf16 model). All required.",
+    "model": {"family": "krea2-raw", "patterns": ["krea2_raw*", "*krea*2*raw*"],
+              "tier": "required", "exclude": ["*lora*", "*turbo*"]},
+    "text_encoder": {"family": "qwen3vl-4b", "patterns": ["*qwen3*vl*4b*"], "tier": "required"},
+    "vae": {"family": "wan2.1-vae", "patterns": ["wan_2.1_vae*", "*wan*2*1*vae*"], "tier": "required"}
+  },
+
+  "presets": {
+    "_note": "Krea's model card (huggingface.co/krea/Krea-2-Raw): 52 steps, guidance 3.5, 1024x1024. The card names no negative prompt; none is set.",
+    "final": {
+      "model": "krea2_raw_bf16.safetensors",
+      "text_encoder": "qwen3vl_4b_fp8_scaled.safetensors",
+      "vae": "wan_2.1_vae.safetensors",
+      "lora": "",
+      "steps": 52, "cfg": 3.5, "sampler": "euler"
+    }
+  },
+
+  "downloads": {
+    "_note": "Comfy-Org's repack of Krea 2 (huggingface.co/Comfy-Org/Krea-2, diffusion_models/), beside the turbo krea2's template names; the text encoder and VAE are krea2's.",
+    "krea2_raw_bf16.safetensors": {"folder": "diffusion_models", "url": "https://huggingface.co/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_raw_bf16.safetensors", "source": "the Hugging Face repo Comfy-Org/Krea-2 (its diffusion_models/ listing)"},
+    "qwen3vl_4b_fp8_scaled.safetensors": {"folder": "text_encoders", "url": "https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors", "source": "ComfyUI template image_krea2_turbo_t2i.json (properties.models)"},
+    "wan_2.1_vae.safetensors": {"folder": "vae", "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors", "source": "ComfyUI template video_wan2_2_14B_i2v.json (properties.models)"}
+  }
+}

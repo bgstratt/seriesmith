@@ -1014,8 +1014,7 @@ def voice_brief(s: Series, ref: Ref, target=None, seconds: float | None = None
 def ambience_brief(s: Series, ref: Ref, target=None, seconds: float | None = None
                    ) -> tuple[str, str | None, float]:
     """(the prompt, the negative (None: the preset's), seconds) a bed's generate
-    uses: the place's words and "No music, no voices, no speech."
-    (targets/ambience/common.py), the target's default length."""
+    uses: the place's words (targets/ambience/common.py), the target's default length."""
     try:
         target = target or image_target_for(s, ref)
     except RefError:

@@ -115,7 +115,7 @@ DEFAULT_AUDIO_TARGET = "ltx2_voice"
 # live 2026-10-28: the line word for word in the speaker's voice at 64x64)
 DEFAULT_DUB_TARGET = "minimax_h3_ref2va"
 DEFAULT_MUSIC_TARGET = "stable_audio3"
-DEFAULT_AMBIENCE_TARGET = "mmaudio_ambience"
+DEFAULT_AMBIENCE_TARGET = "sa3_sfx_ambience"
 DEFAULT_FOLEY_TARGET = "h3_foley"
 DEFAULT_TARGETS = {"video": DEFAULT_VIDEO_TARGET, "image": DEFAULT_IMAGE_TARGET,
                    "audio": DEFAULT_AUDIO_TARGET, "music": DEFAULT_MUSIC_TARGET,

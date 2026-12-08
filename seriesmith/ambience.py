@@ -7,7 +7,9 @@ location's place (core.series_config.ambience_bed_of) made into a take on an `am
 target (targets/ambience/), one take picked into the bed's file. A take is **finished as it
 lands** (finish_bed): its first and last EDGE_S seconds dropped (a model's bed swells in and
 trails off: "Measured: ambience beds"), then brought to BED_LUFS by one gain, so the
-Ambience fader means the same for every place.
+Ambience fader means the same for every place; less when its loud moments (the 95th
+percentile of its 3 s loudness, ebur128's "LRA high") would then be above BED_LOUD_LUFS, so a
+lively bed (a rooster, a dog, a passing car) is held as far under the lines as a steady one.
 
 **Laid from the cut, never stored** (laid): each run of consecutive shots in the cut whose
 sequence is set in one place with a bed gets that bed, looped (mix.looped, equal power),
@@ -21,13 +23,19 @@ from __future__ import annotations
 
 import json
 import os
+import re
 
 from seriesmith.core.paths import show_file
+from seriesmith import ff as FF
 from seriesmith import mix as MX
+from seriesmith import proc as PROC
 from seriesmith.core import fileio as F
 from seriesmith.core import series_config as SC
 
 BED_LUFS = -32.0          # room tone well under the lines at the fader's 0 dB
+BED_LOUD_LUFS = -30.0     # a bed's loud moments no higher than this (2026-12-06: Stable
+                          # Audio 3's beds at -32 integrated reached -24.5 in theirs, as loud
+                          # as the music between lines; MMAudio's sat at -31.5 by the median)
 EDGE_S = 1.5              # off each end of a take: the model's swell in and trail off
 EDGE_MIN_S = 3.0 * EDGE_S  # a take shorter than this keeps its ends
 RUN_XFADE_S = 0.5         # two places' beds crossfaded at the cut between them
@@ -39,9 +47,10 @@ RUN_XFADE_S = 0.5         # two places' beds crossfaded at the cut between them
 
 def finish_bed(src: str, dst: str) -> dict:
     """`src` (any audio file) as a bed in `dst` (24-bit 48 kHz stereo wav): EDGE_S off
-    each end when it's long enough, then one gain to BED_LUFS (loudnorm's measure).
-    Returns {"seconds", "trimmed", "measured_lufs", "gain_db"}. RuntimeError when it has
-    no sound."""
+    each end when it's long enough, then one gain to BED_LUFS (loudnorm's measure), or
+    less, so its loud moments (loud_moments) are no higher than BED_LOUD_LUFS. Returns
+    {"seconds", "trimmed", "measured_lufs", "loud_lufs", "gain_db"}. RuntimeError when it
+    has no sound."""
     np = MX._np()
     buf = MX.decode(src)
     if len(buf) == 0:
@@ -54,6 +63,7 @@ def finish_bed(src: str, dst: str) -> dict:
     try:
         MX.write_wav(tmp, buf)
         m = MX.measure(tmp, BED_LUFS, -1.0)
+        loud = loud_moments(tmp)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
@@ -61,10 +71,26 @@ def finish_bed(src: str, dst: str) -> dict:
     gain = 0.0
     if lufs is not None and np.isfinite(lufs) and lufs > -70:
         gain = BED_LUFS - lufs
+        if loud is not None:
+            gain = min(gain, BED_LOUD_LUFS - loud)
     MX.write_wav(dst, buf * MX._db(gain))
     return {"seconds": round(len(buf) / MX.RATE, 3), "trimmed": trimmed,
             "measured_lufs": None if lufs is None else round(float(lufs), 2),
+            "loud_lufs": None if loud is None else round(loud, 2),
             "gain_db": round(gain, 2)}
+
+
+def loud_moments(path: str) -> float | None:
+    """How loud a file's loud moments are: the 95th percentile of its 3 s (short-term)
+    loudness, gated as EBU R128's loudness range is (ebur128's "LRA high", LUFS); None when
+    it can't be read or has nothing above the gate."""
+    r = PROC.run([*FF.tool("ffmpeg"), "-nostdin", "-hide_banner", "-nostats", "-i", path,
+                  "-vn", "-af", "ebur128", "-f", "null", "-"], capture_output=True, timeout=600)
+    found = re.findall(r"LRA high:\s*(-?[\d.]+)", r.stderr.decode("utf-8", "replace"))
+    if not found:
+        return None
+    v = float(found[-1])
+    return v if v > -70 else None
 
 
 # ---------------------------------------------------------------------------

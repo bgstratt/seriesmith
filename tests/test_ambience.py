@@ -96,12 +96,12 @@ class TargetTest(unittest.TestCase):
         self.assertIn("ambience", TG.KINDS)
         self.assertEqual([t.id for t in TG.list_targets("ambience")],
                          ["mmaudio_ambience", "sa3_sfx_ambience"])
-        self.assertEqual(TG.DEFAULT_TARGETS["ambience"], "mmaudio_ambience")
+        self.assertEqual(TG.DEFAULT_TARGETS["ambience"], "sa3_sfx_ambience")
 
     def test_the_prompt(self):
         t = TG.load_target("mmaudio_ambience")
         got = t.ambience_prompt("Rain on a tin roof", 10)
-        self.assertEqual(got["prompt"], "Rain on a tin roof. No music, no voices, no speech.")
+        self.assertEqual(got["prompt"], "Rain on a tin roof.")
         self.assertEqual(got["values"], {"seconds": 10.0})
         caps = t.capabilities()
         self.assertEqual((caps["default_seconds"], caps["mode"]), (10.0, "t2a"))
@@ -140,10 +140,12 @@ class RefTest(unittest.TestCase):
         self.assertEqual(ref.file, os.path.join(self.show, "refs", "_amb", "diner.wav"))
         self.assertEqual(R.used_by(s, [ref])[ref.id]["final"], ["sh010", "sh020"])
         job = R.plan_generate(s, R.GenRequest("ambience:diner"))[0]
-        self.assertEqual(job.target.id, "mmaudio_ambience")
-        self.assertTrue(job.prompt.endswith("No music, no voices, no speech."))
-        self.assertEqual(job.negative, "music, melody, singing, speech, talking, voices")
-        self.assertEqual(job.values["seconds"], 10.0)
+        self.assertEqual(job.target.id, "sa3_sfx_ambience")    # the default (MMAudio's weights: BY-NC)
+        self.assertNotIn("voices", job.prompt)
+        self.assertEqual(job.values["seconds"], 30.0)
+        mm = R.plan_generate(s, R.GenRequest("ambience:diner", target="mmaudio_ambience"))[0]
+        self.assertEqual(mm.negative, "music, melody, singing, speech, talking, voices")
+        self.assertEqual(mm.values["seconds"], 10.0)
         self.assertEqual((job.seed, job.seed_source), (R.seed_for("ambience:diner"), "stable"))
         # not in the Refs tab's listing: the Ambience section's, takes fetched on opening
         self.assertNotIn("ambience:diner", [r["id"] for r in R.list_refs(self.ep)])
@@ -213,6 +215,21 @@ class RenderTest(unittest.TestCase):
         self.assertAlmostEqual(MX.measure(dst, -32, -1)["input_i"], AMB.BED_LUFS, delta=0.5)
         tone_wav(src, 3.0, amp=20000)            # too short to lose its ends
         self.assertFalse(AMB.finish_bed(src, dst)["trimmed"])
+
+    def test_a_lively_bed_is_held_by_its_loud_moments(self):
+        # quiet room tone with a loud stretch (a rooster): brought to BED_LUFS on its
+        # average, its loud moments would be well above BED_LOUD_LUFS, so it gets less gain
+        np = MX._np()
+        src, dst = os.path.join(self.dir, "take.wav"), os.path.join(self.dir, "bed.wav")
+        n = 20 * MX.RATE
+        t = np.arange(n) / MX.RATE
+        amp = np.where((t > 8) & (t < 12), 0.5, 0.1)
+        MX.write_wav(src, np.repeat((amp * np.sin(2 * np.pi * 440 * t))[:, None], 2, axis=1)
+                     .astype(np.float32))
+        got = AMB.finish_bed(src, dst)
+        self.assertAlmostEqual(AMB.loud_moments(dst), AMB.BED_LOUD_LUFS, delta=0.5)
+        self.assertLess(MX.measure(dst, -32, -1)["input_i"], AMB.BED_LUFS - 1.0)
+        self.assertLess(got["gain_db"], AMB.BED_LUFS - got["measured_lufs"])
 
     def test_beds_rendered(self):
         bed = os.path.join(self.dir, "bed.wav")

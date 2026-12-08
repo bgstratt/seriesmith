@@ -110,6 +110,7 @@ FAMILIES: dict[str, dict] = {
     "umt5-xxl": {"label": "UMT5-XXL (Wan's text encoder)"},
     # Krea 2
     "krea2": {"label": "Krea 2"},
+    "krea2-raw": {"label": "Krea 2 Raw (undistilled)", "parent": "krea2", "names": ["*krea*2*raw*"]},
     "qwen3vl-4b": {"label": "Qwen3-VL 4B (Krea 2's, FLUX.3 Klein's and Fibo 2.0's text encoder)"},
     # Bria's Fibo 2.0 (targets/image/fibo2_dev, fibo2_edit_turbo): the two share
     # every tensor, so the name tells them apart

@@ -107,6 +107,8 @@ class Runner:
         self.queue = queue
         self.backends = backends
         queue.lane_limit = lambda lane: getattr(self.backends.get(lane), "parallel", None)
+        # a ComfyUI that doesn't answer holds its lane's jobs (queue.py, Lane.down)
+        queue.unreachable = self._unreachable
         self._emit = emit or (lambda e, d: None)
         self.review_copy = review_copy
         # ask(path, body) -> (status, data): an API request made from a job (the
@@ -120,6 +122,11 @@ class Runner:
 
     def backend(self, name: str):
         return self.backends.get(name)
+
+    def _unreachable(self, lane: str) -> str | None:
+        """Why the lane's ComfyUI doesn't answer, or None (it does; a lane of another kind)."""
+        ask = getattr(self.backends.get(lane), "unreachable", None)
+        return ask() if callable(ask) else None
 
     # -- what every job on a backend does (render, ref, finish, tour) --------
 

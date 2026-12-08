@@ -45,8 +45,8 @@
   },
 
   "models": {
-    "_note": "The family the model must be (targets/modelid.py): names first, then the file's header. Krea 2 fine-tunes (renamed, any quantization) have the same tensors and pass as Krea 2 with a note. Tiers (docs/API.md): all required. text_encoder and vae are the workflow's own files (`default`, also binding.graph's), for readiness.",
-    "model": {"family": "krea2", "patterns": ["*krea*2*"], "tier": "required", "exclude": ["*lora*"]},
+    "_note": "The family the model must be (targets/modelid.py): names first, then the file's header. Krea 2 fine-tunes (renamed, any quantization) have the same tensors and pass as Krea 2 with a note; Raw (targets/image/krea2_raw) is excluded by name. Tiers (docs/API.md): all required. text_encoder and vae are the workflow's own files (`default`, also binding.graph's), for readiness.",
+    "model": {"family": "krea2", "patterns": ["*krea*2*"], "tier": "required", "exclude": ["*lora*", "*raw*"]},
     "text_encoder": {"family": "qwen3vl-4b", "patterns": ["*qwen3*vl*4b*"], "tier": "required",
                      "class_type": "CLIPLoader", "field": "clip_name",
                      "default": "qwen3vl_4b_fp8_scaled.safetensors"},

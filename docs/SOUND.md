@@ -345,7 +345,9 @@ Licences (read 2026-11-01): **MiniMax Music 3**'s community licence is free for 
 under $20M yearly revenue, the outputs the user's; it lists the US, EU, UK and South Korea as
 regions with restrictions or a License Request Form by default, which is to be confirmed for a
 US user (Comfy resells commercial licences). **HunyuanVideo-Foley** is under Tencent's
-community licence, which claims no rights in the outputs. ACE-Step and MMAudio are MIT.
+community licence, which claims no rights in the outputs. ACE-Step is MIT. MMAudio's code is MIT
+but its weights are CC BY-NC 4.0 (found 2026-12-05; Kijai's repackaging is tagged MIT, which
+doesn't relicense them): not for a show that's sold, so it's no longer the ambience default.
 
 ## Phases
 
@@ -500,12 +502,15 @@ Each phase is tested live on local ComfyUI before the next starts.
      gives it its own bed (a golden-hour hall with evening birds).
    - **A ref.** The bed is made like a plate: refs_todo lists a place with words and no bed,
      `seriesmith refs` and the Refs tab's Ambience make it, takes kept, one picked. The
-     `ambience` target kind: `mmaudio_ambience` the default (text only, 10 s, 25 steps, cfg
-     4.5, the negative "music, melody, singing, speech, talking, voices"), `sa3_sfx_ambience`
-     beside it (Stable Audio 3 Small SFX, 30 s, 8 steps LCM); the prompt is the words and
-     "No music, no voices, no speech." A take is finished as it lands: 1.5 s off each end,
+     `ambience` target kind: `sa3_sfx_ambience` the default since 2026-12-05 (Stable Audio 3
+     Small SFX, 30 s, 8 steps LCM), `mmaudio_ambience` beside it (text only, 10 s, 25 steps, cfg
+     4.5, the negative "music, melody, singing, speech, talking, voices"; the default until its
+     weights were found to be non-commercial, CC BY-NC 4.0); the prompt is the words alone (until
+     2026-12-05 they ended "No music, no voices, no speech.", which brought voices in on Stable
+     Audio 3: "Measured: ambience beds"). A take is finished as it lands: 1.5 s off each end,
      brought to the bed level (BED_LUFS, -32: room tone sits well under the lines at the
-     fader's 0 dB), written as the bed.
+     fader's 0 dB), or less so its loud moments are no higher than -30 (BED_LOUD_LUFS, since
+     2026-12-06: "Measured: ambience beds"), written as the bed.
    - **Laid from the cut, not placed.** The mix's ambience is worked out from the cut and the
      series config when the mix is read, never stored as items: each run of shots whose
      sequence is set in one place gets that place's bed, looped (equal power), the runs
@@ -1119,6 +1124,36 @@ Listened loudness-matched (-23 LUFS, 60 s loops), the user's ranking: **MMAudio*
 winner: the diner's refrigerator hum far better), then Stable Audio 3 Small SFX, then Stable
 Audio 3 Medium, then H3. Other open models looked at: Sony's Woosh (non-commercial weights,
 and reportedly outputs), TangoFlux (research only), AudioX and AudioGen (non-commercial).
+
+**2026-12-05, a whole show's beds on Stable Audio 3 Small SFX** (49 places, remade from
+MMAudio for its non-commercial weights). The user heard people talking and mumbling under them.
+Scored by CLAP (laion/larger_clap_general, each take's worst 10 s window, the share of seven
+speech labels against eleven room-sound ones), two takes a place each way:
+
+| Prompt | Mean voice score | Takes clearly voiced (> 0.2) |
+|---|---|---|
+| The words and "No music, no voices, no speech." | 0.084 | 9 of 98 |
+| The words alone | 0.036 | 4 of 98 |
+
+At cfg 1 the model has no negative; the sentence named the very things it should leave out.
+The prompt is the words alone since. A place whose words call for voices (a crowd murmuring,
+a TV or radio in the next room) still gets them on either prompt.
+
+**2026-12-06, the same beds' loud moments.** The producer found the beds loud on some shots.
+Measured with ffmpeg's ebur128 (the 95th percentile of the 3 s loudness, "LRA high"), every
+bed at -32 integrated:
+
+| Beds | LRA high, median | Loudest |
+|---|---|---|
+| MMAudio (the show's old beds) | -31.5 | -27.7 |
+| Stable Audio 3 Small SFX | -29.1 | -24.5 (8 places above -26.5) |
+
+Stable Audio 3's beds are livelier (a rooster, a dog, a car, a screen door), so at the same
+average their loud moments reached the music between lines (about -28 at the Music fader's
+-12 dB) and sat 8 dB under the voices. A bed is since brought to -32 or less, so its loud
+moments are no higher than -30 (`BED_LOUD_LUFS`, ambience.finish_bed); a steady bed is
+unchanged. The show's existing beds got the same gain as each place's `beds` gain_db (25 of
+46 places, -0.1 to -5.3 dB) and the Ambience fader -3 dB.
 
 ## Scored: Ballroom ep03 "Choice" (2026-11-01)
 

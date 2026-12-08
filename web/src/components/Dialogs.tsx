@@ -5,12 +5,13 @@ import { errText, parseSeed } from "../api";
 import { api } from "../host";
 import { absPath, shortName, tn } from "../lib/format";
 import { missingOf } from "../lib/missingRefs";
-import { loraRow, parseLoras, parseSteps, type LoraRow } from "../lib/overrideForm";
+import { loraRow, parseSteps, type LoraRow } from "../lib/overrideForm";
+import { loraForm, runLoras } from "../lib/runLoras";
 import { findTarget, isModelMismatch, isRetargeted, MODEL_MISMATCH_LABEL, modelWarning, runSize, shotTarget, targetLabel } from "../lib/targets";
 import { parseSize, sizeCheck, sizeRule, sizeText } from "../lib/size";
 import { SizePicker } from "./SizePicker";
 import { useApp } from "../store";
-import type { Pass, ShotDetail, ShotStatus, TakeDetail, TargetList } from "../types";
+import type { Lora, Pass, ShotDetail, ShotStatus, TakeDetail, TargetList } from "../types";
 import { policyText, RETENTIONS, retentionText } from "../lib/retention";
 import { DiffView, LoraEditor, ModelSelect } from "./Fields";
 import { profileRunPatch, profilesOf } from "../lib/profiles";
@@ -62,7 +63,14 @@ interface RedoForm {
   typedSeed: string;
   model: string;
   loras: LoraRow[];
+  /** off = no LoRA at all; on = exactly the rows (which start as what the take would use) */
   lorasOn: boolean;
+  /** the rows as the form opened, and whether they're the model's own (no override): left as
+   * they are, those send nothing, so a new take doesn't write the model's LoRA into the override */
+  lorasInit: LoraRow[];
+  lorasInherited: boolean;
+  /** "" = none set: the take uses the shot's steps, or with the LoRA off the model's base
+   * steps (shown in gray); a number = those */
   steps: string;
   pass: Pass;
   note: string;
@@ -86,21 +94,28 @@ function takeSize(d: ShotDetail, sc: Record<string, unknown> | null): string {
   return own && own !== sizeText(d.effective.width, d.effective.height) ? own : "";
 }
 
-/** The settings a run on another target starts from: that target's preset for the pass. */
-function presetForm(list: TargetList | null, target: string, pass: Pass): Pick<RedoForm, "model" | "loras" | "lorasOn" | "steps"> {
+/** The LoRAs a target's preset loads for the pass (its workflow's own), or null when it doesn't say. */
+function presetLoras(list: TargetList | null, target: string | null, pass: Pass): Lora[] | null {
+  if (!target) return null;
   const p = findTarget(list, target)?.presets?.[pass] ?? findTarget(list, target)?.presets?.final;
-  const loras = p?.loras ?? (p?.lora ? [{ name: p.lora, strength: 1 }] : null);
+  return p?.loras ?? (p?.lora ? [{ name: p.lora, strength: 1 }] : null);
+}
+
+/** The settings a run on another target starts from: that target's preset for the pass. */
+function presetForm(list: TargetList | null, target: string, pass: Pass): Pick<RedoForm, "model" | "loras" | "lorasOn" | "lorasInit" | "lorasInherited" | "steps"> {
+  const p = findTarget(list, target)?.presets?.[pass] ?? findTarget(list, target)?.presets?.final;
   return {
     model: p?.model ?? "",
-    loras: (loras ?? []).map(loraRow),
-    lorasOn: loras != null,
-    steps: p?.steps != null ? String(p.steps) : "",
+    ...loraForm(null, presetLoras(list, target, pass)),
+    steps: "",
   };
 }
 
 /** `current`: the shot's own target. A parent take rendered on another target
- * lends its seed, not its model/LoRAs/steps (they belong to that model). */
-function initForm(d: ShotDetail, parent: TakeDetail | undefined, pass: Pass, current: string | null = null): RedoForm {
+ * lends its seed, not its model/LoRAs/steps (they belong to that model). `preset`: the
+ * LoRAs the shot's target loads by itself, shown when nothing else sets them. */
+function initForm(d: ShotDetail, parent: TakeDetail | undefined, pass: Pass, current: string | null = null,
+                  preset: Lora[] | null = null): RedoForm {
   const sc = parent?.sidecar ?? null;
   const scTarget = typeof sc?.target === "string" ? sc.target : null;
   const settings = sc && (!scTarget || !current || scTarget === current) ? sc : null;
@@ -111,9 +126,11 @@ function initForm(d: ShotDetail, parent: TakeDetail | undefined, pass: Pass, cur
     seedChoice: "new",
     typedSeed: sc?.seed ?? d.effective.seed ?? "",
     model: settings?.model ?? d.effective.model ?? "",
-    loras: (loras ?? []).map(loraRow),
-    lorasOn: loras != null,
-    steps: String(settings?.steps ?? d.effective.steps ?? ""),
+    ...loraForm(loras as Lora[] | null | undefined, preset),
+    // typed in only when something set them: the override, or the parent take's own when they
+    // differ from the shot's (a new take like that one)
+    steps: d.override.steps != null ? String(d.override.steps)
+      : settings?.steps != null && settings.steps !== d.effective.steps ? String(settings.steps) : "",
     pass,
     note: "",
     source: "current",
@@ -178,7 +195,14 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
   const { list, video, seriesDefault } = useTargets();
   // the shot's own target, and the one this run uses ("" in the form = the shot's own)
   const current = list || d.target || d.built_target ? shotTarget(d, seriesDefault) : null;
-  const [f, setF] = useState<RedoForm>(() => initForm(d, parentTake, openPass, current));
+  const [f, setF] = useState<RedoForm>(() => initForm(d, parentTake, openPass, current, presetLoras(list, current, openPass)));
+  // the target list can arrive after the form opened: the model's own LoRAs, shown once known
+  useEffect(() => {
+    const preset = presetLoras(list, f.target || current, f.pass);
+    if (!preset || !f.lorasInherited || f.lorasInit.length || !f.lorasOn || f.loras.length) return;
+    const rows = preset.map(loraRow);
+    setF((x) => ({ ...x, loras: rows, lorasInit: rows }));
+  }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
   const runTarget = f.target || current || "";
   const oneOff = !!f.target && f.target !== current;
   const pickers = useTargetPickers(runTarget || null);
@@ -215,7 +239,11 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
     }
     if (patch.model) next.model = patch.model;
     if (patch.steps) next.steps = patch.steps;
-    if (patch.loras) { next.loras = patch.loras.map(loraRow); next.lorasOn = true; }
+    if (patch.loras) {
+      next.loras = patch.loras.map(loraRow);
+      next.lorasOn = next.loras.length > 0;
+      next.lorasInherited = false;
+    }
     if (patch.prompt) next.prompt = patch.prompt;
     set(next);
   };
@@ -247,11 +275,12 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
 
   const chooseParent = (n: number | null) => {
     const t = d.takes.find((x) => x.take === n);
-    const init = initForm(d, t, f.pass, current);
+    const init = initForm(d, t, f.pass, current, presetLoras(list, current, f.pass));
     set({
       parent: n, typedSeed: init.typedSeed,
       // on another target, keep that target's settings
-      ...(oneOff ? {} : { model: init.model, loras: init.loras, lorasOn: init.lorasOn, steps: init.steps, size: init.size }),
+      ...(oneOff ? {} : { model: init.model, loras: init.loras, lorasOn: init.lorasOn, lorasInit: init.lorasInit,
+                          lorasInherited: init.lorasInherited, steps: init.steps, size: init.size }),
       ...(f.source === "parent" ? { prompt: "" } : {}),
     });
     setParentPrompt(null);
@@ -260,8 +289,10 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
   const chooseTarget = (id: string) => {
     if (!id || id === current) {
       // back to the shot's own target: its current settings
-      const init = initForm(d, pt, f.pass, current);
-      set({ target: "", model: init.model, loras: init.loras, lorasOn: init.lorasOn, steps: init.steps, prompt: (targetD ?? d).effective.prompt, source: "current" });
+      const init = initForm(d, pt, f.pass, current, presetLoras(list, current, f.pass));
+      set({ target: "", model: init.model, loras: init.loras, lorasOn: init.lorasOn, lorasInit: init.lorasInit,
+            lorasInherited: init.lorasInherited, steps: init.steps,
+            prompt: (targetD ?? d).effective.prompt, source: "current" });
     } else {
       set({ target: id, ...presetForm(list, id, f.pass), source: "current", save: false });
     }
@@ -278,12 +309,15 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
         seed = { mode: "same", seed: parentSeed };
       } else seed = { mode: "typed", seed: parseSeed(f.typedSeed) };
       // a model with no steps (a hosted one: its preset says 0) gets none
-      steps = noSteps ? null : parseSteps(f.steps);
+      // no LoRA and the steps left as they were: none sent, so the model's base steps apply
+      steps = noSteps || !f.steps.trim() ? null : parseSteps(f.steps);
       if (f.size) {
         const bad = sizeCheck(f.size, sizeRule(findTarget(list, runTarget)?.template));
         if (bad?.level === "err") throw new Error(bad.text);
       }
-      loras = f.lorasOn && pickers.loras !== null ? parseLoras(f.loras) : null;
+      // off: no LoRA at all; on and as it opened on the model's own: nothing sent (the take uses them
+      // anyway, and a saved override doesn't pin them); else exactly the rows
+      loras = runLoras(f, pickers.loras !== null);
       if (!lockPrompt && !f.prompt.trim()) throw new Error("The prompt is empty.");
     } catch (e) {
       setErr(errText(e));
@@ -308,6 +342,11 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
   // a model with no steps setting (a hosted one, Seedance: its presets say 0)
   const runPreset = findTarget(list, runTarget)?.presets?.[f.pass] ?? findTarget(list, runTarget)?.presets?.final;
   const noSteps = runPreset?.steps === 0;
+  // the steps a take uses when none are typed: the shot's (its override's, else as built), or
+  // the target's preset on a one-off run; with the LoRA off, the base preset's without it
+  const ownSteps = oneOff ? runPreset?.steps : (targetD ?? d).effective.steps;
+  const presetBase = runPreset?.base as { steps?: number } | undefined;
+  const defaultSteps = f.lorasOn ? ownSteps : (oneOff ? null : d.override.steps) ?? presetBase?.steps ?? ownSteps;
   // the model this run loads is another family than the target needs: the server skips it unless allowed
   const runModel = f.model || (oneOff ? "" : (targetD ?? d).effective.model);
   const mismatch = isModelMismatch(pickers.modelFiles, runModel);
@@ -418,11 +457,13 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
                 <>
                   <label>LoRAs</label>
                   <div className="h3-col" style={{ gap: 3 }}>
-                    <label className="h3-check h3-small">
+                    <label className="h3-check h3-small"
+                      title="On: the LoRAs listed, starting from the ones this take would use. Off: no LoRA at all (a speed-up LoRA turned off renders at the model's base steps and sampler, unless you change the steps)">
                       <input type="checkbox" checked={f.lorasOn} onChange={(e) => set({ lorasOn: e.target.checked })} />
-                      set LoRAs {f.lorasOn ? "" : "(off: the workflow's own LoRA)"}
+                      use LoRAs {f.lorasOn ? "" : "(off: no LoRA, the full model)"}
                     </label>
-                    {f.lorasOn && <LoraEditor rows={f.loras} onChange={(loras) => set({ loras })} choices={pickers.loras} />}
+                    {f.lorasOn && <LoraEditor rows={f.loras} onChange={(loras) => set({ loras })} choices={pickers.loras}
+                      empty={f.lorasInherited && !f.lorasInit.length && !f.loras.length ? "the model's own LoRA, if it has one" : "No LoRAs"} />}
                   </div>
                 </>
               )}
@@ -430,7 +471,12 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
               {noSteps ? (
                 <span className="h3-small h3-muted" title="This model has no steps setting: the provider decides">none (the provider's)</span>
               ) : (
-                <input className="h3-in" aria-label="Steps" style={{ width: 80 }} inputMode="numeric" value={f.steps} onChange={(e) => set({ steps: e.target.value.replace(/[^\d]/g, "") })} />
+                <input className="h3-in" aria-label="Steps" style={{ width: 80 }} inputMode="numeric" value={f.steps}
+                  placeholder={defaultSteps != null ? String(defaultSteps) : ""}
+                  title={f.steps ? "These steps for this take" : f.lorasOn
+                    ? "Empty: the shot's steps (in gray). Type a number to set them."
+                    : "Empty: the model's steps without its LoRA (in gray; a speed-up LoRA turned off also takes the model's base sampler). Type a number to set them."}
+                  onChange={(e) => set({ steps: e.target.value.replace(/[^\d]/g, "") })} />
               )}
               <label>Sound</label>
               <SoundLine status={targetStatus} />
@@ -517,7 +563,7 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
         <span className="h3-chips h3-grow">
           {runLabel && <span className="h3-sum">{runLabel}</span>}
           {f.model && <span className="h3-sum" title={f.model}>{shortName(f.model, 32)}</span>}
-          <span className="h3-sum">{noSteps ? "provider's steps" : `${f.steps} steps`}</span>
+          <span className="h3-sum">{noSteps ? "provider's steps" : `${f.steps || defaultSteps || "?"} steps`}</span>
           <span className="h3-sum">{seedText}</span>
           {sizeShown && <span className="h3-sum">{sizeShown}</span>}
         </span>

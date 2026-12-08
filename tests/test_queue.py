@@ -196,6 +196,48 @@ class QueueTest(unittest.TestCase):
         self.assertIn(("execution_error", {"prompt_id": j.id,
                                            "exception_message": j.error}), self.events)
 
+    def test_a_lane_whose_backend_doesnt_answer_holds_its_jobs_until_it_does(self):
+        import seriesmith.queue as Q
+        old, Q.DOWN_POLL = Q.DOWN_POLL, 0.05
+        self.addCleanup(setattr, Q, "DOWN_POLL", old)
+        down = {"local": "http://127.0.0.1:8188 doesn't answer (refused)"}
+        self.q.unreachable = lambda lane: down.get(lane)
+        ran = []
+        a = self.job(lambda job, r: ran.append("a") or "succeeded", title="a")
+        b = self.job(lambda job, r: ran.append("b") or "succeeded", title="b")
+        cpu = self.job(lambda job, r: "succeeded", lane="cpu", title="cpu")
+        wait_for(lambda: self.q.lanes["local"].down)
+        wait_for(lambda: cpu.status == "succeeded")       # another lane goes on
+        time.sleep(0.2)
+        self.assertEqual(ran, [])
+        self.assertEqual((a.status, b.status), ("queued", "queued"))
+        self.assertEqual(list(self.q.lanes["local"].waiting), [a, b])   # in their order, unrun
+        self.assertIn("doesn't answer", self.q.list()["lanes"]["local"]["down"])
+        self.assertIn("waiting: http://127.0.0.1:8188 doesn't answer (refused)", a.log)
+        down.clear()                                       # ComfyUI back
+        wait_for(lambda: a.status == b.status == "succeeded")
+        self.assertEqual(ran, ["a", "b"])
+        self.assertEqual(self.q.lanes["local"].down, "")
+
+    def test_a_job_running_when_its_backend_goes_away_fails_once(self):
+        import seriesmith.queue as Q
+        old, Q.DOWN_POLL = Q.DOWN_POLL, 0.05
+        self.addCleanup(setattr, Q, "DOWN_POLL", old)
+        down = {}
+        self.q.unreachable = lambda lane: down.get(lane)
+
+        def crash(job, report):
+            down["local"] = "doesn't answer"               # ComfyUI dies under it
+            raise RuntimeError("CUDA error: unknown error")
+        a = self.job(crash, title="a")
+        b = self.job(lambda job, r: "succeeded", title="b")
+        wait_for(lambda: a.status == "failed")
+        wait_for(lambda: self.q.lanes["local"].down)
+        self.assertIn("CUDA error", a.error)               # the one running fails, once
+        self.assertEqual(b.status, "queued")               # the next waits
+        down.clear()
+        wait_for(lambda: b.status == "succeeded")
+
     def test_retry_does_it_again(self):
         made = []
 

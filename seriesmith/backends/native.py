@@ -337,6 +337,17 @@ class ComfyUIBackend(Backend):
             return f"{self.base_url} doesn't answer ({getattr(e, 'reason', e)})"
         return None
 
+    def unreachable(self) -> str | None:
+        """Why this ComfyUI can't be reached (refused, timed out: stopped or crashed), else None,
+        an error answered included: the queue holds the lane's jobs while it's down."""
+        try:
+            _client(self.base_url, self.client_id).ping()
+        except RuntimeError:
+            return None
+        except OSError as e:
+            return f"{self.base_url} doesn't answer ({getattr(e, 'reason', e)})"
+        return None
+
     def submit(self, graph: dict) -> Run:
         """Upload the graph's File inputs (each once, by content) and queue it."""
         comfy = _client(self.base_url, self.client_id)
