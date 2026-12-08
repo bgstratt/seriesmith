@@ -5,7 +5,7 @@ a show's own model_families choice comes before all of them.
 
 Stock, measured 2026-11-10 on an RTX 5090, the same take latents decoded by both: int8 is
 58-61 dB PSNR from fp16 and 3-13 s faster, but its gradients band a little (skin, zoomed
-in), so the stock fp16 leads the stock int8. MT, 2026-12-06: the same encoder and latents,
+in), so the stock fp16 leads the stock int8. MT, 2026-12-07 (docs/H3_VAE.md): the same encoder and latents,
 fewer coloured specks than the stock decoder on eight shots and five 2x upscales, int8
 58-61 dB from fp16 and about 2.3x faster at 2688x1536; the user chose int8.
 """
