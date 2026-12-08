@@ -7,7 +7,7 @@
   "code": "prompt.py",
 
   "capabilities": {
-    "_note": "Text only (no video: the sampler's `images` input left empty), 44.1 kHz. Judged on four places 2026-11-01 (docs/SOUND.md 'Measured: ambience beds'): the clear winner by ear (the diner's refrigerator hum far better than Stable Audio 3's), and the steadiest (the diner, rooftop and park within 0.5-1.8 dB second to second), so it loops best. Takes came out at -17 to -22 LUFS; a bed is brought to BED_LUFS when it lands (seriesmith/ambience.py). MIT (the weights and the node pack).",
+    "_note": "Text only (no video: the sampler's `images` input left empty), 44.1 kHz. Judged on four places 2026-11-01 (docs/SOUND.md 'Measured: ambience beds'): the clear winner by ear (the diner's refrigerator hum far better than Stable Audio 3's), and the steadiest (the diner, rooftop and park within 0.5-1.8 dB second to second), so it loops best. Takes came out at -17 to -22 LUFS; a bed is brought to BED_LUFS when it lands (seriesmith/ambience.py). Licence: the node pack and MMAudio's code are MIT, but the weights are CC BY-NC 4.0 (MMAudio's README and model card; Kijai's repackaging is tagged MIT, which doesn't relicense them): not for a show that's sold. No longer the default since 2026-12-05 (sa3_sfx_ambience).",
     "mode": "t2a",
     "max_seconds": 20
   },

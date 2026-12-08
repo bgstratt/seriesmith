@@ -36,6 +36,8 @@ SERIES = {
                 "scale": "small: a squirrel no taller than a grown person's knee"},
         "nut_hat": {"kind": "character", "of": "nut", "name": "Nut", "design": "a gray squirrel in a hat"},
         "kettle": {"kind": "prop", "name": "the kettle", "design": "a dented kettle"},
+        "pan": {"kind": "prop", "name": "the dish pan", "design": "a white enamel dish pan",
+                "scale": "about as wide as a grown man's chest"},
         "ladies": {"kind": "character", "name": "the ladies", "members": 4,
                    "sheet_panels": 1, "design": "four women in Regency ball gowns"},
     },
@@ -229,6 +231,15 @@ class ScaleTest(unittest.TestCase):
     def test_a_variant_keeps_its_subjects_scale(self):
         line = next(ln for ln in defs_of(["nut_hat"]) if ln.startswith("<Subject 1> is Nut"))
         self.assertIn("no taller than a grown person's knee", line)
+
+    def test_a_props_scale_follows_its_picture(self):
+        line = next(ln for ln in defs_of(["ada", "pan"]) if ln.startswith("<Subject 2> is the dish pan"))
+        self.assertTrue(line.endswith("a white enamel dish pan. The picture shows how it looks, not how big it is: "
+                                      "beside the others, the dish pan is about as wide as a grown man's chest."), line)
+
+    def test_a_prop_without_scale_is_unchanged(self):
+        line = next(ln for ln in defs_of(["ada", "kettle"]) if ln.startswith("<Subject 2> is the kettle"))
+        self.assertTrue(line.endswith("Preserve its exact design, colors and proportions: a dented kettle."), line)
 
     def test_no_scale_says_nothing(self):
         self.assertFalse(any("Beside the others" in ln for ln in defs_of(["ada", "bo"])))

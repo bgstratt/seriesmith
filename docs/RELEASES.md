@@ -203,3 +203,20 @@ they moved here when PLAN.md was retired (2026-11-11).
       episode's, the queue keeps waiting jobs over a restart, an imported take upscales in
       windows on its own schedule, and the editor keeps a phone's width (#129 to #132).
       Published by the merge's version bump.
+- [ ] **0.1.27** (not yet released; branch `comfy-wait-and-bed-prompt`): ambience beds are
+      made on Stable Audio 3 Small SFX by default, not MMAudio: MMAudio's weights are
+      non-commercial (CC BY-NC 4.0; its repackaging is tagged MIT, which doesn't relicense
+      them), so beds made with it can't go in a show that's sold. MMAudio stays in Features,
+      marked non-commercial. A bed's prompt is now the place's words alone: the "No music, no
+      voices, no speech." on the end brought voices in on Stable Audio 3 (9 of 98 takes voiced
+      with it, 4 without). When your ComfyUI stops answering (stopped or crashed), the queue
+      holds its jobs instead of failing them one after another: the job about to start goes
+      back to the front unrun, the lane shows it's waiting for its backend, and it carries on
+      once ComfyUI answers. The job running when it went away still fails once, for you to see.
+      A lively bed (a rooster, a dog, a passing car) is now levelled by its loud moments as
+      well as its average, so it stays as far under the lines as a steady one; beds you
+      already have keep their level (turn a loud one down with its level on the Ambience lane).
+      H3's video VAE can be lovartai's MT fine-tune (two optional downloads in Features, int8
+      and fp16): once one is installed, every H3 model's renders and upscales and Refine faces
+      use it, the int8 first; a show keeps the stock one with `model_families` in its series
+      config.

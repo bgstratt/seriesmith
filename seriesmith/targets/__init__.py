@@ -115,7 +115,7 @@ DEFAULT_AUDIO_TARGET = "ltx2_voice"
 # live 2026-10-28: the line word for word in the speaker's voice at 64x64)
 DEFAULT_DUB_TARGET = "minimax_h3_ref2va"
 DEFAULT_MUSIC_TARGET = "stable_audio3"
-DEFAULT_AMBIENCE_TARGET = "mmaudio_ambience"
+DEFAULT_AMBIENCE_TARGET = "sa3_sfx_ambience"
 DEFAULT_FOLEY_TARGET = "h3_foley"
 DEFAULT_TARGETS = {"video": DEFAULT_VIDEO_TARGET, "image": DEFAULT_IMAGE_TARGET,
                    "audio": DEFAULT_AUDIO_TARGET, "music": DEFAULT_MUSIC_TARGET,
@@ -2327,19 +2327,25 @@ def resolve_file(target: Target, param: str, want: str, installed: list[str],
     A spec with `prefer` (globs, best first) ranks every installed file its
     patterns name, `want` among them, and the first match wins: Drama 3's
     quantisations, where `want` is the one the Features window downloads and a
-    larger one downloaded beside it is what's used."""
+    larger one downloaded beside it is what's used; H3's video VAEs, the MT
+    fine-tune before the stock one. The series config's model_families patterns
+    for the family rank before the target's, so a show chooses its own file."""
     spec = spec if spec is not None else target.models.get(param)
     if spec and spec.get("prefer"):
-        named = [n for n in installed if modelid.name_matches(n, spec["patterns"])
+        own = list((extra or {}).get(spec["family"], []))
+        prefer = own + list(spec["prefer"])
+        named = [n for n in installed if modelid.name_matches(n, own + list(spec["patterns"]))
                  and not modelid.name_matches(n, spec.get("exclude") or [])]
         if named:
-            ranks = [next((i for i, p in enumerate(spec["prefer"]) if modelid.name_matches(n, [p])),
-                          len(spec["prefer"])) for n in named]
+            ranks = [next((i for i, p in enumerate(prefer) if modelid.name_matches(n, [p])),
+                          len(prefer)) for n in named]
             using = min(zip(ranks, range(len(named)), named))[2]
             if _same_file(using, want):
                 return {"using": using, "how": "exact", "match": "file", "detail": ""}
             return {"using": using, "how": "family", "match": "name",
-                    "detail": f"the preferred {modelid.family_label(spec['family'])} installed"}
+                    "detail": f"the preferred {modelid.family_label(spec['family'])} installed",
+                    # `want` is there too: a choice between files, not a stand-in
+                    "chosen": any(_same_file(n, want) for n in installed)}
     for name in installed:
         if _same_file(name, want):
             return {"using": name, "how": "exact", "match": "file", "detail": ""}
@@ -2550,7 +2556,7 @@ def resolve_models(target: Target, pass_: str, wanted: dict, listing, resolve=No
                                       "tier": spec["tier"]}
             if r["using"] != want:
                 out["files"][param] = r["using"]
-            if r["how"] == "family":
+            if r["how"] == "family" and not r.get("chosen"):
                 out["notes"].append(f"{param} {model_stem(want)} isn't installed: rendered "
                                     f"with {model_stem(r['using'])} ({r['detail']})")
             continue

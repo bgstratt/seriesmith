@@ -24,7 +24,12 @@ Resilience (docs/PLAN.md, step 11):
   so is a step of seriesmith's own with a `resume` naming it (`step`), to be
   made again from its parameters, and long local work (`kind` "local": a
   master, align), queued again or listed as stopped;
-- paid runs are counted (`charge`), and refused past `paid_limit`.
+- paid runs are counted (`charge`), and refused past `paid_limit`;
+- a lane whose backend doesn't answer (`unreachable`: your ComfyUI stopped or crashed) holds
+  its jobs rather than failing them one after another: a job about to start goes back to the
+  head of its lane, unrun, and the lane waits (`down`, the reason), asking again every
+  DOWN_POLL seconds, and carries on when it answers. A job running when the backend went
+  away fails as it does, once: what was running then may be why.
 """
 from __future__ import annotations
 
@@ -50,6 +55,8 @@ KEEP_DONE = 200                  # finished jobs kept in the list
 
 # seconds between looks at a job waiting on a test (Job.wait) while nothing else wakes the queue
 WAIT_POLL = 5.0
+# seconds between asking a lane's backend again while it doesn't answer (Lane.down)
+DOWN_POLL = 15.0
 
 class PaidLimit(ValueError):
     """A paid run refused: this session has made as many as Settings allows."""
@@ -114,6 +121,7 @@ class Lane:
         self.waiting: deque[Job] = deque()
         self.running: set[str] = set()
         self.paused = False
+        self.down = ""                 # why its backend doesn't answer: its jobs wait ("" answers)
 
 
 class Queue:
@@ -131,6 +139,10 @@ class Queue:
         self._serial = serial or (lambda lane: lane in SERIAL)
         # how many at once a lane takes, when its backend says (a provider's own limit)
         self.lane_limit: Callable[[str], int | None] = lambda lane: None
+        # why a lane's backend can't be reached (None: it answers, or the lane has none to ask):
+        # asked before each job starts there (the runner sets it)
+        self.unreachable: Callable[[str], str | None] = lambda lane: None
+        self._down_timers: dict[str, threading.Timer] = {}
         self.journal = journal
         # the last session's jobs, read now: the host recovers them only once its
         # backends answer, and a job submitted or finished before then rewrites the
@@ -155,7 +167,7 @@ class Queue:
             jobs = sorted(self.jobs.values(), key=lambda j: (j.status in DONE, -j.created
                                                              if j.status in DONE else j.created))
             return {"jobs": [j.to_json() for j in jobs], "paid": self.paid(),
-                    "lanes": {n: {"paused": l.paused, "parallel": l.parallel,
+                    "lanes": {n: {"paused": l.paused, "parallel": l.parallel, "down": l.down,
                                   "waiting": [j.id for j in l.waiting],
                                   "running": sorted(l.running)} for n, l in self.lanes.items()}}
 
@@ -329,7 +341,7 @@ class Queue:
         start = []
         with self._lock:
             for lane in self.lanes.values():
-                while not lane.paused and len(lane.running) < lane.parallel:
+                while not lane.paused and not lane.down and len(lane.running) < lane.parallel:
                     # the first waiting job whose `after` is done (or gone)
                     job = next((j for j in lane.waiting if not self._waits(j)), None)
                     if job is None:
@@ -340,11 +352,6 @@ class Queue:
                     start.append(job)
         for job in start:
             self._changed(job)
-            self._emit("execution_start", {"prompt_id": job.id})
-            if job.limit:
-                t = threading.Timer(job.limit, self._overtime, args=(job.id,))
-                t.daemon = True
-                t.start()
             threading.Thread(target=self._run, args=(job,), daemon=True,
                              name=f"seriesmith-{job.lane}").start()
         if start:
@@ -363,7 +370,63 @@ class Queue:
                 return False
         return False
 
+    def _why_down(self, lane: str) -> str | None:
+        try:
+            return self.unreachable(lane) or None
+        except Exception:                                # noqa: BLE001  can't tell: run it
+            return None
+
+    def _hold(self, job: Job, why: str) -> None:
+        """A job about to start on a lane whose backend doesn't answer: back at the head of
+        the lane, unrun, and the lane waits until the backend answers again."""
+        with self._lock:
+            lane = self.lanes[job.lane]
+            lane.running.discard(job.id)
+            job.status, job.started = "queued", None
+            lane.waiting.appendleft(job)
+            was, lane.down = lane.down, why
+            job.log.append(f"waiting: {why}")
+            del job.log[:-LOG_LINES]
+        self.write_journal()
+        self._changed(job)
+        if not was:
+            self._emit("seriesmith.queue", self.list()["lanes"])
+        self._ask_later(job.lane)
+
+    def _ask_later(self, lane: str) -> None:
+        with self._lock:
+            if lane in self._down_timers:
+                return
+            t = self._down_timers[lane] = threading.Timer(DOWN_POLL, self._ask_again, args=(lane,))
+        t.daemon = True
+        t.start()
+
+    def _ask_again(self, lane: str) -> None:
+        """A lane that was down: its backend asked again; it carries on once it answers."""
+        why = self._why_down(lane)
+        with self._lock:
+            self._down_timers.pop(lane, None)
+            l = self.lanes.get(lane)
+            if l is None or not l.down:
+                return
+            l.down = why or ""
+        if why:
+            self._ask_later(lane)
+            return
+        self._emit("seriesmith.queue", self.list()["lanes"])
+        self._dispatch()
+
     def _run(self, job: Job) -> None:
+        why = self._why_down(job.lane)
+        if why:
+            self._hold(job, why)
+            return
+        self._emit("execution_start", {"prompt_id": job.id})
+        if job.limit:
+            t = threading.Timer(job.limit, self._overtime, args=(job.id,))
+            t.daemon = True
+            t.start()
+
         def report(progress: float | None = None, step: int | None = None,
                    steps: int | None = None, line: str | None = None) -> None:
             with self._lock:

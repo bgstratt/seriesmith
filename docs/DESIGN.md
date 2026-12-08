@@ -211,7 +211,10 @@ It survives a restart: live jobs are journaled, a job that reached its backend i
 reattached by its run id and collected, and one still waiting is asked for again. A
 master or align that was running died with the server, so it is listed failed for
 Retry; a server that stops (`Queue.close`) stops their tools rather than leaving them
-running. A hung job is stopped at its time limit; paid runs (Cloud, Router, deployments)
+running. A hung job is stopped at its time limit. A ComfyUI that doesn't answer (stopped,
+crashed) holds its lane: the job about to start goes back to the head, unrun, and the lane
+waits, asking every 15 s, then carries on; the job running when it went away fails, once,
+for someone to see (a crash that repeats isn't retried into a loop). Paid runs (Cloud, Router, deployments)
 are counted, confirmed in batches and capped by an optional limit in Settings, on every
 queue: the editor's and the command line's (`runner.queue_for`; REFACTOR.md 3.6). While
 Router holds a job in line, the Jobs window says where it is.

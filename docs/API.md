@@ -928,11 +928,12 @@ the editor's "Make <place>'s ambience bed" acts on. Nothing is decoded. 409 when
 
 A location's place (it, or what it is `of`) may say what is heard there (`ambience`); its bed
 is a ref, `ambience:<place>` (seriesmith/ambience.py, docs/SOUND.md phase 3), made on an
-`ambience` target (`mmaudio_ambience` by default, `sa3_sfx_ambience`; the series config's
+`ambience` target (`sa3_sfx_ambience` by default, `mmaudio_ambience`; the series config's
 `refs.ambience_target`) through `POST /seriesmith/refs/generate` (`seconds` takes the bed's
 length), picked with `PUT /seriesmith/refs/pick`, imported, overridden and discarded like any
 ref. A take is finished as it lands: 1.5 s off each end (a take of 4.5 s or more), brought to
--32 LUFS (the sidecar's `bed`: `{seconds, trimmed, measured_lufs, gain_db}`). Beds aren't in
+-32 LUFS, or less so its loud moments (the 95th percentile of its 3 s loudness) are no higher
+than -30 (the sidecar's `bed`: `{seconds, trimmed, measured_lufs, loud_lufs, gain_db}`). Beds aren't in
 `GET /seriesmith/refs`.
 
 The mix lays them, never stores them: each run of consecutive shots of the cut whose
@@ -1884,9 +1885,10 @@ backends again from it (a running job keeps its own) and answers as GET. 400 for
 it can't take. A field the environment sets wins over the file.
 
 ### `GET /seriesmith/jobs`
-`{"jobs": [job], "lanes": {name: {"paused", "parallel", "waiting": [id], "running": [id]}},
+`{"jobs": [job], "lanes": {name: {"paused", "parallel", "down", "waiting": [id], "running": [id]}},
 "paid": {"count", "limit"}}`: every job queued or running, then the last 200 finished,
-newest first; `paid` counts the runs sent to a paid backend this session against
+newest first; a lane's `down` is why its ComfyUI doesn't answer ("" while it does): its
+jobs wait, unrun, until it answers again; `paid` counts the runs sent to a paid backend this session against
 `paid_limit`. A job is
 `{"id", "kind" (render | ref | upscale | post | tour), "lane" (its backend), "title",
 "after" (the job it waits for, or null), "info" ({ep, pass, shot, take, ref, view, target,
@@ -2885,6 +2887,11 @@ workflow's own classes.
 At queue time each model param resolves to an **installed** file:
 1. the preset's exact file, if installed;
 2. otherwise the best installed file of the same family (`targets/modelid.py`): a name match beats a fingerprint match; within a tie, prefer the same precision as the preset (fp8 / int8 / bf16 / fp16), then the shortest name.
+
+A spec with `prefer` (globs, best first: H3's video VAE, Drama 3's model) ranks every installed
+file of the family instead, the preset's among them; the series config's `model_families`
+patterns for the family rank before the target's. A latent upscale (its record's `video_vae`)
+and the face pass choose H3's video VAE the same way.
 
 The sidecar records `resolved: {param: {"want", "using", "how": "exact" | "family" | "base" | "off"}}`.
 `want` / `using` are a file name, except for the `loras` param, where both are **lists** of names.

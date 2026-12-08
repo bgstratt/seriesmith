@@ -37,7 +37,7 @@ OBJECT_INFO_LTX = json.load(open(os.path.join(HERE, "fixtures", "workflows",
                                               "object_info_ltx.json"), encoding="utf-8"))
 IMAGE_TARGETS = ("z_image_turbo", "flux2_klein", "flux2_klein_edit", "flux_kontext",
                  "flux3_klein", "flux3_klein_turbo", "moss_image_sft", "moss_image_base",
-                 "hidream_o1", "hidream_o1_dev")
+                 "hidream_o1", "hidream_o1_dev", "krea2_raw")
 COMFY_MODELS = os.environ.get("COMFYUI_MODELS", r"C:\AI\ComfyUI\ComfyUI\models")
 
 _BUILT: dict = {}
@@ -150,7 +150,7 @@ class ImageTargetsTest(Episode):
                           and v["_meta"]["title"] == "Positive prompt")
             self.assertEqual(prompt["inputs"]["text"], job.prompt)
             sizes = [v["inputs"] for v in g.values()
-                     if v["class_type"] in ("EmptySD3LatentImage", "EmptyFlux2LatentImage",
+                     if v["class_type"] in ("EmptyLatentImage", "EmptySD3LatentImage", "EmptyFlux2LatentImage",
                                             "EmptyHiDreamO1LatentImage")]
             plate = tuple(t.spec["template"]["plate_size"])      # 1344x768; HiDream's 2560x1440
             self.assertEqual([(x["width"], x["height"]) for x in sizes], [plate], tid)

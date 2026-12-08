@@ -570,6 +570,13 @@ render it — the take's card has two buttons for that:
 | **Generate (new seed)** | queues another take immediately: the saved override and a new seed, no dialog (**Generate** when the shot has no take yet) |
 | **New take…** | opens the settings dialog first: what changes (from which take, the seed, a note, what to keep), the model, the output's size and pass, the prompt; its foot sums it up beside **Generate proxy take** (or final) |
 
+In that dialog, **use LoRAs** opens checked with the LoRAs the take would use (on H3 Hybrid, its
+turbo LoRA): change, add or remove rows there. Unchecked is no LoRA at all, the full model, both
+of a two-stage model's (Wan 2.2's high and low noise LoRAs) included. **Steps** left empty shows in
+gray what the take uses: the shot's steps, or with a speed-up LoRA turned off, the model's own
+without it (20 on H3 Hybrid and Wan 2.2, with the sampler and cfg that go with them). Type a number
+to set them yourself.
+
 **Unsaved edits are kept.** Edit while the shot renders: a take landing refreshes the panel
 around your edit, not over it. What you haven't saved is also kept in this browser, for
 each shot and pass, so a reload, a closed tab or another shot opened in between puts it

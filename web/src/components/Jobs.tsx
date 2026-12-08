@@ -32,7 +32,7 @@ export interface QJob {
   can_retry: boolean;
 }
 
-interface Lane { paused: boolean; parallel: number; waiting: string[]; running: string[] }
+interface Lane { paused: boolean; parallel: number; waiting: string[]; running: string[]; down?: string }
 interface Snapshot { jobs: QJob[]; lanes: Record<string, Lane>; paid?: { count: number; limit: number | null } }
 
 // ---- a copy of the server's queue -------------------------------------------
@@ -304,6 +304,7 @@ function JobsBody() {
                 <span className="h3-muted h3-small">
                   {lane ? (lane.parallel === 1 ? "one at a time" : `${lane.parallel} at once`) : ""}
                   {lane?.paused ? " · paused" : ""}
+                  {lane?.down ? ` · waiting for its backend: ${lane.down}` : ""}
                   {waiting.length > 0 ? ` · ${waiting.length} waiting` : ""}
                 </span>
                 <span className="h3-grow" />

@@ -539,8 +539,8 @@ the first of `keyframe_target` and `target` that can. `turn_target` is the one a
 turned on: `qwen_image_21` adds the multiple-angles LoRA, any other edit model is told the
 turn in words; left out, Qwen 2.1 + angles when it's installed, else `edit_target`.)
 
-(`ambience_target` makes the places' ambience beds: `mmaudio_ambience`, the default, or
-`sa3_sfx_ambience`. `voice_target` can also name a video model that renders a dub track,
+(`ambience_target` makes the places' ambience beds: `sa3_sfx_ambience`, the default, or
+`mmaudio_ambience` (non-commercial weights: not for a show that's sold). `voice_target` can also name a video model that renders a dub track,
 `minimax_h3_ref2va`, `fasth3_omni` or `ltx2`: the editor's dub tracks then start on it, and
 voice samples stay on `ltx2_voice`; a voice sample can still come from H3, as a dub track whose
 voices are made from their descriptions (COMMANDS.md, `render --dub-track --dub-voice generate`). Three voice models clone a character's sample rather than
@@ -646,6 +646,9 @@ and hair reads the same on every model, a hosted one behind its provider's filte
 its frame whatever the character's size, so without it they come out the size of whoever they
 stand beside. It follows their picture in every shot's prompt on H3 (a wardrobe variant keeps
 its subject's). Size in the `design` sentence doesn't do it: the shots with a sheet don't send it.
+A prop takes a `scale` line too, for one that comes out too big or too small beside the people
+(`"scale": "about as wide as a grown man's chest"`): its picture fills its frame just the same, and
+inches in its design don't change that.
 <!-- /skill:ref -->
 
 <!-- skill:omit -->

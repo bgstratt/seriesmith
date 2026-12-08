@@ -121,6 +121,13 @@ their pictures and lip-syncs what they say.
   - Without it, H3 renders with the node left out, and the editor marks H3 as
     **degraded**.
   - With it, you get the quality and speed the LoRAs were made for.
+- **The MT video VAE** (optional, Features: H3 MT video VAE) is lovartai's fine-tune of H3's
+  video decoder. Once it's in `models/vae/`, every H3 model's renders and upscales, and
+  Refine faces, use it instead of the stock one. With several installed, the order is MT
+  int8, MT fp16, stock fp16, stock int8;
+  [`model_families`](#renamed-or-merged-model-files-model_families) sets another for a show.
+  Both files: [int8](https://huggingface.co/Kijai/MiniMax-H3-experimental/resolve/main/minimax_h3_mt_video_vae_int8_convrot.safetensors),
+  [fp16](https://huggingface.co/lovartai/H3-VAE-MT/resolve/main/comfy/minimax_h3_video_vae_mt_fp16.safetensors).
 - **The default H3 stack** wants a recent NVIDIA card. seriesmith is developed on a 32 GB
   RTX 5090.
 
@@ -257,6 +264,7 @@ What each picture model takes (generated from the models by `python tools/make_r
 | `hidream_o1_dev` | HiDream O1 Dev | your ComfyUI | up to 10 | edits and new pictures |
 | `klein_erp_360` | Klein 360 | your ComfyUI | up to 1 | new pictures |
 | `krea2` | krea2 | your ComfyUI | none | new pictures |
+| `krea2_raw` | Krea 2 Raw | your ComfyUI | none | new pictures |
 | `minimax_h3_image` | H3 Image | your ComfyUI | up to 16 | edits and new pictures |
 | `minimax_h3_still` | H3 still | your ComfyUI | up to 9 | edits and new pictures |
 | `moss_image_base` | MOSS base | your ComfyUI | none | new pictures |
@@ -368,21 +376,22 @@ line of its own).
 
 **Ambience beds** are a place's room tone or air, made once from its location's `ambience`
 words and looped under its shots in the mix ([AUTHORING.md](AUTHORING.md), "What a place
-sounds like"). The default, `mmaudio_ambience`, needs
-[ComfyUI-MMAudio](https://github.com/kijai/ComfyUI-MMAudio) (MIT; ComfyUI-Manager installs
-it and its requirements) and four files in `models/mmaudio`, from
+sounds like"). The default, `sa3_sfx_ambience` (Stable Audio 3 Small SFX, ComfyUI's own
+nodes), needs `stable_audio_3_small_sfx.safetensors` in `checkpoints` and
+`t5gemma_b_b_ul2.safetensors` in `text_encoders`
+([Comfy-Org/stable-audio-3](https://huggingface.co/Comfy-Org/stable-audio-3)); Stability AI's
+Community License, free under its revenue threshold, and Gemma's terms for the text encoder.
+`mmaudio_ambience` makes steadier beds, but its weights are CC BY-NC 4.0, not for a show that's
+sold. It needs [ComfyUI-MMAudio](https://github.com/kijai/ComfyUI-MMAudio) (MIT; ComfyUI-Manager
+installs it and its requirements) and four files in `models/mmaudio`, from
 [Kijai/MMAudio_safetensors](https://huggingface.co/Kijai/MMAudio_safetensors):
 `mmaudio_large_44k_v2_fp16`, `mmaudio_vae_44k_fp16`, `mmaudio_synchformer_fp16` and
 `apple_DFN5B-CLIP-ViT-H-14-384_fp16` (`.safetensors`), and NVIDIA's BigVGAN v2 vocoder
 (`config.json` and `bigvgan_generator.pt` from
 [nvidia/bigvgan_v2_44khz_128band_512x](https://huggingface.co/nvidia/bigvgan_v2_44khz_128band_512x))
-in `models/mmaudio/nvidia/bigvgan_v2_44khz_128band_512x`, where the pack looks for it: the
-Features window downloads all of them. (Left to itself the pack would fetch the whole BigVGAN
-repo, 4 GB, the first time a bed is made; seriesmith doesn't queue a bed until it's there.) `sa3_sfx_ambience` (Stable Audio 3 Small SFX, ComfyUI's
-own nodes) needs `stable_audio_3_small_sfx.safetensors` in `checkpoints` and
-`t5gemma_b_b_ul2.safetensors` in `text_encoders`
-([Comfy-Org/stable-audio-3](https://huggingface.co/Comfy-Org/stable-audio-3)). The Features
-window has both under Sound.
+in `models/mmaudio/nvidia/bigvgan_v2_44khz_128band_512x`, where the pack looks for it. (Left to
+itself the pack would fetch the whole BigVGAN repo, 4 GB, the first time a bed is made;
+seriesmith doesn't queue a bed until it's there.) The Features window has both under Sound.
 
 **Effects** are a shot's sync sound made from the frames of the take the cut plays (a clip's
 Sound ▸ Make effects, `seriesmith fx`). With the Dialogue track on **Voices only** the takes'
@@ -547,6 +556,9 @@ config so the pipeline knows which one it is:
 - Values are file-name patterns: `*` matches anything, case doesn't matter. They add to
   the target's own patterns; they don't replace them.
 - A matching name is trusted without reading the file, so keep the patterns specific.
+- Where a model ranks its files (H3's video VAE, Drama 3), the show's patterns come first, so
+  this also chooses between installed files. To keep a show on H3's stock video VAE:
+  `"model_families": {"minimax-h3-video-vae": ["minimax_h3_video_vae_fp16*"]}`.
 
 ## Software outside ComfyUI
 

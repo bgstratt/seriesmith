@@ -7,7 +7,7 @@
   "code": "prompt.py",
 
   "capabilities": {
-    "_note": "Text and a length only. Judged on four places 2026-11-01 (docs/SOUND.md 'Measured: ambience beds'): second to MMAudio by ear, livelier (more events, 2-5 dB second to second), and quiet (-24 to -49 LUFS): a bed is brought to BED_LUFS when it lands (seriesmith/ambience.py). 30 s in about 2 s. Stability AI Community License (free under a revenue threshold); its T5Gemma encoder brings Gemma's terms.",
+    "_note": "Text and a length only. The default ambience target since 2026-12-05 (MMAudio's weights are non-commercial). Judged on four places 2026-11-01 (docs/SOUND.md 'Measured: ambience beds'): second to MMAudio by ear, livelier (more events, 2-5 dB second to second), and quiet (-24 to -49 LUFS): a bed is brought to BED_LUFS when it lands (seriesmith/ambience.py). 30 s in about 2 s. Stability AI Community License (free under a revenue threshold); its T5Gemma encoder brings Gemma's terms.",
     "mode": "t2a",
     "max_seconds": 60
   },

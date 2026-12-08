@@ -199,7 +199,7 @@ A model that ships with seriesmith is a folder, `seriesmith/targets/<kind>/<id>/
 | `recipe` | the audio it renders (`policies`, and its `policy_fallback`), its keyframes, its prompt style, its reference pictures |
 | `router` | a Router model's request: the model id, and where each value goes (`inputs`) |
 | `binding` | a local model's workflow, and which node widget takes each value |
-| `models`, `downloads`, `nodes` | a local model's files (each with a family and name patterns, and `prefer` when several sizes of one model can stand in: the first pattern installed wins, the wanted file included), where to download each, and any node classes beyond its workflow's |
+| `models`, `downloads`, `nodes` | a local model's files (each with a family and name patterns, and `prefer` when several sizes of one model can stand in: the first pattern installed wins, the wanted file included, after any the show names in `model_families`), where to download each, and any node classes beyond its workflow's |
 | `fetches` | what its node pack downloads by itself the first time it runs (a Hugging Face repo, `into` its cache, `"hf"`, or a models folder, with the `files` it reads, and the folder it goes in there, `dir`, when the pack reads it by another name than the repo's): the Features window downloads it instead, and readiness holds the model back until it's there |
 | `presets` | the `final` and `proxy` passes' model, steps and size |
 

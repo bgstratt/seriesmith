@@ -133,6 +133,9 @@ class UpscaleJob:
     # next shot in the cut holds it
     held_from: "T.Take | None" = None
     keep_latent: bool = False
+    # the installed video VAE a render would load now, whichever the take was made
+    # with (choose_vae: H3's, where several can be installed); "": the take's own
+    video_vae: str = ""
 
     def finish_inputs(self, grain: bool = True) -> dict:
         """The finishing inputs of an SeriesmithPixelUpscale node (`grain` False: before a
@@ -664,6 +667,26 @@ def choose_nodes(jobs: list["UpscaleJob"], object_info: dict | None) -> None:
             j.upscaler_pack = upscaler_for(j.spec, object_info, j.upscaler_asked) is u["fallback"]
         if w.get("fallback"):
             j.windowing_pack = windows_for(j.spec, object_info, j.windowing_asked) is w["fallback"]
+
+
+def choose_vae(jobs: list["UpscaleJob"], object_info: dict | None) -> None:
+    """The video VAE each latent upscale loads on a target whose `video_vae` ranks its
+    files (`prefer`: H3's): the one a render of the show would load now (the target's
+    order, the show's own model_families first), not the one its take or the workflow
+    names. Unknown (no answer from ComfyUI): as it was."""
+    families: dict = {}
+    for j in jobs:
+        spec = j.target.models.get("video_vae") if j.method == "latent" else None
+        if not spec or not spec.get("prefer"):
+            continue
+        have = J.choices_in(object_info, spec["class_type"], spec["field"], strict=True)
+        if not have:
+            continue
+        if j.root not in families:
+            families[j.root] = J.own_families(j.root)
+        want = TG.wanted_files(j.target, "final").get("video_vae") or ""
+        r = TG.resolve_file(j.target, "video_vae", want, have, extra=families[j.root])
+        j.video_vae = r["using"] if r else ""
 
 
 def upscale_readiness(target: "TG.Target", object_info: dict | None,
@@ -1528,6 +1551,7 @@ def take_job(up: UpscaleJob) -> J.Job:
     keyframes, VACE's reference, the ingredients sheet its guide re-encodes),
     except, for a second stage, a reference sheet, which only its first stage reads."""
     take, sc = up.take, up.take.sidecar or {}
+    values = {"video_vae": up.video_vae} if up.video_vae else {}
     if up.through_doc:
         # nothing of the take's own render but its frames (take_source)
         doc = up.through_doc
@@ -1537,7 +1561,7 @@ def take_job(up: UpscaleJob) -> J.Job:
                      action="render", take=take.take, seed=int(shot.get("seed", 0)),
                      seed_source="stable", model=model, loras=copy.deepcopy(loras),
                      steps=int(steps), prompt=shot.get("prompt", ""),
-                     target=up.target.id, based=False, inputs={})
+                     target=up.target.id, based=False, inputs={}, values=values)
     doc = T.read_json(take.paths.shotlist)
     shot = doc["shots"][0]
     first_only = ("sheet",) if up.spec.get("mode") == SECOND_STAGE else ()
@@ -1548,7 +1572,7 @@ def take_job(up: UpscaleJob) -> J.Job:
                  model=shot.get("model") or sc.get("model") or "",
                  loras=copy.deepcopy(shot["loras"]) if "loras" in shot else sc.get("loras"),
                  steps=int(shot.get("steps", sc.get("steps", 8))), prompt=shot.get("prompt", ""),
-                 target=up.target.id, based=bool(sc.get("base")), inputs=inputs)
+                 target=up.target.id, based=bool(sc.get("base")), inputs=inputs, values=values)
 
 
 def take_source(g: dict, up: UpscaleJob) -> list:
@@ -2051,6 +2075,7 @@ def not_ready(jobs: list[UpscaleJob], object_info: dict | None) -> list[str]:
     """Why this ComfyUI can't run these jobs ([] when it can)."""
     out = []
     choose_nodes(jobs, object_info)
+    choose_vae(jobs, object_info)
     asked = {(j.target.id, j.upscaler_asked): j for j in jobs if j.method == "latent"}
     for j in asked.values():
         t = j.target
@@ -2321,6 +2346,7 @@ def _queued_record(up: UpscaleJob) -> dict:
             "seed": up.through_doc["shots"][0].get("seed") if up.through_doc else (up.take.sidecar or {}).get("seed"),
             **({"through": up.target.id, "from_target": (up.take.sidecar or {}).get("target")} if up.through_doc else {}),
             "upscaler": upscaler, "upscaler_nodes": nodes_used(up), "encoder_asked": up.encoder,
+            **({"video_vae": up.video_vae} if up.video_vae else {}),
             **({"precision": up.precision, "finish": up.finish_record()}
                if up.then_model or up.spec.get("mode") == PIXEL_REFINE else {}),
             **({"then_pixel": {"model": up.then_model, "scale": up.then_scale,

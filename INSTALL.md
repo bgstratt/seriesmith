@@ -82,7 +82,7 @@ uses it.
 | [ComfyUI-PlagueKind-Nodes](https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes) | `H3SLAAttention` (sparse attention the H3 turbo LoRAs were distilled against) | `minimax_h3_ref2va` and `minimax_h3_still`. Without the pack they render with the node spliced out, show as **degraded**, and the take notes it. The location tours (`seriesmith/workflows/h3_tour.json`) still need it |
 | [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo) | `LTXVAudioOnlyModel`, `LTXVAudioOnlyEmptyVideoLatent`; `LTXICLoRALoaderModelOnly`, `LTXAddVideoICLoRAGuide` | `ltx2_voice` (the default voice target); `ltx2` only for reference sheets |
 | [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo), as above | `GuiderParameters`, `MultimodalGuider`, `LTXVSetAudioVideoMaskByTime` | `ltx23_foley` (a shot's effects on LTX-2.3 Foley) |
-| [ComfyUI-MMAudio](https://github.com/kijai/ComfyUI-MMAudio) | `MMAudioModelLoader`, `MMAudioFeatureUtilsLoader`, `MMAudioSampler` | `mmaudio_ambience` (the default ambience target: a place's bed) |
+| [ComfyUI-MMAudio](https://github.com/kijai/ComfyUI-MMAudio) | `MMAudioModelLoader`, `MMAudioFeatureUtilsLoader`, `MMAudioSampler` | `mmaudio_ambience` (a place's bed; its weights are non-commercial, CC BY-NC 4.0: the default is `sa3_sfx_ambience`, ComfyUI's own nodes) |
 | [ComfyUI-HunyuanVideo-Foley](https://github.com/phazei/ComfyUI-HunyuanVideo-Foley) | `HunyuanModelLoader`, `HunyuanDependenciesLoader`, `HunyuanFoleySampler` | `hunyuan_xl_foley` (a shot's effects on HunyuanVideo-Foley XL) |
 | [ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3) | `Drama3Loader`, `Drama3CodecLoader`, `Drama3EncodeVoice`, `Drama3Generate`, `Drama3Decode`, `Qwen3ASRLoader`, `Qwen3ASRTranscribe` | `drama3` (voices on Fish Audio Drama 3) |
 | [ComfyUI-Qwen-TTS](https://github.com/flybirdxx/ComfyUI-Qwen-TTS) | `FB_Qwen3TTSVoiceDesign`, `FB_Qwen3TTSVoiceClone` | `qwen3_tts` (voices on Qwen3-TTS). On transformers 5.21 or later its cloning needs [#115](https://github.com/flybirdxx/ComfyUI-Qwen-TTS/pull/115) |
@@ -602,7 +602,7 @@ Every file any target names. `seriesmith targets` tells you which of these your 
 
 | File | ComfyUI folder | Tier | Targets | Download |
 |---|---|---|---|---|
-| `wan_2.1_vae.safetensors` | `models/vae/` | required | `wan22_i2v`, `wan22_vace`, `krea2` | [Comfy-Org/Wan_2.2_ComfyUI_Repackaged](https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors) |
+| `wan_2.1_vae.safetensors` | `models/vae/` | required | `wan22_i2v`, `wan22_vace`, `krea2`, `krea2_raw` | [Comfy-Org/Wan_2.2_ComfyUI_Repackaged](https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors) |
 
 **Wan 2.2 TI2V 5B** (`wan2.2-ti2v-5b`)
 
@@ -645,7 +645,7 @@ Every file any target names. `seriesmith targets` tells you which of these your 
 
 | File | ComfyUI folder | Tier | Targets | Download |
 |---|---|---|---|---|
-| `qwen3vl_4b_fp8_scaled.safetensors` | `models/text_encoders/` | required | `krea2` | [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors) |
+| `qwen3vl_4b_fp8_scaled.safetensors` | `models/text_encoders/` | required | `krea2`, `krea2_raw` | [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors) |
 | `qwen3vl_4b_int8_convrot.safetensors` | `models/text_encoders/` | required | `fibo2_dev`, `fibo2_edit_turbo`, `flux3_klein`, `flux3_klein_turbo` | [Comfy-Org/Fibo-2.0](https://huggingface.co/Comfy-Org/Fibo-2.0/resolve/main/text_encoders/qwen3vl_4b_int8_convrot.safetensors) |
 
 **FLUX.2 VAE** (`flux2-vae`)
@@ -733,6 +733,12 @@ Every file any target names. `seriesmith targets` tells you which of these your 
 | File | ComfyUI folder | Tier | Targets | Download |
 |---|---|---|---|---|
 | `krea2_turbo_fp8_scaled.safetensors` | `models/diffusion_models/` | required | `krea2` | [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_turbo_fp8_scaled.safetensors) |
+
+**Krea 2 Raw (undistilled)** (`krea2-raw`)
+
+| File | ComfyUI folder | Tier | Targets | Download |
+|---|---|---|---|---|
+| `krea2_raw_bf16.safetensors` | `models/diffusion_models/` | required | `krea2_raw` | [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_raw_bf16.safetensors) |
 
 **MiniMax-H3-Image** (`minimax-h3-image`)
 
