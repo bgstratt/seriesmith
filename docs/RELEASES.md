@@ -203,7 +203,7 @@ they moved here when PLAN.md was retired (2026-11-11).
       episode's, the queue keeps waiting jobs over a restart, an imported take upscales in
       windows on its own schedule, and the editor keeps a phone's width (#129 to #132).
       Published by the merge's version bump.
-- [ ] **0.1.27** (not yet released; branch `comfy-wait-and-bed-prompt`): ambience beds are
+- [ ] **0.1.27** (not yet released): ambience beds are
       made on Stable Audio 3 Small SFX by default, not MMAudio: MMAudio's weights are
       non-commercial (CC BY-NC 4.0; its repackaging is tagged MIT, which doesn't relicense
       them), so beds made with it can't go in a show that's sold. MMAudio stays in Features,
@@ -220,3 +220,19 @@ they moved here when PLAN.md was retired (2026-11-11).
       and fp16): once one is installed, every H3 model's renders and upscales and Refine faces
       use it, the int8 first; a show keeps the stock one with `model_families` in its series
       config.
+      On H3, a prop takes a `scale` line for how big it is beside the people; a vehicle or an
+      object in a shot with nobody in it is no longer described as "handled", which could draw
+      a hand into the frame; and an animal's picture is called a character, not a person. New
+      take: LoRAs off now means no LoRA at all, at the model's base steps unless you type
+      others, and the model's own LoRAs, left as they are, aren't saved into the shot's
+      override. New picture models: Krea 2 Raw (the undistilled model, slower) and
+      HiDream-O1-Image, full and Dev (text to image, or an edit from up to ten pictures).
+      A shot can be split in two at the playhead (Ctrl+K) or merged with the next, from the
+      timeline, the storyboard or an LLM client, and undone; trims and splits snap to beats,
+      words and hits, and the hits lane shows the words. A song take becomes a musical number
+      with Make a number: an episode of its own, a held shot per section, the lyrics aligned to
+      the song. A cue has a Mood and its own score direction; ACE-Step no longer sings the
+      directions of a section without lyrics, and MiniMax Music 3 gets each section's
+      arrangement under its own tag. Edit shot sets a dub's lip sync, the Sound tab names the
+      model that made each voice take, and the docs have two new tutorials, on an episode's
+      sound and on a musical number (#134 to #141).
