@@ -107,3 +107,75 @@ recommendation in the user docs (the user judges the look).
       Face sharpness 1.58 (local Refine 1.56, H3 latent + SeedVR2 2.79), drift 2.65 (the
       least of the generative methods), shimmer the source's (1.00x): as soft as ours on the
       face, the same family of result, ten times quicker. Nothing to add to seriesmith for it.
+
+## A second comparison: Ballroom ep02 sh020, 2026-12-09
+
+Prompted by a post comparing LTX Refine Details 2x against H3's take resized with lanczos (not
+against H3's latent re-sample). sh020 is a medium close-up, one character (Cindy), 56 frames,
+1344×768, `minimax_h3_ref2va` on the 8-step turbo LoRA; RTX 5090, local ComfyUI. The files and
+stills are kept outside the repo (the user's comparison folder).
+
+The numbers below are this test's own (a new face box and a new scale for the Laplacian), so they
+compare within this section, not with the tables above. Face sharpness: variance of the
+Laplacian on a face crop resized to 620×500. Shimmer: frame-to-frame change of the fine detail
+against the source's. Drift: mean difference from the source at 480×270.
+
+**t01's upscales** (frame 45 and 10 face crops, forehead and ear zooms):
+
+| t01 | time | face (source 0.43) | shimmer | drift |
+|---|---|---|---|---|
+| H3 latent 2x (step 7 of 8) | 36 s | 0.93 | 1.00x | 3.07 |
+| H3 latent 2x + SeedVR2 to 4K | 296 s | 8.42 | 1.05x | 3.12 |
+| LTX Refine 2x (2688×1536) | 199 s | 1.17 | 0.96x | 1.41 |
+| LTX Refine to 4K | 471 s | 1.31 | 0.98x | 3.50 |
+| H3 latent 2x, `--detail 2` (step 5 of 8) | 65 s | (0.62 vs the 2x's 0.68 on another box) | | 4.05 |
+
+- On a medium close-up LTX at 2x does not leave the face soft, unlike the medium shot above.
+  It is the most faithful (least drift: the tiara keeps its shape) and the steadiest, and the
+  user saw more surface detail in it than in SeedVR2's: the forehead's skin, the mass of hair
+  around the ear. SeedVR2's is the finer edge detail: single flyaway hairs, lashes, jewellery.
+  LTX straight to 4K adds nothing over its 2x but drift.
+- H3's latent re-sample re-reads the references: the tiara takes the reference's blue stones,
+  which the take didn't have. Starting it two steps earlier (`--detail 2`) on the turbo LoRA
+  adds drift (more of the reference), not detail.
+
+**Native 2688×1536 renders** (each a new performance, compared by eye and face crops):
+
+| take | model, steps | time | face |
+|---|---|---|---|
+| t02 | `minimax_h3_ref2va`, 8-step turbo | 1:53 | soft; glowing blue strands across the dress and table: an artifact at twice the trained size |
+| t03 | `h3_hybrid`, 8-step turbo | 1:48 | 0.38: clean and coherent, smooth skin |
+| t04 | `h3_hybrid`, 20 steps, no LoRA (`res_multistep`) | ~3:25 | 0.67: lashes, teeth, a few marks on the skin |
+| t05 | `h3_hybrid`, 20 steps, no LoRA | ~3:25 | 1.03: the crispest; the reference's likeness held |
+| t06 | `h3_hybrid`, 20 steps, at 1344×768, then latent 2x (from step 18 of 20) | 1:03 + 1:02 | 0.77: clean, a step below t05 |
+
+- The smoothness at 2K was the turbo LoRA (`minimax_h3_ref2v_turbo_8step_v1.0_768p`: distilled
+  at 768p for 8 steps), not the reference: the character's picture goes in whole at 1328×1760
+  (`ref_image_size: max` only scales a short edge over 2048 down). Freckles in the reference
+  still mostly don't carry: in a full-length picture they are a few pixels each.
+- Memory was no issue at 2688×1536 on the 5090, nor for a latent 1.5x of t05 to 4032×2304
+  (4K by `--scale 1.5`: any eighth from 1 to 4 whose size lands on the 32 grid).
+- 768 then 2x against native: the upscale re-draws only the last steps on a composition
+  decided at 768, so lashes, teeth and filigree stay a 768 picture's; native draws them at 2K
+  from the first step.
+
+**t05 to 4K:**
+
+| t05 | time | face | chest | dress |
+|---|---|---|---|---|
+| native 2688×1536 | | 1.03 | 0.37 | 1.01 |
+| + SeedVR2 to 4K (1.43x) | 4:46 | 15.89 | 2.67 | 5.41 |
+| + H3 latent 1.5x (4032×2304, from step 18) to 4K | 2:26 | 2.43 | 0.72 | 1.82 |
+
+- The latent pass, re-drawing only the last 2 of 20 steps at three times H3's size, keeps t05
+  and adds little; SeedVR2 adds lashes, teeth, tiara, backlit hairs and skin grain. It falters
+  on fast mouth movement (frame 45, mid-open: a jagged lower row of teeth, cleaner once the
+  mouth settles).
+- SeedVR2's 4K is fine detail on a 2K structure: it reads as 4K at a viewing distance;
+  close-up, the texture is evenly sharp and fine edges can harden.
+
+**Where this leaves it (the user's read):** clear, crisp detail needs the 20-step base, not the
+turbo. The best picture was Hybrid at 20 steps, native 2688×1536, then SeedVR2 to 4K (about 3.4
+minutes a 2.3 s shot, plus SeedVR2). For a take already approved at 1344×768, latent 2x then
+SeedVR2 still keeps the performance. LTX at 2x stays the faithful, steady option where H3's
+re-sample would redraw a prop.

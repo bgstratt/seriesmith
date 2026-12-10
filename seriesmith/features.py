@@ -118,7 +118,8 @@ CORE_CLASSES = frozenset({
     "EmptyFlux2LatentImage", "EmptyHiDreamO1LatentImage", "EmptyImage", "EmptyLTXVLatentVideo", "EmptyLatentAudio",
     "EmptyLatentImage", "EmptySD3LatentImage", "EmptyYuE2LatentAudio", "Flux2Scheduler",
     "FluxGuidance", "FluxKVCache", "FluxKontextImageScale", "GetICLoRAParameters",
-    "GetVideoComponents", "HiDreamO1PatchSeamSmoothing", "HiDreamO1ReferenceImages", "ImageBatch", "ImageFromBatch", "ImageInvert", "ImageScale",
+    "GetVideoComponents", "HiDreamO1PatchSeamSmoothing", "HiDreamO1ReferenceImages",
+    "Ideogram46Snapback", "Ideogram4Scheduler", "ImageBatch", "ImageFromBatch", "ImageInvert", "ImageScale",
     "ImageUpscaleWithModel",
     "ImageScaleToTotalPixels", "ImageToMask", "KSampler", "KSamplerAdvanced", "KSamplerSelect",
     "LTXAVTextEncoderLoader", "LTXVAddGuide", "LTXVAudioVAEDecode", "LTXVAudioVAEEncode",
@@ -507,6 +508,10 @@ def catalog() -> list[Feature]:
                 "Text to image and edits from up to ten pictures, at about 4 MP, with a faster "
                 "distilled Dev. One checkpoint each (MIT licence).",
                 _merge(_target_items("hidream_o1"), _target_items("hidream_o1_dev"))),
+        target_feature("pictures.ideogram_46", "pictures", "ideogram_46", "Ideogram 4.6 dev",
+                       "Text to image and edits from up to four pictures, its prompts written as "
+                       "the JSON captions it reads. Needs ComfyUI 0.48. Gated; non-commercial "
+                       "licence, or commercial under US$1M a year in revenue."),
         target_feature("pictures.moss_image_sft", "pictures", "moss_image_sft", "MOSS-Image SFT",
                        "Text to image, strong on lettering and layout (Apache 2.0). 50 steps."),
         target_feature("pictures.moss_image_base", "pictures", "moss_image_base", "MOSS-Image Base",

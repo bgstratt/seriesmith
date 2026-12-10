@@ -2337,7 +2337,10 @@ additions to each entry of a character's `views`:
 - **`built_prompt`**: the series config's wording for that view, before any override — what a
   prompt edit is diffed against and what "Series config" puts back. It used to be unavailable
   precisely when it was needed: the editor substituted `""` for an overridden view, so Diff
-  and revert had nothing to work with.
+  and revert had nothing to work with. It is in the words of the target the view renders with
+  (`effective.built_prompt`, `refs.target_built_prompt`): an edit model's references, or a
+  writer of its own such as Ideogram's JSON captions (docs/IDEOGRAM.md), so it matches what a
+  render builds; a ref's top-level `built_prompt` is the same, apart from a character's sheet.
 
 ### References: as built (Phase 5), where the text above left room
 - **Extra fields on a ref:** `key`, `subject`, `can_generate`, `why_not`, and `effective`
@@ -2359,7 +2362,8 @@ additions to each entry of a character's `views`:
 - **After the reply:** a server (`seriesmith serve`, the ComfyUI host) closes the ref takes whose job is gone and auto-picks after it has answered, on a thread, so the listing never waits for it; what that changes reaches the page as `seriesmith.ref` events, which reload the list. A direct caller (the CLI, tests) has it done first.
 - **Ref overrides** have one level: the ref, or a view, not per pass. A character's
   `prompt` override needs a view. The response is `{"override": {...fields, "stale"}}`.
-  `base_hash` is the sha1 of the built prompt.
+  `base_hash` is the sha1 of the built prompt in the words of the target the override renders
+  with (its own `target` and `size` applied), the one a render's staleness check hashes.
 - **Generate:**
   - `count` 1–16. Only the first candidate follows `seed_mode` or a typed or pinned
     seed; the rest get new seeds.

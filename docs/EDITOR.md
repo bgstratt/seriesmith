@@ -1240,6 +1240,7 @@ The target picker sets which image model generates. They are not interchangeable
 | `fibo2_edit_turbo` | Up to 4 | Fibo 2.0's 4-step edit model: edits only, so not for a character's first views |
 | `hidream_o1` | Up to 10 | HiDream-O1-Image: text to image *or* an edit, as `qwen_image_21`, 40 steps at cfg 5 with a negative prompt. Draws at about 4 MP |
 | `hidream_o1_dev` | Up to 10 | HiDream-O1 Dev, distilled: the same in 28 steps at cfg 1, so no negative prompt |
+| `ideogram_46` | Up to 4 | Ideogram 4.6 dev: text to image *or* an edit, in 12 steps with no negative prompt. Its prompt is a JSON caption seriesmith writes; a free edit keeps everything it didn't change pixel for pixel |
 
 The hosted image models (Nano Banana, Seedream, GPT Image 2, Flux Kontext Pro, Krea 2 on
 Router, …) are under **Comfy Router (paid)** in the same pickers; most of them take
@@ -1252,7 +1253,7 @@ its own sheet ([AUTHORING.md](AUTHORING.md), "A wardrobe change is a new subject
 views are made depends on the model:
 
 - **On an edit model** (`qwen_image_21`, `flux3_klein`, `flux3_klein_turbo`, `minimax_h3_image`, `flux2_klein_edit`, `flux_kontext`,
-  `minimax_h3_still`, `fasth3_omni_still`, `fibo2_dev`, `fibo2_edit_turbo`, `hidream_o1`, `hidream_o1_dev`) each view is generated **from the character's own matching view** —
+  `minimax_h3_still`, `fasth3_omni_still`, `fibo2_dev`, `fibo2_edit_turbo`, `hidream_o1`, `hidream_o1_dev`, `ideogram_46`) each view is generated **from the character's own matching view** —
   the towel's back panel is an edit of their back panel.
 - **On a text-to-image model** there is nothing to edit from, so it draws the variant from
   its `design` **on the character's seed**. Closer than a fresh draw, but not the same

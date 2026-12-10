@@ -886,9 +886,9 @@ def keyframe_prompt(s: Series, ref: Ref, target=None, refs: list[dict] | None = 
     target = target or image_target_for(s, ref)
     if refs is None:
         refs = reference_images(s, sh, sq, target)
-    fn = getattr(target.module, "keyframe_prompt", None)
-    if fn is None:
-        from seriesmith.targets.image.common import keyframe_prompt as fn
+    from seriesmith.targets.image import common as IC
+    fn = IC.prompt_fn(target, "keyframe_prompt",
+                      getattr(target.module, "keyframe_prompt", None) or IC.keyframe_prompt)
     return fn(sh, sq, s.series_cfg, which, refs, target.recipe.get("ref_word") or "image")
 
 
@@ -900,6 +900,12 @@ def built_prompt(s: Series, ref: Ref, view: str | None = None,
     with no view gets its hand-made-sheet description (as in refs_todo). A
     shot keyframe's is written from its shot (keyframe_prompt; `target` the
     image target that makes it, default image_target_for's)."""
+    from seriesmith.targets.image import common as IC
+
+    def fn(name, prose):
+        # the target's prompt profile can name a writer of its own (IC.WRITERS)
+        return IC.prompt_fn(target, name, prose)
+
     e = ref.entry
     if ref.kind == "keyframe":
         try:
@@ -921,21 +927,19 @@ def built_prompt(s: Series, ref: Ref, view: str | None = None,
             if e.get("relight"):
                 # a relit version: the source's plate under another light
                 from seriesmith.relight import instruction
-                from seriesmith.targets.image.common import edit_prompt
-                return edit_prompt(instruction(e["relight"]), refs[:1], word)
+                return fn("relight_prompt", IC.edit_prompt)(instruction(e["relight"]), refs[:1], word)
             if e.get("crop") is not None:
                 # a crop (docs/PLATE_VARIANTS.md): the master's plate, closer on one part
                 from seriesmith.core.series_config import ZOOM
-                from seriesmith.targets.image.common import edit_prompt
                 part = "middle" if e["crop"] == "center" else e["crop"].replace("-", " ")
-                return edit_prompt(
+                return fn("crop_prompt", IC.edit_prompt)(
                     f"Show the {part} part of this place {float(e.get('zoom') or ZOOM):g} times "
                     f"closer, filling the whole frame at the same size: the same place, light and "
                     f"colours, the camera nearer, everything in it sharp and whole, empty of people",
                     refs[:1], word)
-            return angle_prompt(s.look, e["description"], e["of"].replace("_", " "),
-                                master.get("description", ""), word)
-        return plate_prompt(s.look, e["description"])
+            return fn("angle_prompt", angle_prompt)(s.look, e["description"], e["of"].replace("_", " "),
+                                                    master.get("description", ""), word)
+        return fn("plate_prompt", plate_prompt)(s.look, e["description"])
     if not e.get("design"):
         return None
     # a hosted picture model's content filter reads it: the design without what
@@ -944,8 +948,8 @@ def built_prompt(s: Series, ref: Ref, view: str | None = None,
     told = MOD.moderated_config(s.series_cfg) if moderated else s.series_cfg
     design = MOD.moderate(e["design"]) if moderated else e["design"]
     if ref.kind == "character" and members(e):
-        return group_prompt(design, s.look, members(e), *gen_size(ref, target=target),
-                            what=members_are(e))
+        return fn("group_prompt", group_prompt)(design, s.look, members(e), *gen_size(ref, target=target),
+                                                what=members_are(e))
     if ref.kind == "character":
         if view is None:
             # a variant's hand-made-sheet description says where to start from
@@ -954,10 +958,10 @@ def built_prompt(s: Series, ref: Ref, view: str | None = None,
         if refs:
             # it is generated as an edit of that reference, so the brief is
             # what to change rather than what to draw
-            return view_edit_prompt(view, design, s.look, *view_size,
-                                    base_name=refs[0].get("name", "the same character"))
-        return view_prompt(view, design, s.look, *view_size)
-    return object_prompt(design, s.look)
+            return fn("view_edit_prompt", view_edit_prompt)(
+                view, design, s.look, *view_size, base_name=refs[0].get("name", "the same character"))
+        return fn("view_prompt", view_prompt)(view, design, s.look, *view_size)
+    return fn("object_prompt", object_prompt)(design, s.look)
 
 
 def voice_pace(s: Series) -> str:
@@ -1535,15 +1539,29 @@ def view_own_fields(data: dict, ref_id: str, view: str | None) -> list[str]:
     return sorted(k for k in OVERRIDE_FIELDS if block.get(k) is not None)
 
 
+def target_built_prompt(s: Series, ref: Ref, view: str | None, data: dict,
+                        view_size=VIEW_SIZE, ready=None, defaults: dict | None = None):
+    """The built prompt as a generate now would word it: in its target's words (an edit
+    model's references, a writer of its own such as Ideogram's captions), the overrides'
+    target and size applied, their prompt not. built_prompt's when nothing can generate
+    it, and for a character's sheet."""
+    if not (ref.has_views and view is None):
+        eff = effective(s, ref, view, data, view_size, ready, defaults)
+        if eff and isinstance(eff.get("built_prompt"), str):
+            return eff["built_prompt"]
+    return built_prompt(s, ref, view, view_size)
+
+
 def override_view(s: Series, ref: Ref, view: str | None, data: dict,
-                  view_size=VIEW_SIZE) -> dict:
+                  view_size=VIEW_SIZE, ready=None, defaults: dict | None = None) -> dict:
     """{fields: [...], stale: bool} for the listing; `values` has the fields.
     `own` is the subset set on this view rather than inherited from the
     character (empty for a ref that has no views)."""
     eff = ref_override(data, ref.id, view)
     stale = False
     if eff.get("base_hash") and "prompt" in eff:
-        stale = eff["base_hash"] != prompt_hash(built_prompt(s, ref, view, view_size))
+        stale = eff["base_hash"] != prompt_hash(
+            target_built_prompt(s, ref, view, data, view_size, ready, defaults))
     values = {k: v for k, v in eff.items() if k != "base_hash"}
     return {"fields": sorted(values), "stale": stale, "values": values,
             "own": view_own_fields(data, ref.id, view)}
@@ -2860,6 +2878,9 @@ class GenJob:
     held_text: str = ""              # and the words that file says
     line_source: str = ""            # script | neutral | request
     edit: dict = field(default_factory=dict)     # an edit: what it started from (plan_edit)
+    # the prompt before any override, in this target's words (its references, a writer of
+    # its own): what an override's base_hash is of, and what the Refs tab diffs against
+    base_prompt: str | None = None
 
     @property
     def is_audio(self) -> bool:
@@ -3080,7 +3101,8 @@ def plan_generate(s: Series, req: GenRequest, overrides: dict | None = None,
             if ref.kind == "voice" and prompt != base_prompt:
                 line_source = "request" if req.prompt is not None else "override"
             jobs.append(GenJob(
-                ref=ref, view=v, candidate=c, prompt=prompt, seed=seed, seed_source=source,
+                ref=ref, view=v, candidate=c, prompt=prompt, base_prompt=base_prompt,
+                seed=seed, seed_source=source,
                 model=pick("model", "", req.model) or "",
                 loras=pick("loras", None, req.loras),
                 steps=int(pick("steps", default_steps, req.steps)), cfg=vcfg,
@@ -3249,6 +3271,7 @@ def plan_edit(s: Series, ref: Ref, req: GenRequest, overrides: dict | None = Non
     its size, on the target's grid and above its minimum (scaled_size). Every
     candidate gets a new seed unless one is typed. The ref's overrides are
     for generating it from its description, so an edit doesn't read them."""
+    from seriesmith.targets.image import common as IC
     from seriesmith.targets.image.common import edit_prompt
     e = req.edit
     if not isinstance(e, dict):
@@ -3339,7 +3362,8 @@ def plan_edit(s: Series, ref: Ref, req: GenRequest, overrides: dict | None = Non
     w, h = parse_override_size(req.size) if req.size else scaled_size(target, *wh)
     word = target.recipe.get("ref_word") or "image"
     try:
-        prompt = edit_prompt(instruction, refs, word) if wrap else instruction
+        prompt = (IC.prompt_fn(target, "edit_prompt", edit_prompt)(instruction, refs, word)
+                  if wrap else instruction)
     except ValueError as ex:
         raise RefError(str(ex)) from None
     preset = target.presets.get("final")
@@ -4638,7 +4662,8 @@ def effective(s: Series, ref: Ref, view: str | None, ov_data: dict,
                                   defaults=defaults)
     except (RefError, UnknownRef):
         return None
-    out = {"prompt": job.prompt, "seed": job.seed if job.seed_source != "new" else None,
+    out = {"prompt": job.prompt, "built_prompt": job.base_prompt,
+           "seed": job.seed if job.seed_source != "new" else None,
            "seed_source": job.seed_source, "model": job.model, "loras": job.loras,
            "steps": job.steps, "width": job.width, "height": job.height,
            "target": job.target.id if job.target is not None else None,
@@ -4791,7 +4816,7 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
             defaults = None
     live = ref.file
     exists = bool(live and os.path.isfile(live))
-    o = override_view(s, ref, None, ov_data, view_size)
+    o = override_view(s, ref, None, ov_data, view_size, ready, defaults)
     out = {
         "id": ref.id, "key": ref.key, "scope": ref.scope, "kind": ref.kind,
         "name": ref.name, "subject": ref.subject,
@@ -4826,7 +4851,7 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
     }
     if ref.has_views:
         for v in VIEW_TAGS:
-            vo = override_view(s, ref, v, ov_data, view_size)
+            vo = override_view(s, ref, v, ov_data, view_size, ready, defaults)
             eff = effective(s, ref, v, ov_data, view_size, ready, defaults)
             out["views"].append({
                 "view": v, "picked": picked_take(picks, ref.id, v),
@@ -4834,7 +4859,9 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
                 "prompt": eff["prompt"] if eff else built_prompt(s, ref, v, view_size),
                 # P9: the series config's wording for THIS view, before any
                 # override -- what a prompt edit is diffed against and reverted to
-                "built_prompt": built_prompt(s, ref, v, view_size),
+                # (in its target's words, as the render's)
+                "built_prompt": (eff["built_prompt"] if eff and isinstance(eff.get("built_prompt"), str)
+                                 else built_prompt(s, ref, v, view_size)),
                 "override": {"fields": vo["fields"], "stale": vo["stale"],
                              "values": vo["values"], "own": vo["own"]},
                 "effective": eff,
@@ -4907,7 +4934,9 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
     # flat aliases the editor reads (docs/API.md): the override's values, and
     # the series config's prompt before any override, for the prompt diff
     out["override_values"] = out["override"]["values"]
-    out["built_prompt"] = built_prompt(s, ref, None, view_size)
+    eff = out["effective"] if not ref.has_views else None
+    out["built_prompt"] = (eff["built_prompt"] if eff and isinstance(eff.get("built_prompt"), str)
+                           else built_prompt(s, ref, None, view_size))
     return out
 
 

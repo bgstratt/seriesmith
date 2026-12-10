@@ -328,6 +328,10 @@ byte (the goldens hold it). The shotlist's prompt stays what is sent, apart from
 request knows (the pictures' numbering: `@Image 1`), which a second template places (`{prompt}`,
 `{definitions}`, `{voices}`, `{mentions}`) and the dry run shows. A profile is a writer and those
 two templates, by name (`recipe.prompt`, `presets/prompt.json`); a template in the recipe wins.
+An image model that reads a structured prompt has a writer of its own instead: the profile's
+`writer` names a module (`targets/image/common.py`'s `WRITERS`) whose functions stand in for the
+prose ones by name (`prompt_fn`: plates, views, edits, keyframes, ...), each a whole prompt, not
+parts. The first is `ideogram_json`, Ideogram 4.6's JSON captions (docs/IDEOGRAM.md).
 
 **A submission is a list of steps**: an HTTP request, the values taken from its answer, and
 optionally a condition to wait for. Seedance through an asset library is upload, register,

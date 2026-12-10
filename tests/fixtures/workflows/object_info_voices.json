@@ -265,6 +265,16 @@
        "prefix": "voice"
       }
      }
+    ],
+    "voice_guidance": [
+     "FLOAT",
+     {
+      "tooltip": "For dialogue generated together or hearing the line before, with a voice for each speaker: each take is steered away from the same text said in the other speaker's voice, so the voices stay apart. 1.0 is a good value. On a two-voice dialogue (6 seeds) the second voice's lines went from nearly as close to the other speaker's clip as to their own to clearly their own (lead +0.02 to +0.08 hearing the line before, +0.01 to +0.05 together; none of 18 lines nearer the other voice, against 3 and 9); 2.0 gained little more and cost words in two takes. Cost: those takes render about twice as long, and a seed's takes change. Needs one GPU, pinned experts and ComfyUI after v0.41.2.",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 3.0,
+      "step": 0.25
+     }
     ]
    }
   },
@@ -279,7 +289,8 @@
     "top_k",
     "max_frames",
     "split_long_text",
-    "speakers"
+    "speakers",
+    "voice_guidance"
    ]
   },
   "is_input_list": false,
@@ -367,6 +378,14 @@
       "min": 0,
       "tooltip": "First layer on the second GPU; 0 balances the two cards' free memory."
      }
+    ],
+    "pin_experts": [
+     "BOOLEAN",
+     {
+      "tooltip": "Keep the experts in pinned host memory: the pack's CUDA kernels read them during a decode step, which is what lets the step replay as a CUDA graph, and what `voice_guidance` and `lines_at_once` need. Off, a cache miss copies its expert to the VRAM instead, and those two stay off. Costs the file's size in locked system RAM while the model is loaded; ComfyUI's --disable-pinned-memory does not decide it, this input does.",
+      "advanced": true,
+      "default": true
+     }
     ]
    }
   },
@@ -376,7 +395,8 @@
     "experts",
     "expert_cache_gb",
     "second_gpu",
-    "split_layer"
+    "split_layer",
+    "pin_experts"
    ]
   },
   "is_input_list": false,

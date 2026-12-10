@@ -129,7 +129,10 @@ FAMILIES: dict[str, dict] = {
     # Qwen-Image 2.1 (text to image and edit, targets/image/qwen_image_21)
     "qwen-image-2.1": {"label": "Qwen-Image 2.1"},
     "qwen-image-2.1-vae": {"label": "Qwen-Image 2.1 VAE"},
-    "qwen3vl-8b": {"label": "Qwen3-VL 8B (Qwen-Image 2.1's text encoder)"},
+    "qwen3vl-8b": {"label": "Qwen3-VL 8B (Qwen-Image 2.1's and Ideogram 4.6's text encoder)"},
+    # Ideogram 4.6 dev (targets/image/ideogram_46): its own DiT; the text encoder is
+    # Qwen3-VL 8B, the VAE FLUX.2's
+    "ideogram-4.6": {"label": "Ideogram 4.6 dev"},
     # Phr00t's Qwen-Image-Edit Rapid AIO (one checkpoint, targets/image/qwen_rapid_aio)
     "qwen-rapid-aio": {"label": "Qwen-Image-Edit Rapid AIO"},
     "flux2-klein-9b": {"label": "FLUX.2 Klein 9B"},
@@ -297,6 +300,14 @@ SIGNATURES: list[dict] = [
      "variants": [
          {"family": "flux1-dev", "all": ["guidance_in.in_layer.weight"]},
          {"family": "flux1-schnell", "none": ["guidance_in.in_layer.weight"]}]},
+    # the header of ideogram_4.6_bf16.safetensors, installed 2026-12-09: 34 single-stream
+    # layers at 4608, conditioned on 13 of Qwen3-VL 8B's layers (13 x 4096 = 53248)
+    {"family": "ideogram-4.6",
+     "all": ["input_proj.weight", "llm_cond_proj.weight", "ref_latent_proj.weight",
+             "reference_latent_indicator.weight", "embed_image_indicator.weight", "layers.33."],
+     "none": ["layers.34."],
+     "shapes": {"input_proj.weight": [4608, 128], "llm_cond_proj.weight": [4608, 53248]},
+     "same": "the bf16 and int8 files have the same tensors"},
     {"family": "fibo2",
      "all": ["perceiver.latent_queries", "perceiver.layers.0.cross_attention.to_kv.weight",
              "noise_refiner.0.feed_forward.w13.weight", "layers.0.attention.qkv.weight"],

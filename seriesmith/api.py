@@ -6823,8 +6823,8 @@ REF_OVERRIDE_FIELDS = ("prompt", "seed", "model", "loras", "steps", "note", "tar
                        "size", "cfg", "negative", "params")
 
 
-def _ref_override_json(s, ref, view) -> dict:
-    o = R.override_view(s, ref, view, R.load_overrides(ref.home))
+def _ref_override_json(s, ref, view, ready=None) -> dict:
+    o = R.override_view(s, ref, view, R.load_overrides(ref.home), ready=ready)
     return dict(o["values"], stale=o["stale"])
 
 
@@ -6874,11 +6874,19 @@ def put_refs_override(ctx: Context, body):
             v = fields[k]
             clean[k] = None if v in ("", {}) else v
     ov = R.load_overrides(ref.home)
-    R.set_ref_override(ov, ref, view, clean,
-                       R.prompt_hash(R.built_prompt(s, ref, view)))
+    ready = image_ready(ctx)
+    base_hash = None
+    if clean.get("prompt"):
+        # the built prompt the new override sits on, in the words of the target (and at
+        # the size) it will render with: set it on a copy first, its prompt left out
+        trial = json.loads(json.dumps(ov))
+        R.set_ref_override(trial, ref, view, {k: v for k, v in clean.items() if k != "prompt"},
+                           None)
+        base_hash = R.prompt_hash(R.target_built_prompt(s, ref, view, trial, ready=ready))
+    R.set_ref_override(ov, ref, view, clean, base_hash)
     R.save_overrides(ref.home, ov)
     episode_event(ctx, ep)
-    return 200, seeds_out({"override": _ref_override_json(s, ref, view)})
+    return 200, seeds_out({"override": _ref_override_json(s, ref, view, ready)})
 
 
 @handler
