@@ -117,6 +117,22 @@ class ResolveTest(unittest.TestCase):
         r = resolve("ltx2_ingredients", "final", files)
         self.assertEqual(r["resolved"]["model"]["using"], "ltx-2.3-22b-distilled.safetensors")
 
+    def test_flux3_klein_never_stands_in_an_encoder_it_cant_load(self):
+        # Comfy-Org's qwen3vl_4b_bf16 (language_model.* keys) and Sana's Qwen3-VL
+        # 4B match the family's name, but neither loads as FLUX.3's text encoder
+        bad = ["qwen3_vl_4b_sana25_yebisu_int8.safetensors", "qwen3vl_4b_bf16.safetensors"]
+        for tid in ("flux3_klein", "flux3_klein_turbo"):
+            t = TG.load_target(tid, "image")
+            want = TG.wanted_files(t, "final")["text_encoder"]
+            self.assertIsNone(TG.resolve_file(t, "text_encoder", want, bad), tid)
+            self.assertEqual(TG.resolve_file(t, "text_encoder", want,
+                                             bad + ["qwen3vl_4b_fp8_scaled.safetensors"])["using"],
+                             "qwen3vl_4b_fp8_scaled.safetensors", tid)
+        # Fibo 2.0 loads it its own way (type fibo2), and its repo ships it
+        fibo = TG.load_target("fibo2_dev", "image")
+        self.assertEqual(TG.resolve_file(fibo, "text_encoder", "qwen3vl_4b_bf16.safetensors",
+                                         bad)["how"], "exact")
+
     def test_never_another_family(self):
         files = without(everything("minimax_h3_ref2va"),
                         "minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors")
