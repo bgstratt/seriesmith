@@ -33,7 +33,8 @@ SERIES = {
         "cy": {"kind": "character", "name": "Cy", "design": "a small girl"},
         "rex": {"name": "Rex", "design": "a scruffy terrier"},      # no kind: a character
         "nut": {"kind": "character", "name": "Nut", "design": "a gray squirrel",
-                "scale": "small: a squirrel no taller than a grown person's knee"},
+                "scale": "small: a squirrel no taller than a grown person's knee",
+                "identity": "a white tuft on her chest, one torn ear."},
         "nut_hat": {"kind": "character", "of": "nut", "name": "Nut", "design": "a gray squirrel in a hat"},
         "kettle": {"kind": "prop", "name": "the kettle", "design": "a dented kettle"},
         "pan": {"kind": "prop", "name": "the dish pan", "design": "a white enamel dish pan",
@@ -240,6 +241,20 @@ class ScaleTest(unittest.TestCase):
     def test_a_prop_without_scale_is_unchanged(self):
         line = next(ln for ln in defs_of(["ada", "kettle"]) if ln.startswith("<Subject 2> is the kettle"))
         self.assertTrue(line.endswith("Preserve its exact design, colors and proportions: a dented kettle."), line)
+
+    def test_identity_follows_the_picture_before_scale(self):
+        line = next(ln for ln in defs_of(["ada", "nut"]) if ln.startswith("<Subject 2> is Nut"))
+        self.assertIn("Exactly one character appears in that image. Preserve the exact reference "
+                      "styling: a white tuft on her chest, one torn ear. Beside the others", line)
+        self.assertNotIn("a gray squirrel", line)                 # the design stays out
+
+    def test_a_variant_keeps_its_subjects_identity(self):
+        line = next(ln for ln in defs_of(["nut_hat"]) if ln.startswith("<Subject 1> is Nut"))
+        self.assertIn("a white tuft on her chest, one torn ear.", line)
+
+    def test_no_identity_says_nothing(self):
+        line = next(ln for ln in defs_of(["ada", "bo"]) if ln.startswith("<Subject 1> is Ada"))
+        self.assertNotIn("Preserve", line)
 
     def test_no_scale_says_nothing(self):
         self.assertFalse(any("Beside the others" in ln for ln in defs_of(["ada", "bo"])))

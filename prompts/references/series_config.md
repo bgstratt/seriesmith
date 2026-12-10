@@ -325,6 +325,16 @@ A prop takes a `scale` line too, for one that comes out too big or too small bes
 (`"scale": "about as wide as a grown man's chest"`): its picture fills its frame just the same, and
 inches in its design don't change that.
 
+**A character the model keeps drawing as someone else** (a green-skinned witch who comes out
+glamour-made-up, her tattoo gone, or pale on a four-panel sheet) gets an `identity` line: only
+what the picture alone loses against the model's own idea of such a character, in a few words.
+`"identity": "pale sage-green skin, a soft natural face with light blue-grey eyes and soft pink
+lips, a dark grey floral tattoo just below her left collarbone"`. It follows their picture in
+every shot's prompt on H3, where the `design` sentence doesn't go (a wardrobe variant keeps its
+subject's). Keep it to the face, skin and marks: wardrobe in words gets drawn whether the framing
+has room or not. Most characters need none; other models get the whole `design` beside the
+picture, so say these things there too.
+
 ### Writing the `look` line
 
 `style.look` is the first sentence of every shot's description, so it is the series'
