@@ -1539,15 +1539,29 @@ def view_own_fields(data: dict, ref_id: str, view: str | None) -> list[str]:
     return sorted(k for k in OVERRIDE_FIELDS if block.get(k) is not None)
 
 
+def target_built_prompt(s: Series, ref: Ref, view: str | None, data: dict,
+                        view_size=VIEW_SIZE, ready=None, defaults: dict | None = None):
+    """The built prompt as a generate now would word it: in its target's words (an edit
+    model's references, a writer of its own such as Ideogram's captions), the overrides'
+    target and size applied, their prompt not. built_prompt's when nothing can generate
+    it, and for a character's sheet."""
+    if not (ref.has_views and view is None):
+        eff = effective(s, ref, view, data, view_size, ready, defaults)
+        if eff and isinstance(eff.get("built_prompt"), str):
+            return eff["built_prompt"]
+    return built_prompt(s, ref, view, view_size)
+
+
 def override_view(s: Series, ref: Ref, view: str | None, data: dict,
-                  view_size=VIEW_SIZE) -> dict:
+                  view_size=VIEW_SIZE, ready=None, defaults: dict | None = None) -> dict:
     """{fields: [...], stale: bool} for the listing; `values` has the fields.
     `own` is the subset set on this view rather than inherited from the
     character (empty for a ref that has no views)."""
     eff = ref_override(data, ref.id, view)
     stale = False
     if eff.get("base_hash") and "prompt" in eff:
-        stale = eff["base_hash"] != prompt_hash(built_prompt(s, ref, view, view_size))
+        stale = eff["base_hash"] != prompt_hash(
+            target_built_prompt(s, ref, view, data, view_size, ready, defaults))
     values = {k: v for k, v in eff.items() if k != "base_hash"}
     return {"fields": sorted(values), "stale": stale, "values": values,
             "own": view_own_fields(data, ref.id, view)}
@@ -2864,6 +2878,9 @@ class GenJob:
     held_text: str = ""              # and the words that file says
     line_source: str = ""            # script | neutral | request
     edit: dict = field(default_factory=dict)     # an edit: what it started from (plan_edit)
+    # the prompt before any override, in this target's words (its references, a writer of
+    # its own): what an override's base_hash is of, and what the Refs tab diffs against
+    base_prompt: str | None = None
 
     @property
     def is_audio(self) -> bool:
@@ -3084,7 +3101,8 @@ def plan_generate(s: Series, req: GenRequest, overrides: dict | None = None,
             if ref.kind == "voice" and prompt != base_prompt:
                 line_source = "request" if req.prompt is not None else "override"
             jobs.append(GenJob(
-                ref=ref, view=v, candidate=c, prompt=prompt, seed=seed, seed_source=source,
+                ref=ref, view=v, candidate=c, prompt=prompt, base_prompt=base_prompt,
+                seed=seed, seed_source=source,
                 model=pick("model", "", req.model) or "",
                 loras=pick("loras", None, req.loras),
                 steps=int(pick("steps", default_steps, req.steps)), cfg=vcfg,
@@ -4644,7 +4662,8 @@ def effective(s: Series, ref: Ref, view: str | None, ov_data: dict,
                                   defaults=defaults)
     except (RefError, UnknownRef):
         return None
-    out = {"prompt": job.prompt, "seed": job.seed if job.seed_source != "new" else None,
+    out = {"prompt": job.prompt, "built_prompt": job.base_prompt,
+           "seed": job.seed if job.seed_source != "new" else None,
            "seed_source": job.seed_source, "model": job.model, "loras": job.loras,
            "steps": job.steps, "width": job.width, "height": job.height,
            "target": job.target.id if job.target is not None else None,
@@ -4797,7 +4816,7 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
             defaults = None
     live = ref.file
     exists = bool(live and os.path.isfile(live))
-    o = override_view(s, ref, None, ov_data, view_size)
+    o = override_view(s, ref, None, ov_data, view_size, ready, defaults)
     out = {
         "id": ref.id, "key": ref.key, "scope": ref.scope, "kind": ref.kind,
         "name": ref.name, "subject": ref.subject,
@@ -4832,7 +4851,7 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
     }
     if ref.has_views:
         for v in VIEW_TAGS:
-            vo = override_view(s, ref, v, ov_data, view_size)
+            vo = override_view(s, ref, v, ov_data, view_size, ready, defaults)
             eff = effective(s, ref, v, ov_data, view_size, ready, defaults)
             out["views"].append({
                 "view": v, "picked": picked_take(picks, ref.id, v),
@@ -4840,7 +4859,9 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
                 "prompt": eff["prompt"] if eff else built_prompt(s, ref, v, view_size),
                 # P9: the series config's wording for THIS view, before any
                 # override -- what a prompt edit is diffed against and reverted to
-                "built_prompt": built_prompt(s, ref, v, view_size),
+                # (in its target's words, as the render's)
+                "built_prompt": (eff["built_prompt"] if eff and isinstance(eff.get("built_prompt"), str)
+                                 else built_prompt(s, ref, v, view_size)),
                 "override": {"fields": vo["fields"], "stale": vo["stale"],
                              "values": vo["values"], "own": vo["own"]},
                 "effective": eff,
@@ -4913,7 +4934,9 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
     # flat aliases the editor reads (docs/API.md): the override's values, and
     # the series config's prompt before any override, for the prompt diff
     out["override_values"] = out["override"]["values"]
-    out["built_prompt"] = built_prompt(s, ref, None, view_size)
+    eff = out["effective"] if not ref.has_views else None
+    out["built_prompt"] = (eff["built_prompt"] if eff and isinstance(eff.get("built_prompt"), str)
+                           else built_prompt(s, ref, None, view_size))
     return out
 
 

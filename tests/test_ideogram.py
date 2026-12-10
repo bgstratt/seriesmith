@@ -197,6 +197,19 @@ class Graph(Episode):
                          ["h3pipe/a.png", "h3pipe/b.png"])
         self.assertNotIn("Ideogram46Snapback", self.classes(g))
 
+    def test_the_built_prompt_is_the_targets(self):
+        # the Refs tab diffs, reverts and checks an override against the prompt the render
+        # builds: Ideogram's caption, not the prose a target-less build words
+        ov = {"refs": {"location:kitchen": {"target": "ideogram_46"}}}
+        ref = R.find_ref(self.s, "location:kitchen")
+        base = R.target_built_prompt(self.s, ref, None, ov)
+        text_to_image(self, base)
+        self.assertEqual(base, self.job().base_prompt)
+        self.assertNotEqual(base, R.built_prompt(self.s, ref))
+        R.set_ref_override(ov, ref, None, {"prompt": base + " "}, R.prompt_hash(base))
+        self.assertFalse(R.override_view(self.s, ref, None, ov)["stale"])
+        self.assertEqual(R.ref_json(self.s, ref, ov_data=ov, picks={})["built_prompt"], base)
+
     def test_snapback_on_a_free_edit_and_a_relight(self):
         job = self.job()
         job.edit = {"take": None}
