@@ -104,6 +104,14 @@ is one of those two.
 - The FLUX.2 VAE in Ideogram's repo decodes pixel-identically to Comfy-Org's
   `flux2-vae.safetensors` (another tensor naming of the same weights), so the target uses that.
 
+### On the user's shows (2026-12-09)
+
+- Live action: solid for characters and their turns (the four views).
+- Claymation: the turns are good, but the styling comes out different from the show's other
+  models. Ideogram is more literal with the design and the look than they are, so a claymation
+  character isn't drawn as the prose models would draw it. Nothing was changed for it; the
+  `style_description` item under Open is where a show's look could be given more fully.
+
 ## Checklist
 
 - [x] Weights installed on the dev machine, the templates run live (2026-12-09)
