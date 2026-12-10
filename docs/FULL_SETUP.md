@@ -233,6 +233,7 @@ ref's own. Every picture model, and the voice model:
 | `fibo2_edit_turbo` | Fibo 2.0 Edit Turbo: edits only (it needs a picture to start from), 4 steps at cfg 1. Non-commercial licence |
 | `hidream_o1` | HiDream-O1-Image — like `qwen_image_21`, one model for both jobs: text to image, or an edit of up to 10 reference images. 40 steps at cfg 5 with a real negative prompt, drawing at about 4 MP. One checkpoint (15 GB at bf16) holds the model, its text encoder and VAE. MIT licence |
 | `hidream_o1_dev` | HiDream-O1-Image Dev, distilled: the same as `hidream_o1` in 28 steps at cfg 1, without a negative prompt |
+| `ideogram_46` | Ideogram 4.6 dev — one model for both jobs: text to image, or an edit of up to 4 reference images, in 12 steps. seriesmith writes its prompts as the JSON captions it was trained on (character, place, look, framing, and each picture by number), so nothing is left for a prompt rewriter to invent. Needs ComfyUI 0.48; gated, non-commercial licence (commercial use under US$1M a year in revenue) |
 | `moss_image_sft` | MOSS-Image SFT, text to image: strong on lettering and layout, 50 steps at cfg 3 with a real negative prompt |
 | `moss_image_base` | MOSS-Image Base: the model the SFT is tuned from, for LoRAs trained on the base |
 | `qwen_rapid_aio` | Qwen-Image-Edit Rapid AIO: a 4-step all-in-one edit checkpoint, up to 3 reference images |
@@ -262,6 +263,7 @@ What each picture model takes (generated from the models by `python tools/make_r
 | `flux_kontext` | Kontext | your ComfyUI | up to 1 | edits and new pictures |
 | `hidream_o1` | HiDream O1 | your ComfyUI | up to 10 | edits and new pictures |
 | `hidream_o1_dev` | HiDream O1 Dev | your ComfyUI | up to 10 | edits and new pictures |
+| `ideogram_46` | Ideogram 4.6 | your ComfyUI | up to 4 | edits and new pictures |
 | `klein_erp_360` | Klein 360 | your ComfyUI | up to 1 | new pictures |
 | `krea2` | krea2 | your ComfyUI | none | new pictures |
 | `krea2_raw` | Krea 2 Raw | your ComfyUI | none | new pictures |

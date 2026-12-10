@@ -1,0 +1,86 @@
+{
+  "id": "ideogram_46",
+  "kind": "image",
+  "label": "Ideogram 4.6 dev (text to image, and edit from reference images)",
+  "default_rank": 90,
+  "short": "Ideogram 4.6",
+  "code": "target.py",
+
+  "capabilities": {
+    "_note": "One graph, both jobs (target.py): ReferenceMultiLatent adds each reference image to the conditioning, and with none it is cut out and the graph is text to image, as flux3_klein's. Ideogram's budget is 20480 reference tokens; each reference is scaled to 1 MP (4096 tokens), so 4 references and the picture fit. No guidance (BasicGuider), so no negative prompt.",
+    "mode": "edit",
+    "max_refs": 4
+  },
+
+  "template": {
+    "_note": "Sizes a series ref is generated at (as krea2's). A keyframe is generated at its shot's render size, scaled up (same aspect, multiples of size_multiple) to at least min_pixels: Ideogram's templates make 2 MP, and its sizes run to 4096x4096 total pixels with each side 256 to 8192.",
+    "view_size": [1024, 1024],
+    "plate_size": [1344, 768],
+    "object_size": [1024, 1024],
+    "size_multiple": 32,
+    "min_pixels": 1048576
+  },
+
+  "recipe": {
+    "_note": "Every picture's prompt is the JSON caption Ideogram 4.6 reads, written by the ideogram_json writer (presets/prompt.json; targets/image/ideogram_caption.py; docs/IDEOGRAM.md): a text-to-image caption with no references, an instruction caption naming each reference as 'image N' with them. Ideogram's Magic Prompt (a LoRA on the text encoder that rewrites a prompt into a caption) is left out: it invents what a prompt leaves open, differently per seed.",
+    "prompt": "ideogram_json",
+    "ref_word": "image"
+  },
+
+  "binding": {
+    "_note": "An API graph built from ComfyUI's image_ideogram_4_6_image_edit.json (workflow templates 0.11.131, ComfyUI 0.48.0): UNETLoader, CLIPLoader type ideogram4, VAELoader, CLIPTextEncode into ReferenceMultiLatent (resize, 1 MP), EmptyFlux2LatentImage at the job's size, Ideogram4Scheduler (12 steps, mu 1.25, std 2.25, alpha 0.25: Ideogram 4.6's), KSamplerSelect euler, RandomNoise, BasicGuider, SamplerCustomAdvanced, VAEDecode, Ideogram46Snapback (kept for a free edit and a relight only: target.py). The template's Magic Prompt, its switch, ResizeImageMaskNode, GetImageSize and ImageCompare are left out. The size goes to the latent and to the scheduler, whose sigmas depend on it. H3SaveRefTake takes the place of SaveImage.",
+    "workflow": "workflow.json",
+    "workflow_name": "seriesmith_ideogram_46.json",
+    "env": "SERIESMITH_IDEOGRAM_46_WORKFLOW",
+    "saver": {"class_type": "H3SaveRefTake",
+              "replace": {"class_type": "SaveImage", "inputs": {"images": "images"}}},
+    "prune": true,
+    "params": {
+      "model": {"class_type": "UNETLoader", "field": "unet_name"},
+      "text_encoder": {"class_type": "CLIPLoader", "field": "clip_name"},
+      "vae": {"class_type": "VAELoader", "field": "vae_name"},
+      "loras": {"class_type": "LoraLoaderModelOnly", "name": "lora_name", "strength": "strength_model",
+                "input": "model", "chain": true,
+                "insert_after": {"class_type": "UNETLoader", "output": 0}},
+      "prompt": {"class_type": "CLIPTextEncode", "field": "text", "title": "Positive prompt"},
+      "width": [{"class_type": "EmptyFlux2LatentImage", "field": "width"},
+                {"class_type": "Ideogram4Scheduler", "field": "width"}],
+      "height": [{"class_type": "EmptyFlux2LatentImage", "field": "height"},
+                 {"class_type": "Ideogram4Scheduler", "field": "height"}],
+      "steps": {"class_type": "Ideogram4Scheduler", "field": "steps"},
+      "seed": {"class_type": "RandomNoise", "field": "noise_seed"},
+      "sampler": {"class_type": "KSamplerSelect", "field": "sampler_name"}
+    }
+  },
+
+  "models": {
+    "_note": "The diffusion model is identified by its header (targets/modelid.py, ideogram-4.6); bf16 and int8 have the same tensors, and the first installed of `prefer` is used. The text encoder is the same Qwen3-VL 8B file as Qwen-Image 2.1's (sha256 checked 2026-12-09), the VAE FLUX.2's: Ideogram's repo has a copy under another tensor naming that decodes pixel-identically (checked 2026-12-09).",
+    "model": {"family": "ideogram-4.6", "patterns": ["ideogram_4.6*", "*ideogram*4*6*"],
+              "prefer": ["ideogram_4.6_bf16*", "ideogram_4.6_int8*"],
+              "tier": "required", "exclude": ["*lora*", "*magic*"]},
+    "text_encoder": {"family": "qwen3vl-8b", "patterns": ["*qwen3vl*8b*"],
+                     "prefer": ["*qwen3vl*8b*int8*", "*qwen3vl*8b*bf16*"],
+                     "tier": "required", "exclude": ["*lora*", "*ideogram*"]},
+    "vae": {"family": "flux2-vae", "patterns": ["flux2-vae*", "full_encoder_small_decoder*", "*flux*2*vae*"],
+            "tier": "required"}
+  },
+
+  "presets": {
+    "_note": "The templates' settings: 12 steps, euler, no guidance (Ideogram's V4_6_TURBO_12 preset). The templates name the int8 diffusion model; bf16 fits a 32 GB card with ComfyUI unloading the text encoder after encoding (tried 2026-12-09 on a 5090: 36 s cold at 2 MP, peak VRAM about 28 GB).",
+    "final": {
+      "model": "ideogram_4.6_bf16.safetensors",
+      "text_encoder": "qwen3vl_8b_int8_convrot.safetensors",
+      "vae": "flux2-vae.safetensors",
+      "lora": "",
+      "steps": 12, "sampler": "euler"
+    }
+  },
+
+  "downloads": {
+    "_note": "Ideogram's ComfyUI repo, gated: accept its licence (Ideogram 4.6 Non-Commercial: commercial use under US$1M annual revenue, no hosting it as a service) on the page first and download with a Hugging Face token. The text encoder comes from Comfy-Org's Qwen-Image 2.1 repo (the same file, ungated), the VAE from Comfy-Org's FLUX.2.",
+    "ideogram_4.6_bf16.safetensors": {"folder": "diffusion_models", "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_bf16.safetensors", "sha256": "33efa1039530cd9e1545fd8d169e11c2d68dcac6988f447b2f4be53cf7b30d29", "source": "the Hugging Face repo ideogram-ai/Ideogram-4.6-dev-Comfy (file, size and sha256 checked 2026-12-09); gated: accept its licence on the page first"},
+    "ideogram_4.6_int8_convrot.safetensors": {"folder": "diffusion_models", "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_int8_convrot.safetensors", "sha256": "065b12b2ccd96cf7a79a89d8bb8bd932e7fd756b24ed249c980d1a712042d5af", "source": "ComfyUI template image_ideogram_4_6_image_edit.json (properties.models): half the bf16 file's size, resolved by family; gated: accept its licence on the page first"},
+    "qwen3vl_8b_int8_convrot.safetensors": {"folder": "text_encoders", "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors", "sha256": "8bfd0f6e12abf2d2d697ecc888e5e90b0d6741d6708f05799f53afa560452e8f", "source": "ComfyUI template image_ideogram_4_6_image_edit.json names it; the same file (sha256) as Ideogram's repo's, from Comfy-Org's ungated Qwen-Image 2.1 repo"},
+    "flux2-vae.safetensors": {"folder": "vae", "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors", "source": "ComfyUI template image_flux2_klein_9b_kv_image_edit.json (properties.models); Ideogram's templates name the same file, and its repo's copy decodes pixel-identically"}
+  }
+}

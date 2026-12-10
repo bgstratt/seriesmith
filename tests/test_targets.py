@@ -65,6 +65,7 @@ class LoadingTest(unittest.TestCase):
                                ("video", "fasth3_omni"), ("image", "fasth3_omni_still"),
                                ("image", "fibo2_dev"), ("image", "fibo2_edit_turbo"),
                                ("image", "hidream_o1"), ("image", "hidream_o1_dev"),
+                               ("image", "ideogram_46"),
                                ("audio", "ltx2_voice"), ("audio", "drama3"), ("audio", "qwen3_tts"),
                                ("audio", "fishaudio_drama3")})
         self.assertEqual([t.id for t in TG.list_targets("video") if t.id not in ROUTER],
@@ -455,7 +456,7 @@ class TargetsRouteTest(ApiTest):
                                    "moss_image_sft", "moss_image_base", "krea2_raw",
                                    "klein_erp_360", "ltx2_voice", "drama3", "qwen3_tts", "fishaudio_drama3", "seedance_2_5", "krea_2_router",
                                    "fasth3_omni", "fasth3_omni_still", "fibo2_dev", "fibo2_edit_turbo",
-                                   "hidream_o1", "hidream_o1_dev"})
+                                   "hidream_o1", "hidream_o1_dev", "ideogram_46"})
         for tid, label, short in (("wan22_i2v", "Wan 2.2 14B I2V", "Wan I2V"),
                                   ("wan22_ti2v", "Wan 2.2 5B TI2V", "Wan 5B"),
                                   ("wan22_vace", "Wan 2.2 14B VACE (refs)", "Wan+refs")):
@@ -519,7 +520,7 @@ class TargetsRouteTest(ApiTest):
         self.assertEqual([t["id"] for t in images if t["id"] not in ROUTER],
                          ["fasth3_omni_still", "fibo2_dev", "fibo2_edit_turbo",
                           "flux2_klein", "flux2_klein_edit", "flux3_klein", "flux3_klein_turbo",
-                          "flux_kontext", "hidream_o1", "hidream_o1_dev", "klein_erp_360", "krea2", "krea2_raw", "krea_2_router",
+                          "flux_kontext", "hidream_o1", "hidream_o1_dev", "ideogram_46", "klein_erp_360", "krea2", "krea2_raw", "krea_2_router",
                           "minimax_h3_image", "minimax_h3_still", "moss_image_base", "moss_image_sft", "qwen_image_21",
                           "qwen_rapid_aio", "z_image_turbo"])
         # seriesmith's fields (where a job runs, whether it repeats) are the same
@@ -551,6 +552,9 @@ class TargetsRouteTest(ApiTest):
                          {"mode": "edit", "max_refs": 10, "negative_prompt": True})
         self.assertEqual(caps["hidream_o1_dev"],
                          {"mode": "edit", "max_refs": 10, "negative_prompt": False})
+        # Ideogram 4.6: one graph, both jobs; no guidance, so no negative
+        self.assertEqual(caps["ideogram_46"],
+                         {"mode": "edit", "max_refs": 4, "negative_prompt": False})
         # the video model as an image target: nine reference slots (Phase 10b)
         self.assertEqual(caps["minimax_h3_still"],
                          {"mode": "edit", "max_refs": 9, "negative_prompt": False})

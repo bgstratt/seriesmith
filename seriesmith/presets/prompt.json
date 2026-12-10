@@ -16,6 +16,12 @@
     "image": {
       "label": "A picture's prompt",
       "request": "{prompt} {mentions}"
+    },
+    "ideogram_json": {
+      "label": "Ideogram's JSON caption",
+      "_note": "Every picture's prompt as the JSON caption Ideogram 4.6 reads (targets/image/ideogram_caption.py, docs/IDEOGRAM.md); the request is the caption alone, as words after it would break the JSON.",
+      "writer": "ideogram_json",
+      "request": "{prompt}"
     }
   }
 }

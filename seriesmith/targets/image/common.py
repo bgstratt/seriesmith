@@ -43,6 +43,26 @@ def ref_prompt(target, req, series_cfg: dict) -> str:
     return KP.ref_prompt(target, req, series_cfg)
 
 
+# A writer a prompt profile can name for pictures (presets/prompt.json `writer`): its module
+# has prompt functions of the prose ones' names and arguments, and what it lacks stays prose.
+WRITERS = {"ideogram_json": "seriesmith.targets.image.ideogram_caption"}
+
+
+def prompt_fn(target, name: str, prose):
+    """The function that words a picture's `name` prompt ("plate_prompt", "edit_prompt", ...) on
+    `target`: its profile's writer's (WRITERS), else `prose`. No target: the prose."""
+    if target is None:
+        return prose
+    from seriesmith.targets import prompt_template as TP
+    module = WRITERS.get(TP.writer_of(target))
+    if module:
+        import importlib
+        fn = getattr(importlib.import_module(module), name, None)
+        if fn is not None:
+            return fn
+    return prose
+
+
 # ---------------------------------------------------------------------------
 # the keyframe prompt
 # ---------------------------------------------------------------------------

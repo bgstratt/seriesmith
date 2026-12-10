@@ -652,7 +652,7 @@ Every file any target names. `seriesmith targets` tells you which of these your 
 
 | File | ComfyUI folder | Tier | Targets | Download |
 |---|---|---|---|---|
-| `flux2-vae.safetensors` | `models/vae/` | required | `fibo2_dev`, `fibo2_edit_turbo`, `flux2_klein_edit`, `flux3_klein`, `flux3_klein_turbo`, `klein_erp_360`, `moss_image_base`, `moss_image_sft` | [Comfy-Org/flux2-dev](https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors) |
+| `flux2-vae.safetensors` | `models/vae/` | required | `fibo2_dev`, `fibo2_edit_turbo`, `flux2_klein_edit`, `flux3_klein`, `flux3_klein_turbo`, `ideogram_46`, `klein_erp_360`, `moss_image_base`, `moss_image_sft` | [Comfy-Org/flux2-dev](https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors) |
 | `full_encoder_small_decoder.safetensors` | `models/vae/` | required | `flux2_klein` | [black-forest-labs/FLUX.2-small-decoder](https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/resolve/main/full_encoder_small_decoder.safetensors) |
 
 **Fibo 2.0 Edit Turbo** (`fibo2-edit-turbo`)
@@ -722,6 +722,18 @@ Every file any target names. `seriesmith targets` tells you which of these your 
 |---|---|---|---|---|
 | `hidream_o1_image_dev_fp8_scaled.safetensors` | `models/checkpoints/` | required | `hidream_o1_dev` | [Comfy-Org/HiDream-O1-Image](https://huggingface.co/Comfy-Org/HiDream-O1-Image/resolve/main/checkpoints/hidream_o1_image_dev_fp8_scaled.safetensors) |
 
+**Ideogram 4.6 dev** (`ideogram-4.6`)
+
+| File | ComfyUI folder | Tier | Targets | Download |
+|---|---|---|---|---|
+| `ideogram_4.6_bf16.safetensors` | `models/diffusion_models/` | required | `ideogram_46` | [ideogram-ai/Ideogram-4.6-dev-Comfy](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_bf16.safetensors) |
+
+**Qwen3-VL 8B (Qwen-Image 2.1's and Ideogram 4.6's text encoder)** (`qwen3vl-8b`)
+
+| File | ComfyUI folder | Tier | Targets | Download |
+|---|---|---|---|---|
+| `qwen3vl_8b_int8_convrot.safetensors` | `models/text_encoders/` | required | `ideogram_46`, `qwen_image_21` | [Comfy-Org/Qwen-Image-2.1](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors) |
+
 **FLUX.2 Klein 9B base** (`flux2-klein-9b-base`)
 
 | File | ComfyUI folder | Tier | Targets | Download |
@@ -775,12 +787,6 @@ Every file any target names. `seriesmith targets` tells you which of these your 
 | File | ComfyUI folder | Tier | Targets | Download |
 |---|---|---|---|---|
 | `qwen_image_2.1_int8_convrot.safetensors` | `models/diffusion_models/` | required | `qwen_image_21` | [Comfy-Org/Qwen-Image-2.1](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors) |
-
-**Qwen3-VL 8B (Qwen-Image 2.1's text encoder)** (`qwen3vl-8b`)
-
-| File | ComfyUI folder | Tier | Targets | Download |
-|---|---|---|---|---|
-| `qwen3vl_8b_int8_convrot.safetensors` | `models/text_encoders/` | required | `qwen_image_21` | [Comfy-Org/Qwen-Image-2.1](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors) |
 
 **Qwen-Image 2.1 VAE** (`qwen-image-2.1-vae`)
 

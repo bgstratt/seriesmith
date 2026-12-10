@@ -688,7 +688,10 @@ class DownloadsDataTest(unittest.TestCase):
             self.assertTrue(named or t.fetches, t.id)
             self.assertEqual(set(named) - set(t.downloads), set(), t.id)
             for name, d in t.downloads.items():
-                self.assertEqual(set(d), {"folder", "url", "source"}, (t.id, name))
+                # and, optionally, the file's sha256 (the download is kept only if it matches)
+                self.assertEqual(set(d) - {"sha256"}, {"folder", "url", "source"}, (t.id, name))
+                if "sha256" in d:
+                    self.assertRegex(d["sha256"], r"^[0-9a-f]{64}$", (t.id, name))
                 self.assertTrue(d["folder"], (t.id, name))
                 self.assertTrue(d["source"], (t.id, name))
                 if d["url"] is not None:

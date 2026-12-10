@@ -886,9 +886,9 @@ def keyframe_prompt(s: Series, ref: Ref, target=None, refs: list[dict] | None = 
     target = target or image_target_for(s, ref)
     if refs is None:
         refs = reference_images(s, sh, sq, target)
-    fn = getattr(target.module, "keyframe_prompt", None)
-    if fn is None:
-        from seriesmith.targets.image.common import keyframe_prompt as fn
+    from seriesmith.targets.image import common as IC
+    fn = IC.prompt_fn(target, "keyframe_prompt",
+                      getattr(target.module, "keyframe_prompt", None) or IC.keyframe_prompt)
     return fn(sh, sq, s.series_cfg, which, refs, target.recipe.get("ref_word") or "image")
 
 
@@ -900,6 +900,12 @@ def built_prompt(s: Series, ref: Ref, view: str | None = None,
     with no view gets its hand-made-sheet description (as in refs_todo). A
     shot keyframe's is written from its shot (keyframe_prompt; `target` the
     image target that makes it, default image_target_for's)."""
+    from seriesmith.targets.image import common as IC
+
+    def fn(name, prose):
+        # the target's prompt profile can name a writer of its own (IC.WRITERS)
+        return IC.prompt_fn(target, name, prose)
+
     e = ref.entry
     if ref.kind == "keyframe":
         try:
@@ -921,21 +927,19 @@ def built_prompt(s: Series, ref: Ref, view: str | None = None,
             if e.get("relight"):
                 # a relit version: the source's plate under another light
                 from seriesmith.relight import instruction
-                from seriesmith.targets.image.common import edit_prompt
-                return edit_prompt(instruction(e["relight"]), refs[:1], word)
+                return fn("relight_prompt", IC.edit_prompt)(instruction(e["relight"]), refs[:1], word)
             if e.get("crop") is not None:
                 # a crop (docs/PLATE_VARIANTS.md): the master's plate, closer on one part
                 from seriesmith.core.series_config import ZOOM
-                from seriesmith.targets.image.common import edit_prompt
                 part = "middle" if e["crop"] == "center" else e["crop"].replace("-", " ")
-                return edit_prompt(
+                return fn("crop_prompt", IC.edit_prompt)(
                     f"Show the {part} part of this place {float(e.get('zoom') or ZOOM):g} times "
                     f"closer, filling the whole frame at the same size: the same place, light and "
                     f"colours, the camera nearer, everything in it sharp and whole, empty of people",
                     refs[:1], word)
-            return angle_prompt(s.look, e["description"], e["of"].replace("_", " "),
-                                master.get("description", ""), word)
-        return plate_prompt(s.look, e["description"])
+            return fn("angle_prompt", angle_prompt)(s.look, e["description"], e["of"].replace("_", " "),
+                                                    master.get("description", ""), word)
+        return fn("plate_prompt", plate_prompt)(s.look, e["description"])
     if not e.get("design"):
         return None
     # a hosted picture model's content filter reads it: the design without what
@@ -944,8 +948,8 @@ def built_prompt(s: Series, ref: Ref, view: str | None = None,
     told = MOD.moderated_config(s.series_cfg) if moderated else s.series_cfg
     design = MOD.moderate(e["design"]) if moderated else e["design"]
     if ref.kind == "character" and members(e):
-        return group_prompt(design, s.look, members(e), *gen_size(ref, target=target),
-                            what=members_are(e))
+        return fn("group_prompt", group_prompt)(design, s.look, members(e), *gen_size(ref, target=target),
+                                                what=members_are(e))
     if ref.kind == "character":
         if view is None:
             # a variant's hand-made-sheet description says where to start from
@@ -954,10 +958,10 @@ def built_prompt(s: Series, ref: Ref, view: str | None = None,
         if refs:
             # it is generated as an edit of that reference, so the brief is
             # what to change rather than what to draw
-            return view_edit_prompt(view, design, s.look, *view_size,
-                                    base_name=refs[0].get("name", "the same character"))
-        return view_prompt(view, design, s.look, *view_size)
-    return object_prompt(design, s.look)
+            return fn("view_edit_prompt", view_edit_prompt)(
+                view, design, s.look, *view_size, base_name=refs[0].get("name", "the same character"))
+        return fn("view_prompt", view_prompt)(view, design, s.look, *view_size)
+    return fn("object_prompt", object_prompt)(design, s.look)
 
 
 def voice_pace(s: Series) -> str:
@@ -3249,6 +3253,7 @@ def plan_edit(s: Series, ref: Ref, req: GenRequest, overrides: dict | None = Non
     its size, on the target's grid and above its minimum (scaled_size). Every
     candidate gets a new seed unless one is typed. The ref's overrides are
     for generating it from its description, so an edit doesn't read them."""
+    from seriesmith.targets.image import common as IC
     from seriesmith.targets.image.common import edit_prompt
     e = req.edit
     if not isinstance(e, dict):
@@ -3339,7 +3344,8 @@ def plan_edit(s: Series, ref: Ref, req: GenRequest, overrides: dict | None = Non
     w, h = parse_override_size(req.size) if req.size else scaled_size(target, *wh)
     word = target.recipe.get("ref_word") or "image"
     try:
-        prompt = edit_prompt(instruction, refs, word) if wrap else instruction
+        prompt = (IC.prompt_fn(target, "edit_prompt", edit_prompt)(instruction, refs, word)
+                  if wrap else instruction)
     except ValueError as ex:
         raise RefError(str(ex)) from None
     preset = target.presets.get("final")
