@@ -53,10 +53,11 @@
   },
 
   "models": {
-    "_note": "As flux3_klein's, but the model is the step-distilled checkpoint (`_sd_` in BFL's file names).",
+    "_note": "As flux3_klein's, but the model is the step-distilled checkpoint (`_sd_` in BFL's file names), and the same two text encoders named like it are never stand-ins (flux3_klein's note).",
     "model": {"family": "flux3-klein-distilled", "patterns": ["flux3_image_klein_sd*", "*flux*3*klein*sd*", "*flux*3*klein*distill*"],
               "tier": "required", "exclude": ["*lora*", "*upsampler*"]},
-    "text_encoder": {"family": "qwen3vl-4b", "patterns": ["*qwen3*vl*4b*"], "tier": "required"},
+    "text_encoder": {"family": "qwen3vl-4b", "patterns": ["*qwen3*vl*4b*"], "tier": "required",
+                     "exclude": ["qwen3vl_4b_bf16*", "*sana*"]},
     "vae": {"family": "flux2-vae", "patterns": ["flux2-vae*", "full_encoder_small_decoder*", "*flux*2*vae*"],
             "tier": "required"}
   },
