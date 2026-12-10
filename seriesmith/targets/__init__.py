@@ -664,6 +664,14 @@ class Target:
         supports("compile_without")."""
         return self._need("compile_without")(self, story, series_cfg, pass_, entry, missing)
 
+    def compile_panels(self, story, series_cfg: dict, pass_: str, entry: dict,
+                       mode: str) -> dict:
+        """A built shot recompiled for `mode` of each character's sheet (full,
+        pair, face, body: seriesmith render --panel-mode), so its prompt names
+        the panels the loader sends. Only targets that write their prompt for a
+        panel count have it; check supports("compile_panels")."""
+        return self._need("compile_panels")(self, story, series_cfg, pass_, entry, mode)
+
     def required_refs(self, shot_ir, series_cfg: dict, ctx=None) -> list[RefRequest]:
         return self._need("required_refs")(self, shot_ir, series_cfg, ctx)
 

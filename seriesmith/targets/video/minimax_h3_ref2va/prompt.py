@@ -130,6 +130,17 @@ def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: 
         said = str(e.get("scale") or (book.get(e.get("of") or "") or {}).get("scale") or "").strip().rstrip(".")
         return f" Beside the others, {e['name']} is {said}." if said else ""
 
+    def identity(s: str) -> str:
+        # what the picture alone doesn't hold against the model's own idea of
+        # such a character (`identity`, the variant's or its subject's): a
+        # green-skinned witch's sheet came out glamour-faced, tattoo gone, and
+        # on four panels with no words pale-skinned (Ballroom ep02 sh060). The
+        # rest of the design stays out (above): only this line goes in.
+        e = book[s]
+        said = str(e.get("identity") or (book.get(e.get("of") or "") or {}).get("identity")
+                   or "").strip()
+        return f" Preserve the exact reference styling: {clause(said)}." if said else ""
+
     for s in subjects:
         e = book[s]
         if s in group:
@@ -146,7 +157,8 @@ def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: 
             # on a gurney grew a second pair of legs in the jeans and bracelet the
             # design named), and leaving it out lost nothing the sheet shows.
             picture = whole if int(e.get("sheet_panels") or 0) == 1 else ref_clause
-            defs.append(f"{subj[s]} is {e['name']}, defined by {pic[s]} — {picture}{scale(s)}")
+            defs.append(f"{subj[s]} is {e['name']}, defined by {pic[s]} — {picture}"
+                        f"{identity(s)}{scale(s)}")
         else:
             # A prop's picture fills its frame too: a dish pan came out half the fridge's height in a
             # wide shot, and inches in its design didn't shrink it. Its `scale` says its size apart

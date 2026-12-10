@@ -9,6 +9,6 @@ Stdlib only.
 from __future__ import annotations
 
 from seriesmith.targets.video.minimax_h3_ref2va.compile import (  # noqa: F401
-    DUB_BY_FILE, compile_episode, compile_shot, compile_without, patch_graph, ref_slots,
-    required_refs,
+    DUB_BY_FILE, compile_episode, compile_panels, compile_shot, compile_without, patch_graph,
+    ref_slots, required_refs,
 )
