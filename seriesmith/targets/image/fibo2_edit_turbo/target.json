@@ -108,7 +108,7 @@
     }
   },
   "models": {
-    "_note": "As fibo2_dev's; the name decides, so a file named for Dev is refused here.",
+    "_note": "As fibo2_dev's (its text encoders too); the name decides, so a file named for Dev is refused here.",
     "model": {
       "family": "fibo2-edit-turbo",
       "patterns": [
@@ -122,7 +122,11 @@
       "patterns": [
         "*qwen3*vl*4b*"
       ],
-      "tier": "required"
+      "tier": "required",
+      "exclude": [
+        "qwen3vl_4b_bf16*",
+        "*sana*"
+      ]
     },
     "vae": {
       "family": "flux2-vae",
@@ -164,11 +168,6 @@
       "folder": "text_encoders",
       "url": "https://huggingface.co/Comfy-Org/Fibo-2.0/resolve/main/text_encoders/qwen3vl_4b_int8_convrot.safetensors",
       "source": "the Hugging Face repo Comfy-Org/Fibo-2.0 (file and name checked on the Hugging Face repo 2026-10-20); the same file as FLUX.3 Klein's (the same size to the byte, 4858559240), without that repo's licence gate"
-    },
-    "qwen3vl_4b_bf16.safetensors": {
-      "folder": "text_encoders",
-      "url": "https://huggingface.co/Comfy-Org/Fibo-2.0/resolve/main/text_encoders/qwen3vl_4b_bf16.safetensors",
-      "source": "the Hugging Face repo Comfy-Org/Fibo-2.0 (file and name checked on the Hugging Face repo 2026-10-20)"
     },
     "flux2-vae.safetensors": {
       "folder": "vae",
