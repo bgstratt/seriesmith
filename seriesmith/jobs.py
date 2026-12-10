@@ -1247,6 +1247,9 @@ class RenderRequest:
     # video; `via: "frames"` asks for that anyway. The new take keeps the source's
     # frame count and sound
     redo_range: dict | None = None
+    # how much of each character's sheet the loader sends (full, pair, face, body;
+    # None or "auto": the shot's own), the prompt written to match (compile_panels)
+    panel_mode: str | None = None
 
 
 @dataclass
@@ -1690,6 +1693,8 @@ def plan_job(root: str, pass_: str, doc: dict, index: int, req: RenderRequest,
     target = TG.load_target(target_id, "video", root=root) if not error else built_target
     ov = T.shot_override(overrides or {}, sid, pass_, target.id)
     shot_hash = story_hash(shot)
+    if req.panel_mode and req.panel_mode != "auto" and not error:
+        shot = with_panels(root, pass_, target, shot, req.panel_mode, notes)
 
     takes = T.list_takes(root, pass_, sid, folder)
     # a take made on another target doesn't count as done: retargeting a shot
@@ -2031,6 +2036,25 @@ def current_entry(root: str, pass_: str, doc: dict, shot: dict, target_id: str |
         return retarget(root, pass_, doc, shot, target_id, cache)
     except Exception:
         return None
+
+
+def with_panels(root: str, pass_: str, target, shot: dict, mode: str,
+                notes: list[str]) -> dict:
+    """`shot` written for `mode` of each sheet (RenderRequest.panel_mode) when
+    its target can write it so; else `shot` as it is, with a note: the loader
+    still sends those panels, under the prompt the shot was built with."""
+    if shot.get("panel_mode") == mode:
+        return shot
+    if not target.supports("compile_panels"):
+        notes.append(f"panel mode {mode}: {target.id} doesn't write its prompt for it; "
+                     f"the loader sends those panels under the built prompt")
+        return shot
+    try:
+        story, series_cfg = episode_story(root)
+        return target.compile_panels(story, series_cfg, pass_, shot, mode)
+    except Exception as e:
+        notes.append(f"panel mode {mode}: the prompt stays as built ({e})"[:400])
+        return shot
 
 
 def recompile_without(root: str, pass_: str, doc: dict, shot: dict,

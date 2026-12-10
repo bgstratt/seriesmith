@@ -196,7 +196,8 @@ def main(argv: list[str] | None = None) -> int:
         model=args.model or None, loras=loras, steps=args.steps, note=args.note,
         allow_missing_refs=args.allow_missing_refs, target=args.target,
         allow_model_mismatch=args.allow_model_mismatch, save_latent=args.save_latent,
-        size=args.size, dub_track=args.dub_track, dub_voice=args.dub_voice)
+        size=args.size, dub_track=args.dub_track, dub_voice=args.dub_voice,
+        panel_mode=args.panel_mode)
     only = {s.strip() for s in args.only.split(",")} if args.only else None
 
     try:

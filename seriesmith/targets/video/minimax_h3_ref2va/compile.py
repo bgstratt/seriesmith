@@ -12,6 +12,7 @@ series config; seeds still come from core.ir.stable_seed.
     compile_episode(target, story, series_cfg, pass_) -> (doc, report)
     compile_shot(target, shot_ir, series_cfg, preset, ctx) -> one entry
     compile_without(target, story, series_cfg, pass_, entry, missing) -> entry
+    compile_panels(target, story, series_cfg, pass_, entry, mode) -> entry
     required_refs(target, shot_ir, series_cfg, ctx) -> [RefRequest]
     ref_slots(target, doc, shot) -> [{slot, kind, path, subject?}]
 
@@ -53,6 +54,9 @@ SUBJECT_SLOTS = list(RECIPE["subject_slots"])
 PLATE_SLOT = RECIPE["plate_slot"]
 VOICE_SLOTS = list(RECIPE["voice_slots"])
 GENERATE_MODES = ("generate", "generated", "generated_audio")
+# a render's --panel-mode: (panels the prompt names, the one panel's view, or
+# None to keep the shot's own); the loader keeps the same panels (shotplan.panels_for)
+PANEL_MODES = {"full": (4, None), "pair": (2, None), "face": (1, "face"), "body": (1, "body")}
 
 
 def slots(target) -> tuple[list[str], str, list[str]]:
@@ -177,10 +181,12 @@ class Ctx:
     what the compile collects (warnings, needed refs, blocked shots, totals).
 
     `absent` names references to compile WITHOUT (render anyway, see
-    compile_shot): subject ids and/or "plate"."""
+    compile_shot): subject ids and/or "plate". `panel_mode` (full, pair,
+    face, body) writes every shot for that many of each sheet's panels
+    instead of the recipe's one (compile_panels)."""
 
     def __init__(self, target, ep_id: str, series_cfg: dict, pass_: str,
-                 absent: set[str] | None = None):
+                 absent: set[str] | None = None, panel_mode: str | None = None):
         self.target, self.ep_id, self.series_cfg, self.pass_ = target, ep_id, series_cfg, pass_
         self.proxy = pass_ == "proxy"
         s = series_cfg["series"]
@@ -225,6 +231,9 @@ class Ctx:
         self.image = TG.image_target(series_cfg)
         self.profiles = TG.series_profiles(series_cfg)
         self.absent = set(absent or ())
+        if panel_mode is not None and panel_mode not in PANEL_MODES:
+            raise ValueError(f"panel mode {panel_mode!r} is not one of {', '.join(PANEL_MODES)}")
+        self.panel_mode = panel_mode
         self.subject_slots, self.plate_slot, self.voice_slots = slots(target)
 
     # -- refs --------------------------------------------------------------
@@ -496,7 +505,8 @@ def _compile_shot(ctx: Ctx, seq: dict, i: int, shot: dict, seq_loc: dict) -> dic
         shot["_policy"], shot["_audio_ref"] = policy, False
     shot["_retention"] = retention
 
-    # Always one panel. A 2- or 4-panel strip is a multi-figure image,
+    # One panel, unless the render asks for more (compile_panels). A 2- or
+    # 4-panel strip is a multi-figure image,
     # and H3 renders it as multiple people -- worst on wides. The face
     # panel carries identity where it matters; the three-quarter body
     # panel carries wardrobe and proportion everywhere else.
@@ -505,6 +515,11 @@ def _compile_shot(ctx: Ctx, seq: dict, i: int, shot: dict, seq_loc: dict) -> dic
     panel_view = ("face" if (len(subjects) == 1
                   and book[subjects[0]].get("kind", "character") == "character"
                   and framing.in_sizes(shot["size"], recipe["face_sizes"])) else "body")
+    if ctx.panel_mode:
+        # a render that asks for more of the sheet (seriesmith render
+        # --panel-mode): the prompt says what the loader sends
+        panels, view = PANEL_MODES[ctx.panel_mode]
+        panel_view = view or panel_view
 
     for s in subjects:
         r = subject_request(s, book[s])
@@ -544,6 +559,7 @@ def _compile_shot(ctx: Ctx, seq: dict, i: int, shot: dict, seq_loc: dict) -> dic
         "size": shot["size"],
         "panels": panels,
         "panel_view": panel_view,
+        **({"panel_mode": ctx.panel_mode} if ctx.panel_mode else {}),
         "length": raw,
         **({"hold": hold} if hold else {}),
         "seed": stable_seed(ctx.ep_id, seq["id"], shot["id"]),
@@ -783,7 +799,8 @@ def compile_shot(target, shot_ir: ir.Shot, series_cfg: dict, preset, ctx=None) -
 
     `preset` is the pass ("final" / "proxy"; a Preset's name is used).
     `ctx` is {"episode": ir.Episode (required: the shot's sequence and place
-    in it matter), "absent": [subject ids and/or "plate"]}. Warnings and refs
+    in it matter), "absent": [subject ids and/or "plate"], "panel_mode": a
+    PANEL_MODES name}. Warnings and refs
     are collected on a fresh context and dropped."""
     ctx = dict(ctx or {})
     story = ctx.get("episode")
@@ -791,7 +808,7 @@ def compile_shot(target, shot_ir: ir.Shot, series_cfg: dict, preset, ctx=None) -
         raise ValueError("compile_shot needs ctx['episode'], the shot's ir.Episode")
     pass_ = preset if isinstance(preset, str) else preset.name
     sq, i = _find(story, shot_ir.id)
-    c = Ctx(target, story.id, series_cfg, pass_, ctx.get("absent"))
+    c = Ctx(target, story.id, series_cfg, pass_, ctx.get("absent"), ctx.get("panel_mode"))
     seq = legacy_sequence(sq)
     seq["shots"] = legacy_shots(sq)
     seq_loc = c.register_sequence(seq)
@@ -812,11 +829,8 @@ def compile_without(target, story: ir.Episode, series_cfg: dict, pass_: str,
     Raises ValueError when the story or series config no longer builds this
     exact entry (the build is out of date), so the caller can fall back to
     grey stand-ins rather than render a shot the build doesn't describe."""
-    shot_ir = next((s for s in story.shots() if s.id == entry["id"]), None)
-    if shot_ir is None:
-        raise ValueError(f"{entry['id']} is not in shots.json")
-    if compile_shot(target, shot_ir, series_cfg, pass_, {"episode": story}) != entry:
-        raise ValueError(f"{entry['id']}: the build is out of date (rebuild the episode)")
+    shot_ir = _current_ir(target, story, series_cfg, pass_, entry)
+    pm = entry.get("panel_mode")
     subject_slots, plate_slot, _ = slots(target)
     by_slot = dict(zip(subject_slots, entry.get("subjects") or []))
     absent = set()
@@ -828,7 +842,36 @@ def compile_without(target, story: ir.Episode, series_cfg: dict, pass_: str,
         elif r.get("slot") in by_slot:
             absent.add(by_slot[r["slot"]])
     return compile_shot(target, shot_ir, series_cfg, pass_,
-                        {"episode": story, "absent": absent})
+                        {"episode": story, "absent": absent, "panel_mode": pm})
+
+
+def _current_ir(target, story: ir.Episode, series_cfg: dict, pass_: str, entry: dict) -> ir.Shot:
+    """The shot's IR, when the story and series config still build exactly
+    `entry` (its own panel mode kept); ValueError when the build is out of date."""
+    shot_ir = next((s for s in story.shots() if s.id == entry["id"]), None)
+    if shot_ir is None:
+        raise ValueError(f"{entry['id']} is not in shots.json")
+    ctx = {"episode": story, "panel_mode": entry.get("panel_mode")}
+    if compile_shot(target, shot_ir, series_cfg, pass_, ctx) != entry:
+        raise ValueError(f"{entry['id']}: the build is out of date (rebuild the episode)")
+    return shot_ir
+
+
+def compile_panels(target, story: ir.Episode, series_cfg: dict, pass_: str,
+                   entry: dict, mode: str) -> dict:
+    """`entry` (a built shot) compiled again for `mode` of each character's
+    sheet (seriesmith render --panel-mode): `panels`, `panel_view` and the
+    subject_definitions' picture clause say what the loader will send, where
+    the loader's panel_mode alone sent four panels under a prompt that called
+    each one "a single reference image". The entry records `panel_mode`.
+    ValueError when the build is out of date, or for a multishot group (its
+    prompt is written for the recipe's panels)."""
+    if entry.get("multishot"):
+        raise ValueError(f"{entry['id']} is a multishot group: its prompt is written for "
+                         f"the recipe's panels")
+    shot_ir = _current_ir(target, story, series_cfg, pass_, entry)
+    return compile_shot(target, shot_ir, series_cfg, pass_,
+                        {"episode": story, "panel_mode": mode})
 
 
 def required_refs(target, shot_ir: ir.Shot, series_cfg: dict, ctx=None) -> list[TG.RefRequest]:

@@ -430,6 +430,45 @@ class RenderAnywayTest(unittest.TestCase):
                          ["ada", "bo", "kettle"])
         self.assertEqual(T.read_sidecar(take.paths.sidecar)["missing_mode"], "blank")
 
+    def test_panel_mode_writes_the_prompt_for_its_panels(self):
+        # the loader's panel_mode alone sent four panels under a prompt that
+        # called each picture "a single reference image" (Ballroom ep02 sh060)
+        built = self.plan("sh130")
+        self.assertEqual((built.shot["panels"], built.shot["panel_view"]), (1, "body"))
+        self.assertIn("a single reference image of ONE character", "\n\n".join(built.prompt))
+        full = self.plan("sh130", panel_mode="full")
+        self.assertEqual((full.shot["panels"], full.shot["panel_mode"]), (4, "full"))
+        text = "\n\n".join(full.prompt)
+        self.assertIn("a character model sheet showing the SAME single character in four "
+                      "views", text)
+        self.assertNotIn("a single reference image of ONE character", text)
+        self.assertEqual(full.shot_hash, built.shot_hash)    # the story is the build's
+        pair = self.plan("sh130", panel_mode="pair")
+        self.assertEqual(pair.shot["panels"], 2)
+        self.assertIn("in two views", "\n\n".join(pair.prompt))
+        face = self.plan("sh130", panel_mode="face")
+        self.assertEqual((face.shot["panels"], face.shot["panel_view"]), (1, "face"))
+        self.assertIn("a head-and-shoulders facial close-up", "\n\n".join(face.prompt))
+        self.assertEqual(self.plan("sh130", panel_mode="auto").shot, built.shot)
+        take = J.start_job(full)
+        frozen = T.read_json(take.paths.shotlist)["shots"][0]
+        self.assertEqual((frozen["panels"], frozen["panel_mode"]), (4, "full"))
+
+    def test_panel_mode_kept_rendering_anyway(self):
+        job = self.plan("sh020", panel_mode="full")
+        self.assertEqual(job.missing_mode, "recompiled")
+        self.assertEqual((job.recompiled["panels"], job.recompiled["subjects"]), (4, ["bo", "kettle"]))
+        self.assertIn("in four views", "\n\n".join(job.prompt))
+
+    def test_panel_mode_on_an_out_of_date_build_keeps_the_prompt(self):
+        p = os.path.join(self.root, "series.json")
+        cfg = json.load(open(p, encoding="utf-8"))
+        cfg["subjects"]["bo"]["name"] = "Bob"
+        json.dump(cfg, open(p, "w", encoding="utf-8"))
+        job = self.plan("sh130", panel_mode="full")
+        self.assertEqual(job.shot["panels"], 1)
+        self.assertTrue(any("panel mode full" in n and "out of date" in n for n in job.notes))
+
     def test_target_without_support_falls_back_to_grey(self):
         real = TG.Target.supports
         TG.Target.supports = lambda self, name: False if name == "compile_without" \
