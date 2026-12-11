@@ -109,7 +109,7 @@
     }
   },
   "models": {
-    "_note": "Fibo 2.0's two checkpoints share every tensor (targets/modelid.py), so the name decides: a file named for the Edit Turbo is refused here. The text encoder is the Qwen3-VL 4B Krea 2 and FLUX.3 Klein read; the VAE is FLUX.2's.",
+    "_note": "Fibo 2.0's two checkpoints share every tensor (targets/modelid.py), so the name decides: a file named for the Edit Turbo is refused here. The text encoder is the Qwen3-VL 4B Krea 2 and FLUX.3 Klein read; the VAE is FLUX.2's. Two files named like it don't load here, so they're never stand-ins and the bf16 isn't offered: Comfy-Org's qwen3vl_4b_bf16 (this model's own repo's, its weights under language_model.*: \"Cannot copy out of meta tensor\", twice, on an idle queue) and Sana's qwen3_vl_4b_sana25_yebisu_int8 (mat1 and mat2 shapes cannot be multiplied, 73x427 and 7680x7168); Krea 2's qwen3vl_4b_fp8_scaled rendered the same job (2026-12-10, ComfyUI 0.48).",
     "model": {
       "family": "fibo2-dev",
       "patterns": [
@@ -122,7 +122,11 @@
       "patterns": [
         "*qwen3*vl*4b*"
       ],
-      "tier": "required"
+      "tier": "required",
+      "exclude": [
+        "qwen3vl_4b_bf16*",
+        "*sana*"
+      ]
     },
     "vae": {
       "family": "flux2-vae",
@@ -164,11 +168,6 @@
       "folder": "text_encoders",
       "url": "https://huggingface.co/Comfy-Org/Fibo-2.0/resolve/main/text_encoders/qwen3vl_4b_int8_convrot.safetensors",
       "source": "the Hugging Face repo Comfy-Org/Fibo-2.0 (file and name checked on the Hugging Face repo 2026-10-20); the same file as FLUX.3 Klein's (the same size to the byte, 4858559240), without that repo's licence gate"
-    },
-    "qwen3vl_4b_bf16.safetensors": {
-      "folder": "text_encoders",
-      "url": "https://huggingface.co/Comfy-Org/Fibo-2.0/resolve/main/text_encoders/qwen3vl_4b_bf16.safetensors",
-      "source": "the Hugging Face repo Comfy-Org/Fibo-2.0 (file and name checked on the Hugging Face repo 2026-10-20)"
     },
     "flux2-vae.safetensors": {
       "folder": "vae",
