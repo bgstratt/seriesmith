@@ -72,6 +72,52 @@ class SettingsTest(unittest.TestCase):
         (job,) = self.plan("location:kitchen", target="qwen_image_21")
         self.assertEqual((job.negative, job.negative_source), ("people, text", "override"))
 
+    def test_the_series_configs_sizes(self):
+        before = self.plan("location:kitchen")[0]
+        self.s.series_cfg["refs"] = {"view_size": "2048x2048", "plate_size": "2688x1536",
+                                     "object_size": "1536x1536"}
+        (view, *_) = self.plan("subject:ada", "02_side")
+        self.assertEqual((view.width, view.height), (2048, 2048))
+        (plate,) = self.plan("location:kitchen")
+        self.assertEqual((plate.width, plate.height), (2688, 1536))
+        self.assertNotEqual((before.width, before.height), (2688, 1536))
+        # what the Refs tab shows is what a generate makes
+        eff = R.effective(self.s, R.find_ref(self.s, "subject:ada"), "02_side", {})
+        self.assertEqual((eff["width"], eff["height"]), (2048, 2048))
+        # a ref's own size beats it, the request's beats both
+        self.override("location:kitchen", size="1536x640")
+        self.assertEqual(self.plan("location:kitchen")[0].width, 1536)
+        self.assertEqual(self.plan("location:kitchen", size="1024x1024")[0].width, 1024)
+
+    def test_a_groups_size_is_its_own(self):
+        e = {"kind": "character", "name": "x", "design": "x", "members": 4}
+        g = R.Ref("subject:x", "series", "character", "x", "", self.ep, e, "x")
+        self.s.series_cfg["refs"] = {"plate_size": "2688x1536"}
+        self.assertEqual(R.gen_size(g, s=self.s), R.PLATE_SIZE)
+        self.s.series_cfg["refs"]["group_size"] = "2048x1152"
+        self.assertEqual(R.gen_size(g, s=self.s), (2048, 1152))
+
+    def test_a_bad_series_size_is_said(self):
+        for bad in ("large", "100x100", 2048):
+            self.s.series_cfg["refs"] = {"plate_size": bad}
+            with self.assertRaisesRegex(R.RefError, "refs.plate_size"):
+                self.plan("location:kitchen")
+            R.refs_listing(self.ep)
+            self.assertIsNotNone(R.ref_json(self.s, R.find_ref(self.s, "location:kitchen")))
+
+    def test_a_sheet_keeps_larger_views(self):
+        from PIL import Image
+        for heights, tall in (((1024,) * 4, 1024), ((512,) * 4, 1024), ((2048, 1024, 2048, 1536), 2048),
+                              ((3000,) * 4, 2048)):
+            views = []
+            for i, h in enumerate(heights):
+                views.append(os.path.join(self._tmp.name, f"v{i}.png"))
+                Image.new("RGB", (h, h)).save(views[-1])
+            out = os.path.join(self._tmp.name, "sheet.png")
+            R.stitch_sheet(views, out)
+            with Image.open(out) as im:
+                self.assertEqual(im.size, (tall * 4, tall))
+
     def test_a_view_names_its_own_size(self):
         self.override("subject:ada", "04_face", size="768x1024")
         (job,) = self.plan("subject:ada", "04_face")

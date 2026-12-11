@@ -374,8 +374,12 @@ export function FieldRow({ f, value, onChange, targets, defaults, backends, vide
     );
   } else {
     input = (
-      <input className="h3-in" type={f.kind === "number" ? "number" : "text"} value={value} placeholder={f.placeholder}
-        min={f.min} max={f.max} step={f.step} onChange={(e) => onChange(e.target.value)} />
+      <>
+        <input className="h3-in" type={f.kind === "number" ? "number" : "text"} value={value} placeholder={f.placeholder}
+          list={f.suggest ? `h3-sug-${f.path.join("-")}` : undefined}
+          min={f.min} max={f.max} step={f.step} onChange={(e) => onChange(e.target.value)} />
+        {f.suggest && <datalist id={`h3-sug-${f.path.join("-")}`}>{f.suggest.map((x) => <option key={x} value={x} />)}</datalist>}
+      </>
     );
   }
   return (

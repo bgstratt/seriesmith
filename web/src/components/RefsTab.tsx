@@ -40,7 +40,7 @@ import type { GalleryGroup } from "../lib/gallery";
 import { findTarget, isHosted, targetLabel, targetShort } from "../lib/targets";
 import { store, useApp } from "../store";
 import { TUNABLE_PARAMS, type OverrideFields as OverrideFieldValues, type Ref, type RefEffective, type RefParams, type OwnerTake, type RefTake, type SeedMode, type Target } from "../types";
-import { sizeRule } from "../lib/size";
+import { sizeCheck, sizeRule } from "../lib/size";
 import { knobFields, knobsOf, takeSettings, type Knobs } from "../lib/refSettings";
 import { useRefDefaults, useStatus } from "./hooks";
 import { ModelOptions, ModelsButton, useTargets } from "./Targets";
@@ -616,7 +616,27 @@ function Selection({ r }: { r: Ref }) {
 }
 
 /** Sizes a picture can be generated at (the model snaps them to its grid). */
-export const PICTURE_SIZES = ["1344x768", "1536x864", "1920x1088", "2048x1152", "1024x1024", "768x1344"];
+export const PICTURE_SIZES = ["1344x768", "1536x864", "1920x1088", "2048x1152", "2688x1536", "1024x1024", "1536x1536", "2048x2048", "768x1344"];
+
+/** A picture's size: its own (""), one of PICTURE_SIZES, or one typed ("custom…"). */
+export function SizePick({ value, set, own }: { value: string; set: (v: string) => void; own?: string | null }) {
+  const [custom, setCustom] = useState(false);
+  const bad = custom && value ? sizeCheck(value, { multiple: 1, snap: false }) : null;
+  return (
+    <>
+      <select className="h3-in" value={custom ? "custom" : value} title="The picture's size (the model snaps it to its own grid). The show's own sizes are in Series settings, Models."
+        onChange={(e) => { const c = e.target.value === "custom"; setCustom(c); set(c ? value || own || "" : e.target.value); }}>
+        <option value="">{own ? `${own.replace("x", "×")} (its own)` : "its own size"}</option>
+        {PICTURE_SIZES.filter((x) => x !== own).map((x) => <option key={x} value={x}>{x.replace("x", "×")}</option>)}
+        <option value="custom">custom…</option>
+      </select>
+      {custom && (
+        <input className="h3-in" style={{ width: 96, ...(bad?.level === "err" ? { borderColor: "#e5534b" } : {}) }} value={value} placeholder="2048x2048"
+          title={bad?.text ?? "Width x height, 256 to 4096 pixels a side"} onChange={(e) => set(e.target.value)} />
+      )}
+    </>
+  );
+}
 
 function GenerateBar({ r }: { r: Ref }) {
   const busy = useApp((s) => !!s.busy[`refgen|${r.id}`] || !!s.busy[`refimport|${r.id}`]);
@@ -653,10 +673,7 @@ function GenerateBar({ r }: { r: Ref }) {
             {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}×</option>)}
           </select>
           {!isAudioRef(r) && (
-            <select className="h3-in" value={size} onChange={(e) => setSize(e.target.value)} title="The picture's size (the model snaps it to its own grid)">
-              <option value="">{ownSize ? `${ownSize.replace("x", "×")} (its own)` : "its own size"}</option>
-              {PICTURE_SIZES.filter((x) => x !== ownSize).map((x) => <option key={x} value={x}>{x.replace("x", "×")}</option>)}
-            </select>
+            <SizePick value={size} set={setSize} own={ownSize} />
           )}
           <span className="h3-seg" title="Seed: auto (the ref's pinned or stable seed for a first candidate, new after), new, or same as the last">
             {(["auto", "new", "same"] as SeedMode[]).map((m) => (

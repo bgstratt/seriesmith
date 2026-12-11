@@ -1687,12 +1687,32 @@ def voice_kind(tid: str) -> str | None:
     return None
 
 
+REFS_SIZES = ("view_size", "plate_size", "group_size", "object_size")
+REFS_SIZE_RANGE = (256, 4096)
+
+
+def refs_size(series_cfg: dict | None, key: str) -> tuple[int, int] | None:
+    """The series config's `refs.<key>` (one of REFS_SIZES, "2048x2048") as
+    (w, h), None when it says none. ValueError when it isn't a size."""
+    raw = (series_cfg or {}).get("refs") or {}
+    v = raw.get(key) if isinstance(raw, dict) else None
+    if v in (None, ""):
+        return None
+    m = re.fullmatch(r"\s*(\d+)\s*[xX\u00d7]\s*(\d+)\s*", v) if isinstance(v, str) else None
+    lo, hi = REFS_SIZE_RANGE
+    if not m or not all(lo <= int(n) <= hi for n in m.groups()):
+        raise ValueError(f"series.json refs.{key}: {v!r} is not a size: WIDTHxHEIGHT, {lo} to {hi} "
+                         f"pixels a side, e.g. 2048x2048")
+    return int(m.group(1)), int(m.group(2))
+
+
 def refs_block(series_cfg: dict | None) -> dict:
     """The series config's `refs` block ({"target", "keyframe_target",
     "edit_target", "voice_target", "ambience_target"}), validated: the first
     two must name an image target, `edit_target` an image target that can edit
     a picture (can_edit), `voice_target` an audio one, `ambience_target` an
-    ambience one (a place's bed). ValueError otherwise."""
+    ambience one (a place's bed). Its sizes (REFS_SIZES) are checked here and
+    read by refs_size. ValueError otherwise."""
     raw = (series_cfg or {}).get("refs") or {}
     if not isinstance(raw, dict):
         raise ValueError("series.json `refs` must be an object: {\"target\": \"<image target>\", "
@@ -1716,6 +1736,8 @@ def refs_block(series_cfg: dict | None) -> dict:
             raise ValueError(f"series.json refs.{k}: {v!r} is not {what} "
                              f"(known: {', '.join(known)})")
         out[k] = v
+    for k in REFS_SIZES:
+        refs_size(series_cfg, k)
     return out
 
 

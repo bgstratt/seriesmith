@@ -125,6 +125,8 @@ export interface Field {
   help: string;
   choices?: Choice[];
   placeholder?: string;
+  /** what a text field offers as it is typed */
+  suggest?: string[];
   min?: number;
   max?: number;
   step?: number;
@@ -220,6 +222,14 @@ export const SECTIONS: Section[] = [
         help: "The image model that draws character sheets, props and location plates from their design and description (krea2 by default). Pictures you already have can be supplied instead." },
       { path: ["refs", "keyframe_target"], label: "Keyframes", kind: "image_target",
         help: "The image model for a shot's first and last frames — the pictures a keyframe-driven model (H3 FL2VA, LTX-2, Wan) starts or ends on. An edit model (Qwen-Image 2.1, the default when installed, then FLUX.2 Klein edit) draws them from your sheets and plate, so the people and the place match." },
+      { path: ["refs", "view_size"], label: "Character picture size", kind: "text", placeholder: "1024x1024", suggest: ["1024x1024", "1536x1536", "2048x2048"],
+        help: "Each view of a character, width x height. Empty: the image model's own. Larger keeps more of a face and takes longer to make (four times the pixels, about four times as long). The stitched sheet follows it, up to 2048 tall." },
+      { path: ["refs", "plate_size"], label: "Place picture size", kind: "text", placeholder: "1344x768", suggest: ["1344x768", "2048x1152", "2688x1536"],
+        help: "A location's plate, width x height. Empty: the image model's own. Its crops are cut from it, so they come out as large." },
+      { path: ["refs", "group_size"], label: "Group picture size", kind: "text", placeholder: "1344x768", suggest: ["1344x768", "2048x1152", "2688x1536"],
+        help: "A group's picture, width x height. Empty: the image model's own, whatever the places' size is: some models draw more people than asked for in a larger picture." },
+      { path: ["refs", "object_size"], label: "Prop picture size", kind: "text", placeholder: "1024x1024", suggest: ["1024x1024", "1536x1536", "2048x2048"],
+        help: "A prop's or a vehicle's picture, width x height. Empty: the image model's own." },
       { path: ["refs", "voice_target"], label: "Voices", kind: "voice_target",
         help: "What voices a line. An audio model (ltx2_voice by default) makes a character's voice sample from their voice line, for clone mode or to keep a voice the same across episodes. A video model that renders a dub track (H3 Ref2VA, FastH3 Omni, LTX-2.5) is what the Sound dialog's “Generate a dub track” starts on; voice samples then stay on the default audio model." },
     ],

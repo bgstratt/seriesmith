@@ -893,7 +893,7 @@ def keyframe_prompt(s: Series, ref: Ref, target=None, refs: list[dict] | None = 
 
 
 def built_prompt(s: Series, ref: Ref, view: str | None = None,
-                 view_size: tuple[int, int] = VIEW_SIZE, target=None,
+                 view_size: tuple[int, int] | None = None, target=None,
                  refs: list[dict] | None = None) -> str | None:
     """The prompt the series config gives this ref (and view): what a generate uses
     unless overridden. None when the series config lacks what it needs. A character
@@ -948,9 +948,10 @@ def built_prompt(s: Series, ref: Ref, view: str | None = None,
     told = MOD.moderated_config(s.series_cfg) if moderated else s.series_cfg
     design = MOD.moderate(e["design"]) if moderated else e["design"]
     if ref.kind == "character" and members(e):
-        return fn("group_prompt", group_prompt)(design, s.look, members(e), *gen_size(ref, target=target),
+        return fn("group_prompt", group_prompt)(design, s.look, members(e), *gen_size(ref, target=target, s=s),
                                                 what=members_are(e))
     if ref.kind == "character":
+        view_size = view_size or gen_size(ref, target=target, s=s)
         if view is None:
             # a variant's hand-made-sheet description says where to start from
             return sheet_prompt(design, s.look,
@@ -1033,20 +1034,28 @@ def ambience_brief(s: Series, ref: Ref, target=None, seconds: float | None = Non
 
 def gen_size(ref: Ref, view_size: tuple[int, int] | None = None, target=None,
              s: Series | None = None, pass_: str = "final") -> tuple[int, int]:
-    """The size a generate makes: the image target's (template view_size /
-    plate_size / object_size; krea2's by default), a character view at
-    `view_size` when given; a shot keyframe at its shot's render size for
+    """The size a generate makes: the series config's (`refs` view_size /
+    plate_size / group_size / object_size, when `s` is given), else the image
+    target's (its template's; krea2's by default; a group's is its plate_size,
+    never the series' own: more people are drawn than asked for in a larger
+    picture), a character view at `view_size` when given; a shot keyframe at its shot's render size for
     `pass_` (keyframe_size)."""
     if ref.kind == "keyframe":
         return keyframe_size(s, ref, target, pass_)[:2]
     tpl = (target.spec.get("template") or {}) if target is not None else {}
+
+    def own(key):
+        try:
+            return TG.refs_size(s.series_cfg, key) if s is not None else None
+        except ValueError:
+            return None                # the listing still draws; a generate says (refs_block)
     if ref.kind == "character" and members(ref.entry):
-        return tuple(tpl.get("plate_size") or PLATE_SIZE)     # a row of people is wide
+        return tuple(own("group_size") or tpl.get("plate_size") or PLATE_SIZE)  # a row of people is wide
     if ref.kind == "character":
-        return tuple(view_size or tpl.get("view_size") or VIEW_SIZE)
+        return tuple(view_size or own("view_size") or tpl.get("view_size") or VIEW_SIZE)
     if ref.kind == "location":
-        return tuple(tpl.get("plate_size") or PLATE_SIZE)
-    return tuple(tpl.get("object_size") or OBJECT_SIZE)
+        return tuple(own("plate_size") or tpl.get("plate_size") or PLATE_SIZE)
+    return tuple(own("object_size") or tpl.get("object_size") or OBJECT_SIZE)
 
 
 def scaled_size(target, w: int, h: int) -> tuple[int, int]:
@@ -1380,7 +1389,7 @@ OVERRIDE_FIELDS = ("prompt", "seed", "model", "loras", "steps", "note", "target"
 # image target's binding has it: everything else a target exposes is a model
 # file (`model`, the preset's text encoder / VAE) or set by the job itself.
 TUNABLE_PARAMS = ("sampler", "scheduler", "denoise", "shift", "guidance")
-SIZE_RANGE = (256, 4096)
+SIZE_RANGE = TG.REFS_SIZE_RANGE
 
 
 def parse_override_size(v) -> tuple[int, int]:
@@ -1540,7 +1549,7 @@ def view_own_fields(data: dict, ref_id: str, view: str | None) -> list[str]:
 
 
 def target_built_prompt(s: Series, ref: Ref, view: str | None, data: dict,
-                        view_size=VIEW_SIZE, ready=None, defaults: dict | None = None):
+                        view_size=None, ready=None, defaults: dict | None = None):
     """The built prompt as a generate now would word it: in its target's words (an edit
     model's references, a writer of its own such as Ideogram's captions), the overrides'
     target and size applied, their prompt not. built_prompt's when nothing can generate
@@ -1553,7 +1562,7 @@ def target_built_prompt(s: Series, ref: Ref, view: str | None, data: dict,
 
 
 def override_view(s: Series, ref: Ref, view: str | None, data: dict,
-                  view_size=VIEW_SIZE, ready=None, defaults: dict | None = None) -> dict:
+                  view_size=None, ready=None, defaults: dict | None = None) -> dict:
     """{fields: [...], stale: bool} for the listing; `values` has the fields.
     `own` is the subset set on this view rather than inherited from the
     character (empty for a ref that has no views)."""
@@ -1690,7 +1699,7 @@ def set_provider_voice(s: Series, subject: str, service: str, voice: dict | None
 
 
 def pick_take(s: Series, ref: Ref, view: str | None, take: int,
-              force: bool = False, panel_height: int = 1024,
+              force: bool = False, panel_height: int | None = None,
               mksheet: str | None = None) -> PickResult:
     """Make `take` the live one: copy it into place (a character's view is
     recorded, and the sheet stitched once all four views are picked) and write
@@ -1924,17 +1933,20 @@ def mksheet_path() -> str:
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "mksheet.py")
 
 
-def stitch_sheet(views: list[str], out: str, panel_height: int = 1024,
+def stitch_sheet(views: list[str], out: str, panel_height: int | None = None,
                  timeout: int = 300, mksheet: str | None = None) -> str:
     """Stitch four view images into `out` with mksheet.build, run as a
-    subprocess of this Python (mksheet needs PIL; this module is stdlib only).
+    subprocess of this Python (mksheet needs PIL; this module is stdlib only),
+    `panel_height` tall (None: the tallest view's height, within mksheet's
+    bounds, so views made or imported larger keep their detail).
     Written to a temp file and moved into place. Returns mksheet's report."""
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
     tmp = os.path.join(os.path.dirname(os.path.abspath(out)),
                        f".tmp_{uuid.uuid4().hex}_{os.path.basename(out)}")
     try:
         rc, so, se = E.run_tool(os.path.abspath(mksheet or mksheet_path()),
-                                     [*views, "-o", tmp, "--panel-height", str(panel_height)],
+                                     [*views, "-o", tmp,
+                                      *(["--panel-height", str(panel_height)] if panel_height else [])],
                                      os.path.dirname(os.path.abspath(out)), timeout)
         if not os.path.isfile(tmp):
             if "No module named 'PIL'" in se:
@@ -2825,7 +2837,7 @@ class GenRequest:
     cfg: float | None = None         # None: the image target's preset
     negative: str | None = None      # None: negative.txt, the series config, the preset
     note: str = ""
-    view_size: tuple[int, int] | None = None   # a character view's size (None: the target's)
+    view_size: tuple[int, int] | None = None   # a character view's size (None: the series config's, else the target's)
     target: str | None = None        # the image target (None: image_target_for)
     pass_: str = "final"             # a keyframe's size: this pass's render size
     negative_source: str = "request"  # what an explicit `negative` is (kreagen: "file")
@@ -2994,11 +3006,8 @@ def plan_generate(s: Series, req: GenRequest, overrides: dict | None = None,
         sh, sq = shot_ir(s.ep, shot)
         refs = reference_images(s, sh, sq, target)
     else:
-        vs = req.view_size
-        if vs is None and target.id == TG.DEFAULT_IMAGE_TARGET:
-            vs = VIEW_SIZE
-        w, h = gen_size(ref, vs, target)
-    view_size = (w, h) if ref.has_views else (req.view_size or VIEW_SIZE)
+        w, h = gen_size(ref, req.view_size, target, s)
+    view_size = (w, h) if ref.has_views else None
     cfg = float(req.cfg if req.cfg is not None
                 else (preset.extra.get("cfg", CFG) if preset is not None else CFG))
     default_steps = int(preset.steps) if (preset is not None and preset.steps) else STEPS
@@ -4651,7 +4660,7 @@ def take_json(ep: str, ref: Ref, t: RefTake) -> dict:
 
 
 def effective(s: Series, ref: Ref, view: str | None, ov_data: dict,
-              view_size=VIEW_SIZE, ready=None, defaults: dict | None = None) -> dict | None:
+              view_size=None, ready=None, defaults: dict | None = None) -> dict | None:
     """What a generate (seed_mode auto, nothing else set) would use now,
     `target` the image target."""
     if can_generate(s, ref):
@@ -4805,7 +4814,7 @@ def _crop_upscaled(path: str | None) -> str | None:
 
 def ref_json(s: Series, ref: Ref, usage: dict | None = None,
              ov_data: dict | None = None, picks: dict | None = None,
-             view_size=VIEW_SIZE, needs: dict | None = None, ready=None,
+             view_size=None, needs: dict | None = None, ready=None,
              defaults: dict | None = None, shared: dict | None = None) -> dict:
     ov_data = ov_data if ov_data is not None else load_overrides(ref.home)
     picks = picks if picks is not None else read_picks(ref.home)
@@ -4940,7 +4949,7 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
     return out
 
 
-def refs_listing(ep: str, view_size=VIEW_SIZE, ready=None) -> dict:
+def refs_listing(ep: str, view_size=None, ready=None) -> dict:
     """GET /seriesmith/refs: {"refs": every ref of the episode's series config,
     then the shot keyframes it needs or has (keyframe_refs), "defaults": the
     episode's image-target defaults (image_defaults)}. `ready(target)` says
@@ -5010,7 +5019,7 @@ def ambience_listing(ep: str) -> dict:
     return {"beds": out, "target": defaults.get("ambience_target")}
 
 
-def list_refs(ep: str, view_size=VIEW_SIZE, ready=None) -> list[dict]:
+def list_refs(ep: str, view_size=None, ready=None) -> list[dict]:
     """Every ref of the episode's series config, then the shot keyframes it
     needs or has (refs_listing's refs)."""
     return refs_listing(ep, view_size, ready)["refs"]

@@ -26,7 +26,8 @@ import sys
 
 from PIL import Image, ImageOps
 
-TARGET_H = 1024          # per-panel height before H3's max-mode upscale
+TARGET_H = 1024          # the least a panel is made, before H3's max-mode upscale
+MAX_H = 2048             # and the most: H3 reads no more of it
 MIN_SHORT = 1024         # warn below this: max mode would be upscaling from mush
 PANEL_NAMES = ["three-quarter body", "side profile", "back view", "facial close-up"]
 
@@ -51,9 +52,16 @@ def fit_height(img: Image.Image, height: int, bg: tuple[int, int, int]) -> Image
     return img.resize((w, height), Image.LANCZOS)
 
 
+def panel_height(heights: list[int]) -> int:
+    """The panels' common height: the tallest view's, so a larger one keeps its
+    detail, within TARGET_H and MAX_H."""
+    return min(MAX_H, max(TARGET_H, *heights))
+
+
 def build(paths: list[str], out: str, bg: tuple[int, int, int],
-          gap: int, panel_h: int) -> dict:
+          gap: int, panel_h: int = 0) -> dict:
     imgs = [load_flat(p, bg) for p in paths]
+    panel_h = panel_h or panel_height([i.height for i in imgs])
     scaled = [fit_height(i, panel_h, bg) for i in imgs]
 
     total_w = sum(i.width for i in scaled) + gap * (len(scaled) - 1)
@@ -125,8 +133,9 @@ def main() -> int:
                     help="flat background for transparency, R,G,B (default white)")
     ap.add_argument("--gap", type=int, default=0,
                     help="pixels between panels (default 0)")
-    ap.add_argument("--panel-height", type=int, default=TARGET_H,
-                    help=f"common panel height before H3 upscales (default {TARGET_H})")
+    ap.add_argument("--panel-height", type=int, default=0,
+                    help=f"common panel height before H3 upscales (default: the tallest "
+                         f"view's, {TARGET_H} to {MAX_H})")
     args = ap.parse_args()
 
     try:

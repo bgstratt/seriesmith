@@ -242,6 +242,19 @@ voices are made from their descriptions (seriesmith's commands guide, `render --
 continue it: `drama3` and `qwen3_tts` on your GPU, `fishaudio_drama3` hosted and paid; each
 is sent the words alone, and without a sample makes the voice from the `voice` line.)
 
+How large the pictures are made is the image model's own (1024x1024 for a character's view or
+a prop, 1344x768 for a place or a group, on most), or the show's:
+
+```json
+"refs": {"view_size": "2048x2048", "plate_size": "2688x1536", "group_size": "1344x768", "object_size": "2048x2048"}
+```
+
+(`view_size` is each view of a character, `plate_size` a location, `group_size` a group,
+`object_size` a prop or vehicle; each WIDTHxHEIGHT, 256 to 4096 a side, each optional. A ref's
+own size in the editor beats it. Larger pictures hold more detail and take longer to make. A
+group doesn't follow `plate_size`: a model may draw more people than asked for in a larger
+picture.)
+
 The picture models, and what each needs installed, are in seriesmith's full setup guide
 (**Pictures**). Two things matter when writing:
 

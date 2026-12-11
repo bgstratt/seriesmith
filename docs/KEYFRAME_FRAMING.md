@@ -132,8 +132,8 @@ drew sh1115 roughly medium already), so the gain is smaller.
       sent whole.
 - [ ] **A case that shows the problem:** Ballroom's Charming and Cindy, medium and close shots,
       before and after the crop. Porchlights mostly framed right already.
-- [ ] **Sheet panels at 1024 px rather than the target's `view_size`:** less detail per face,
-      possibly related.
+- [x] **Sheet panels at 1024 px rather than the target's `view_size`:** a sheet is now stitched
+      at its tallest view's height, up to 2048 (docs/REF_SIZES.md).
 - [ ] **A picture check for jump cuts:** the two takes' frames either side of a cut, same people
       on the same plate, nearly the same framing (what the script check can't see from sizes).
 - [ ] **The design-sentence guidance** in AUTHORING.md (and so the skill), once the crop test

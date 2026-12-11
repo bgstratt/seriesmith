@@ -136,7 +136,7 @@ def request(j: dict, args, negative: str | None) -> R.GenRequest:
     loras = ([{"name": args.lora, "strength": args.lora_strength}] if args.lora else None)
     return R.GenRequest(ref=j["ref"].id, model=args.unet or None, loras=loras,
                         steps=args.steps, cfg=args.cfg, negative=negative,
-                        view_size=parse_size(args.view_size, R.VIEW_SIZE),
+                        view_size=parse_size(args.view_size, R.VIEW_SIZE) if args.view_size else None,
                         target=args.target or None)
 
 
@@ -357,10 +357,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--negative-file",
                     help="text file with a negative prompt; only bites at --cfg > 1, so "
                          "it is for non-distilled models, not krea2 turbo")
-    ap.add_argument("--view-size", default="1024x1024",
-                    help="per-panel generation size for sheets (default 1024x1024 "
-                         "-> a 4096x1024 stitched strip)")
-    ap.add_argument("--panel-height", type=int, default=1024, help="passed to mksheet.py")
+    ap.add_argument("--view-size", default="",
+                    help="per-panel generation size for sheets (default: the series "
+                         "config's refs.view_size, else the image model's own)")
+    ap.add_argument("--panel-height", type=int, default=None,
+                    help="the stitched sheet's height (default: the tallest view's, 1024 to 2048)")
     ap.add_argument("--timeout", type=int, default=900,
                     help="seconds to wait per image (default %(default)s)")
     ap.add_argument("--unet", default="", help=f"image model file name (default {UNET})")
@@ -448,7 +449,7 @@ def main(argv: list[str] | None = None) -> int:
                   "    own workflow. Otherwise try --cfg 1.5 --steps 16 on a model that\n"
                   "    expects guidance, or fold the exclusions into the positive text.\n")
 
-    vw, vh = parse_size(args.view_size, R.VIEW_SIZE)
+    view_size = parse_size(args.view_size, R.VIEW_SIZE) if args.view_size else None
     only = {k.strip() for k in args.only.split(",")} if args.only else None
     jobs = collect(s, todo, only, voices)
     if args.from_take:
@@ -510,8 +511,8 @@ def main(argv: list[str] | None = None) -> int:
         if r.is_audio:
             size = f"{args.voice_seconds:g}s" if args.voice_seconds else "preset s"
         else:
-            w, h = R.gen_size(r, (vw, vh), tgt)
-            size = f"{vw}x{vh} x4" if r.has_views else f"{w}x{h}"
+            w, h = R.gen_size(r, view_size, tgt, s)
+            size = f"{w}x{h} x4" if r.has_views else f"{w}x{h}"
         print(f"  [{mark}] {j['out']:<44} {size:>12}  blocks {j['blocks']}")
         if not have or args.redo:
             todo_now.append(j)
