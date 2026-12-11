@@ -203,7 +203,7 @@ they moved here when PLAN.md was retired (2026-11-11).
       episode's, the queue keeps waiting jobs over a restart, an imported take upscales in
       windows on its own schedule, and the editor keeps a phone's width (#129 to #132).
       Published by the merge's version bump.
-- [ ] **0.1.27** (not yet released): ambience beds are
+- [x] **0.1.27** (2026-12-10, `release-0.1.27`): ambience beds are
       made on Stable Audio 3 Small SFX by default, not MMAudio: MMAudio's weights are
       non-commercial (CC BY-NC 4.0; its repackaging is tagged MIT, which doesn't relicense
       them), so beds made with it can't go in a show that's sold. MMAudio stays in Features,
@@ -236,3 +236,11 @@ they moved here when PLAN.md was retired (2026-11-11).
       arrangement under its own tag. Edit shot sets a dub's lip sync, the Sound tab names the
       model that made each voice take, and the docs have two new tutorials, on an episode's
       sound and on a musical number (#134 to #141).
+      New picture model: Ideogram 4.6 dev, run locally, its prompts written as the JSON
+      captions it reads; the Refs tab shows and compares a picture's prompt in its model's
+      own words. On H3, a character can carry an `identity` line, what its picture alone
+      loses (a skin color, the exact styling), said in every prompt it's in; and
+      `render --panel-mode` writes the prompt for the panels actually sent. FLUX.3 Klein and
+      Fibo 2 no longer pick a Qwen3-VL text encoder they can't load, and Fibo 2 no longer
+      downloads one. Fish Audio Drama 3 passes the node pack's new pin_experts and
+      voice_guidance inputs (#142 to #148).
