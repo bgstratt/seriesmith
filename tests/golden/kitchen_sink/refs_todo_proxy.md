@@ -42,14 +42,14 @@ A character model sheet on a plain flat background: FOUR panels side by side in 
 **prop reference** · size hint 1024x1024 or larger · blocks 2 shot(s): sh020, sh040
 
 ```
-A single clean three-quarter view of one object on a plain flat background, no scene around it. a dented chrome kettle with a black bakelite handle and a whistle cap on a chain. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette. Output 1024x1024 or larger.
+A single clean three-quarter view of one object on a plain flat background, no scene around it. a dented chrome kettle with a black bakelite handle and a whistle cap on a chain. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette.
 ```
 
 ## 5. `refs/props/van.png`
 **vehicle reference** · size hint 1024x1024 or larger · blocks 1 shot(s): sh040
 
 ```
-A single clean three-quarter view of one object on a plain flat background, no scene around it. a boxy white delivery van with a sky-blue stripe and a cracked left headlight. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette. Output 1024x1024 or larger.
+A single clean three-quarter view of one object on a plain flat background, no scene around it. a boxy white delivery van with a sky-blue stripe and a cracked left headlight. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette.
 ```
 
 ## 6. `refs/cy/cy_sheet_4panel.png`

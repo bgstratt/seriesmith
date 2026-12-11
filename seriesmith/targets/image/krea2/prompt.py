@@ -185,7 +185,7 @@ def object_prompt(design: str, look: str) -> str:
     design, look = clause(design), clause(look)
     return (f"A single clean three-quarter view of one object on a plain flat "
             f"background, no scene around it. {design}. Drawn as "
-            f"{look}. Output 1024x1024 or larger.")
+            f"{look}.")
 
 
 def group_prompt(design: str, look: str, n: int, w: int = 1344, h: int = 768,
