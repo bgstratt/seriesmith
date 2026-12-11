@@ -183,9 +183,11 @@ def sheet_prompt(design: str, look: str, base: dict | None = None) -> str:
 def object_prompt(design: str, look: str) -> str:
     """A prop or vehicle reference."""
     design, look = clause(design), clause(look)
-    return (f"A single clean three-quarter view of one object on a plain flat "
-            f"background, no scene around it. {design}. Drawn as "
-            f"{look}.")
+    # resting on a surface, whole: a long thin thing (javelins) didn't fill a square, and
+    # the model filled the rest with a person in the look's costume colors, holding it
+    return (f"A single clean three-quarter view of one object on its own, resting on a "
+            f"plain flat surface against a plain background, the whole object inside the "
+            f"frame from end to end. {design}. Drawn as {look}.")
 
 
 def group_prompt(design: str, look: str, n: int, w: int = 1344, h: int = 768,

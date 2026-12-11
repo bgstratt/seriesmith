@@ -45,7 +45,7 @@ A background plate drawn as a 2D hand-drawn cartoon animation with flat 2D illus
 **prop reference** · size hint 1024x1024 or larger · blocks 2 shot(s): sh040, sh060
 
 ```
-A single clean three-quarter view of one object on a plain flat background, no scene around it. a battered olive-green canvas backpack with two front buckles, a broken zipper pull replaced with a shoelace, and a faded patch on the flap. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork.
+A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a battered olive-green canvas backpack with two front buckles, a broken zipper pull replaced with a shoelace, and a faded patch on the flap. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork.
 ```
 
 ## 6. `refs/_bg/path.png`
