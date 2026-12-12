@@ -1738,7 +1738,25 @@ def refs_block(series_cfg: dict | None) -> dict:
         out[k] = v
     for k in REFS_SIZES:
         refs_size(series_cfg, k)
+    tour_steps(series_cfg)
     return out
+
+
+TOUR_STEPS = (1, 50)
+
+
+def tour_steps(series_cfg: dict | None) -> int | None:
+    """The series config's `refs.tour_steps`: a tour's steps (seriesmith/tour.py;
+    4 is the turbo LoRA the tour workflow carries, any other count renders the
+    full model). None when it says none. ValueError when it isn't a count."""
+    raw = (series_cfg or {}).get("refs") or {}
+    v = raw.get("tour_steps") if isinstance(raw, dict) else None
+    if v in (None, ""):
+        return None
+    lo, hi = TOUR_STEPS
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise ValueError(f"series.json refs.tour_steps: {v!r} is not a count of steps, {lo} to {hi}")
+    return v
 
 
 def image_target(series_cfg: dict | None = None) -> Target:

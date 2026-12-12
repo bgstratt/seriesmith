@@ -124,6 +124,25 @@ class TourTest(Base):
         size_node = next(v for v in g.values() if v["class_type"] == "GetImageSize")
         self.assertEqual(size_node["inputs"]["image"], [scale_id, 0])
 
+    def test_tour_steps_other_than_the_turbos_render_the_full_model(self):
+        ref = R.find_ref(self.s, "location:kitchen")
+        self.s.series_cfg.setdefault("refs", {})["tour_steps"] = 20
+        ((side, g),) = TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)
+        by = {v["class_type"]: v["inputs"] for v in g.values()}
+        self.assertNotIn("LoraLoaderModelOnly", by)
+        self.assertEqual((by["BasicScheduler"]["steps"], by["KSamplerSelect"]["sampler_name"]),
+                         (20, "res_multistep"))
+        unet = next(k for k, v in g.items() if v["class_type"] == "UNETLoader")
+        self.assertEqual(by["H3SLAAttention"]["model"], [unet, 0])     # rewired past the LoRA
+        self.assertEqual(side["steps"], 20)
+        self.s.series_cfg["refs"]["tour_steps"] = 4                    # the turbo's own: kept
+        ((side, g),) = TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)
+        self.assertIn("LoraLoaderModelOnly", {v["class_type"] for v in g.values()})
+        for bad in (0, 99, "20", True):
+            self.s.series_cfg["refs"]["tour_steps"] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "tour_steps"):
+                TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)
+
     def test_what_is_refused(self):
         ref = R.find_ref(self.s, "location:kitchen")
         for args, why in ((("", 6, 1), "needs a move"), (("go", 30, 1), "seconds"),

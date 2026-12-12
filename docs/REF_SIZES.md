@@ -23,6 +23,10 @@ larger views (made, imported, or a model's own, as Hidream O1's) lost it there.
   scaled and centre-cropped to it (rounded down onto H3's 16-pixel cells), so a hold taken as
   an angle is as large as the plates; the tour's sidecar records `size`. Left out, the
   workflow's own: the frame scaled to a megapixel.
+- `refs.tour_steps` (1 to 50): a tour's steps. 4, or left out, is the turbo LoRA the workflow
+  carries; any other count renders the full model, as the FL2VA target's `base` preset (no
+  LoRA, res_multistep, no CFG). The sidecar records `steps`. For Percival: 20, since H3's
+  native-2K renders were softer on turbo.
 - A sheet is stitched at its tallest view's height, at least 1024, at most 2048 (H3 reads no
   more). `kreagen --panel-height` still forces one.
 - An imported picture was and is kept at its own size; a crop is as large as its master.
@@ -34,4 +38,5 @@ larger views (made, imported, or a model's own, as Hidream O1's) lost it there.
 - [x] A real character made at 2048 and stitched, on local ComfyUI (8192x2048)
 - [ ] What larger references cost an H3 final in time
 - [x] `refs.tour_size`, the graph, the form, a test
-- [ ] A tour at 2688x1536 on the turbo LoRA, live: sharp enough for an angle, or wants the full model
+- [x] `refs.tour_steps`: the full model, a test
+- [ ] A tour at 2688x1536, 20 steps, live: its time, and its holds as angles

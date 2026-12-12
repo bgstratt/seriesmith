@@ -44,6 +44,7 @@ HELPER = os.path.join(ROOT, "helpers", "stills.py")
 TOURS = "_tours"                    # refs/_takes/<key>/_tours/tour_tNN.{json,mp4}, holds/
 SECONDS = (2.0, 10.0)
 DEFAULT_SECONDS = 6.0
+TURBO_STEPS = 4                     # the turbo LoRA the workflow carries
 # what every tour adds to the move: nothing moves but the camera, and it holds still
 TAIL = (" Nothing in the place moves except the camera: no people, no animals, no traffic. "
         "While it holds, the camera is completely motionless, locked off on a tripod, the image "
@@ -79,13 +80,33 @@ def _next_number(ref: R.Ref) -> int:
 
 
 def tour_graph(base: dict, prompt: str, image: str, seconds: float, seed: int,
-               prefix: str, size: tuple[int, int] | None = None) -> dict:
+               prefix: str, size: tuple[int, int] | None = None,
+               steps: int | None = None) -> dict:
     """The tour graph with this tour's frame, prompt, length and seed, found by
     node class (the graph's ids are a flattened subgraph's). `size` (the series
     config's refs.tour_size) renders it at exactly that size, the frame scaled
     and centre-cropped to it, so its holds come out as large as a plate; None,
-    the graph's own (the frame scaled to a megapixel)."""
+    the graph's own (the frame scaled to a megapixel). `steps` (refs.tour_steps)
+    other than the turbo LoRA's TURBO_STEPS renders the full model: the LoRA
+    taken out, res_multistep, no CFG (H3's i2v template's full branch, as the
+    FL2VA target's `base` preset)."""
     g = copy.deepcopy(base)
+    if steps and steps != TURBO_STEPS:
+        lora = [k for k, n in g.items() if n.get("class_type") == "LoraLoaderModelOnly"]
+        for k in lora:
+            src = g[k]["inputs"]["model"]
+            for n in g.values():
+                for name, val in n["inputs"].items():
+                    if val == [k, 0]:
+                        n["inputs"][name] = src
+            del g[k]
+        for n in g.values():
+            if n.get("class_type") == "KSamplerSelect":
+                n["inputs"]["sampler_name"] = "res_multistep"
+    if steps:
+        for n in g.values():
+            if n.get("class_type") == "BasicScheduler":
+                n["inputs"]["steps"] = int(steps)
     if size:
         scale = [n for n in g.values() if n.get("class_type") == "ImageScaleToTotalPixels"]
         if len(scale) != 1:
@@ -158,18 +179,19 @@ def plan_tours(s: R.Series, ref: R.Ref, move: str, image, seconds: float = DEFAU
         base = json.load(fh)
     prompt = move.strip().rstrip(".") + "." + TAIL
     size = TG.refs_size(s.series_cfg, "tour_size")
+    steps = TG.tour_steps(s.series_cfg)
     os.makedirs(tours_dir(ref), exist_ok=True)
     out = []
     for c in range(count):
         n = _next_number(ref)
         sd = int(seed) if (c == 0 and seed is not None) else zlib.crc32(f"{ref.id}:tour:{n}".encode())
         side = {"tour": n, "ref": ref.id, "status": "queued", "queued": T.now(), "move": move.strip(),
-                **({"size": list(size)} if size else {}),
+                **({"size": list(size)} if size else {}), **({"steps": steps} if steps else {}),
                 "prompt": prompt, "seconds": float(seconds), "seed": sd,
                 "frame": R.ep_rel(s.ep, source), "frame_sha1": T.file_sha1(source),
                 "comfy_prompt_id": None, "holds": [], "error": ""}
         T.write_json(_tour_file(ref, n, ".json"), side)
-        g = tour_graph(base, prompt, image, seconds, sd, f"seriesmith/tours/{ref.key}_t{n:02d}", size)
+        g = tour_graph(base, prompt, image, seconds, sd, f"seriesmith/tours/{ref.key}_t{n:02d}", size, steps)
         out.append((side, g))
     return out
 
