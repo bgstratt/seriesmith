@@ -6,6 +6,8 @@ and those change.
 """
 from __future__ import annotations
 
+import re
+
 from seriesmith.core import framing
 from seriesmith.core.series_config import members, members_are
 
@@ -25,6 +27,43 @@ def clause(text: str) -> str:
     sentence: trimmed, without its own last full stop (a writer adds the
     punctuation that follows: "...long soft shadows., the camera" before)."""
     return (text or "").strip().rstrip(".").rstrip()
+
+
+# A look's palette is the show's colour, not a thing's: in a prop's picture the model
+# paints it onto the prop, or invents a costume to carry it (a sword drawn on a jewel-toned
+# tunic, a white shield gone green and red). The words that make a clause a palette or a
+# grade. "Colour" alone isn't one: "flat solid colors", "washes of color on textured paper"
+# are how a drawn look is drawn. Black-and-white, sepia and monochrome are the medium: kept.
+_PALETTE_WORDS = re.compile(
+    r"\b(palette|grade|graded|grading|saturated|desaturated|saturation|hues?|tones|toned|"
+    r"tinted|tints?|pastels?|neon|jewel|reds?|greens?|blues?|golds|teal|orange|ambers?|"
+    r"magenta|cyan|pinks?|purples?|violets?|yellows?|crimson|scarlet|emerald|sapphire|"
+    r"turquoise)\b", re.I)
+_MEDIUM_WORDS = re.compile(r"black[- ]and[- ]white|monochrome|sepia|greyscale|grayscale", re.I)
+
+
+def look_without_colour(look: str) -> str:
+    """A look line as a prop's or vehicle's picture takes it: its palette and
+    grade left out (named hues, saturation, tones), the rest (medium, camera,
+    lens, light, grain, how a drawn look is drawn) as written. Clauses are the
+    look's own pieces, split at commas, semicolons, colons and a list's "and";
+    a clause that is the medium (black-and-white, sepia) is kept, and a lone
+    word whose clause went on into a dropped one ("crisp highlights and
+    controlled, sterile color") goes with it."""
+    parts = re.split(r"(\s*[,;:]\s*|\s+and\s+(?=[^,;:]*(?:,|;|:|$)))", clause(look))
+    clauses, seps = parts[0::2], parts[1::2]
+    keep = [not _PALETTE_WORDS.search(c) or bool(_MEDIUM_WORDS.search(c)) for c in clauses]
+    for i in range(len(clauses) - 1):
+        if keep[i] and not keep[i + 1] and " " not in clauses[i].strip():
+            keep[i] = False
+    out, last = "", None
+    for i, c in enumerate(clauses):
+        if not keep[i] or not c.strip():
+            continue
+        if last is not None:          # the separator after the last clause kept
+            out += seps[last]
+        out, last = out + c, i
+    return out.strip(" ,;:") or clause(look)
 
 
 def join_and(items: list[str]) -> str:

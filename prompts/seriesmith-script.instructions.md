@@ -691,6 +691,16 @@ goes outdoors in daylight, say only how the light behaves ("natural motivated li
 soft contrast, deep soft shadows") and let each location say day or night (**Time of day is
 part of the location**).
 
+**A prop's picture takes the look without its palette.** A prop or vehicle is drawn in its
+own colours, from its `design`: the look's clauses about the palette and the grade (named
+hues, saturated or desaturated colour, tones, a teal-and-orange grade) are left out of its
+prompt, and the rest (the medium, camera, lens, light and grain) goes in as written. Given
+the palette, the model painted it onto the thing or drew a costume around it to carry it: a
+white shield came out green and red, a sword was drawn on an embroidered tunic. A look that
+is black-and-white, sepia or monochrome keeps that, and a drawn look keeps how it is drawn
+("flat solid colors", "washes of color on textured paper"). So a prop's colours go in its
+`design`.
+
 Each clause is something the model can see: shallow focus and bokeh separate the subject
 from the room and soften what the model draws worst, low-key practical light gives the frame
 contrast and shape, and grain gives the image the texture of film. Keep it to one sentence;

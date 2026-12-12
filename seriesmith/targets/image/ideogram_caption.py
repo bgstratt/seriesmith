@@ -29,7 +29,7 @@ from seriesmith.core import framing as sizes
 from seriesmith.core.series_config import members, members_are
 from seriesmith.targets.image import common as C
 from seriesmith.targets.image.krea2 import prompt as KP
-from seriesmith.targets.prose import clause, sentence, join_and, article
+from seriesmith.targets.prose import clause, sentence, join_and, article, look_without_colour
 
 WRITER = "ideogram_json"
 
@@ -98,9 +98,10 @@ def view_prompt(view: str, design: str, look: str, w: int, h: int) -> str:
 
 
 def object_prompt(design: str, look: str) -> str:
-    """A prop or vehicle on a plain background."""
+    """A prop or vehicle on a plain background, the look without its palette
+    (prose.look_without_colour), so the thing keeps its own colours."""
     return image_caption(
-        sentence(f"a single clean three-quarter view of one object, drawn as {clause(look)}"),
+        sentence(f"a single clean three-quarter view of one object, drawn as {look_without_colour(look)}"),
         BACKDROP,
         [sentence(clause(design))])
 

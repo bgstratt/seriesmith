@@ -46,7 +46,7 @@ A character model sheet on a plain flat background: FOUR panels side by side in 
 **prop reference** · size hint 1024x1024 or larger · blocks 2 shot(s): sh020, sh040
 
 ```
-A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a dented chrome kettle with a black bakelite handle and a whistle cap on a chain. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette.
+A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a dented chrome kettle with a black bakelite handle and a whistle cap on a chain. Drawn as a flat vector cartoon with thick even outlines.
 ```
 
 ## 5. `audio/voices/ada_sample.wav`
@@ -67,7 +67,7 @@ A 5-15 second clean recording of Bo speaking. Voice: slow and cracking.
 **vehicle reference** · size hint 1024x1024 or larger · blocks 1 shot(s): sh040
 
 ```
-A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a boxy white delivery van with a sky-blue stripe and a cracked left headlight. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette.
+A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a boxy white delivery van with a sky-blue stripe and a cracked left headlight. Drawn as a flat vector cartoon with thick even outlines.
 ```
 
 ## 8. `refs/cy/cy_sheet_4panel.png`
