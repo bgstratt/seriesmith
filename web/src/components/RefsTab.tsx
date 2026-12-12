@@ -1036,6 +1036,9 @@ export function TurnModelPick() {
 }
 
 /** The kind a group's + adds. */
+/** The last "Refs this shot uses" ask the tab has scrolled to (RefsTab). */
+let focusDone: unknown = null;
+
 /** + Add at the top of the tab: a new character, group, prop, vehicle, location
  * or voice, on its card (the same as a group's +, without finding the group). */
 function AddRefButton({ disabled }: { disabled: boolean }) {
@@ -1479,9 +1482,12 @@ export function RefsTab() {
   const [bulkOver, setBulkOver] = useState(false);
   const bulkDepth = useRef(0);
 
-  // the inspector's "Refs this shot uses": scroll to the ref (its group opened)
+  // the inspector's "Refs this shot uses": scroll to the ref (its group opened), once per
+  // ask: the refs reload as each render finishes, and scrolling again on each pulled the
+  // list back to that ref while the person browsed elsewhere (kept outside the component:
+  // coming back to the tab is no new ask either)
   useEffect(() => {
-    if (!focus || !refs) return;
+    if (!focus || !refs || focusDone === focus) return;
     const r = refs.find((x) => x.id === focus.id);
     if (r) {
       const gid = isKeyframeRef(r) ? "keyframes" : groupRefs([r], "all", pass).find((g) => g.refs.length)?.id;
@@ -1491,6 +1497,7 @@ export function RefsTab() {
       const box = scrollRef.current;
       const el = box?.querySelector<HTMLElement>(`[data-ref="${CSS.escape(focus.id)}"]`);
       if (box && el) {
+        focusDone = focus;
         // below the sticky group header
         const head = el.closest(".h3-seq")?.querySelector<HTMLElement>(".h3-seq-head")?.offsetHeight ?? 0;
         box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - head - 4;
