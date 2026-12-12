@@ -420,6 +420,9 @@ def lost_job(path: str, data: dict) -> dict:
     if (data.get("status") != "queued" or data.get("queue") != QUEUE or MANAGED is None
             or not data.get("comfy_prompt_id") or data["comfy_prompt_id"] in MANAGED()):
         return data
+    fresh = read_sidecar(path)            # read again after the queue's answer (sweep_queued)
+    if (fresh or {}).get("status") != "queued":
+        return fresh or data
     return update_sidecar(path, status="failed", finished=now(),
                           error="seriesmith's queue no longer has its job (the server "
                                 "restarted?): run it again")
@@ -814,6 +817,13 @@ def sweep_queued(takes: list[Take], alive: set[str], as_of: str | None = None,
             if managed is None:
                 managed = MANAGED()
             if sc.get("comfy_prompt_id") in managed:
+                continue
+            # read again, after the queue was asked: a job that finished between the
+            # caller's read and that answer has closed its take (ok) and left the queue,
+            # and failing it from the old read marked finished pictures failed
+            fresh = read_sidecar(t.paths.sidecar)
+            if (fresh or {}).get("status") != "queued":
+                t.sidecar = fresh
                 continue
             t.sidecar = update_sidecar(t.paths.sidecar, status="failed", finished=now(),
                                        save_notes="seriesmith's queue no longer has its job "
