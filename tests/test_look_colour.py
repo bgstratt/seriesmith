@@ -52,11 +52,17 @@ class LookWithoutColour(unittest.TestCase):
     def test_a_look_that_is_all_palette_is_kept_whole(self):
         self.assertEqual(look_without_colour("saturated jewel tones."), "saturated jewel tones")
 
-    def test_both_prop_writers_leave_the_palette_out(self):
-        for p in (KP.object_prompt("a white shield", JEWEL), IG.object_prompt("a white shield", JEWEL)):
+    def test_every_subject_picture_leaves_the_palette_out(self):
+        for p in (KP.object_prompt("a white shield", JEWEL), IG.object_prompt("a white shield", JEWEL),
+                  KP.view_prompt("01_threequarter", "a tall woman", JEWEL, 1024, 1024),
+                  IG.view_prompt("01_threequarter", "a tall woman", JEWEL, 1024, 1024),
+                  KP.sheet_prompt("a tall woman", JEWEL),
+                  KP.group_prompt("four farmers", JEWEL, 4), IG.group_prompt("four farmers", JEWEL, 4)):
             self.assertNotIn("jewel", p)
             self.assertNotIn("heraldic reds", p)
             self.assertIn("spherical lenses", p)
+        # a place keeps the whole look: it is the show's colour
+        self.assertIn("heraldic reds", KP.plate_prompt(JEWEL, "a hall"))
 
 
 if __name__ == "__main__":

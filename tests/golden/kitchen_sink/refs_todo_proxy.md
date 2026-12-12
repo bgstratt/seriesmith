@@ -28,14 +28,14 @@ A background plate drawn as a flat vector cartoon with thick even outlines and a
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 8 shot(s): sh010, sh020, sh030, sh110, sh120, sh150, sh210, sh320
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a tall woman in her thirties with a short grey bob, a mustard apron over a striped shirt, and round red glasses. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette. Output 4096x1024 or larger.
+A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a tall woman in her thirties with a short grey bob, a mustard apron over a striped shirt, and round red glasses. Drawn as a flat vector cartoon with thick even outlines. Output 4096x1024 or larger.
 ```
 
 ## 3. `refs/bo/bo_sheet_4panel.png`
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 7 shot(s): sh020, sh040, sh060, sh110, sh130, sh210, sh330
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a stocky teenage boy with a shaved head, an oversized green bomber jacket and orange high-tops. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette. Output 4096x1024 or larger.
+A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a stocky teenage boy with a shaved head, an oversized green bomber jacket and orange high-tops. Drawn as a flat vector cartoon with thick even outlines. Output 4096x1024 or larger.
 ```
 
 ## 4. `refs/props/kettle.png`
@@ -56,14 +56,14 @@ A single clean three-quarter view of one object on its own, resting on a plain f
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 3 shot(s): sh050, sh110, sh310
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a small girl with two puffball pigtails, a purple raincoat and yellow rubber boots. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette. Output 4096x1024 or larger.
+A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a small girl with two puffball pigtails, a purple raincoat and yellow rubber boots. Drawn as a flat vector cartoon with thick even outlines. Output 4096x1024 or larger.
 ```
 
 ## 7. `refs/rex/rex_sheet_4panel.png`
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 1 shot(s): sh050
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a scruffy brown terrier with one white ear and a red collar. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette. Output 4096x1024 or larger.
+A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a scruffy brown terrier with one white ear and a red collar. Drawn as a flat vector cartoon with thick even outlines. Output 4096x1024 or larger.
 ```
 
 ## 8. `refs/_bg/street.png`
@@ -84,5 +84,5 @@ A background plate drawn as a flat vector cartoon with thick even outlines and a
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 1 shot(s): sh340
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a tall woman in her thirties with a short grey bob plastered flat and dripping, her mustard apron soaked through and clinging, and round red glasses fogged at the edges. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette. Output 4096x1024 or larger. This is Ada in a different state: start from the existing sheet at refs/ada/ada_sheet_4panel.png and change only what the description above changes, so the face, build and line quality stay identical.
+A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a tall woman in her thirties with a short grey bob plastered flat and dripping, her mustard apron soaked through and clinging, and round red glasses fogged at the edges. Drawn as a flat vector cartoon with thick even outlines. Output 4096x1024 or larger. This is Ada in a different state: start from the existing sheet at refs/ada/ada_sheet_4panel.png and change only what the description above changes, so the face, build and line quality stay identical.
 ```
