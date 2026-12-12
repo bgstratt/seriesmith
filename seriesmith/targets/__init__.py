@@ -1687,7 +1687,7 @@ def voice_kind(tid: str) -> str | None:
     return None
 
 
-REFS_SIZES = ("view_size", "plate_size", "group_size", "object_size")
+REFS_SIZES = ("view_size", "plate_size", "group_size", "object_size", "tour_size")
 REFS_SIZE_RANGE = (256, 4096)
 
 

@@ -36,6 +36,7 @@ import zlib
 from seriesmith import proc as PROC
 from seriesmith import refs as R
 from seriesmith import takes as T
+from seriesmith import targets as TG
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WORKFLOW = os.path.join(ROOT, "workflows", "h3_tour.json")
@@ -78,10 +79,22 @@ def _next_number(ref: R.Ref) -> int:
 
 
 def tour_graph(base: dict, prompt: str, image: str, seconds: float, seed: int,
-               prefix: str) -> dict:
+               prefix: str, size: tuple[int, int] | None = None) -> dict:
     """The tour graph with this tour's frame, prompt, length and seed, found by
-    node class (the graph's ids are a flattened subgraph's)."""
+    node class (the graph's ids are a flattened subgraph's). `size` (the series
+    config's refs.tour_size) renders it at exactly that size, the frame scaled
+    and centre-cropped to it, so its holds come out as large as a plate; None,
+    the graph's own (the frame scaled to a megapixel)."""
     g = copy.deepcopy(base)
+    if size:
+        scale = [n for n in g.values() if n.get("class_type") == "ImageScaleToTotalPixels"]
+        if len(scale) != 1:
+            raise TourError(f"{os.path.basename(WORKFLOW)} has no one ImageScaleToTotalPixels to size it by")
+        w, h = size
+        scale[0]["class_type"] = "ImageScale"
+        scale[0]["inputs"] = {"image": scale[0]["inputs"]["image"], "upscale_method": "lanczos",
+                              # H3 draws in 16-pixel cells: round down onto them
+                              "width": w // 16 * 16, "height": h // 16 * 16, "crop": "center"}
     want = {"LoadImage": ("image", image), "MiniMaxH3ImageToVideo": ("prompt", prompt),
             "PrimitiveFloat": ("value", float(seconds)), "RandomNoise": ("noise_seed", seed),
             "SaveVideo": ("filename_prefix", prefix)}
@@ -144,17 +157,19 @@ def plan_tours(s: R.Series, ref: R.Ref, move: str, image, seconds: float = DEFAU
     with open(WORKFLOW, encoding="utf-8") as fh:
         base = json.load(fh)
     prompt = move.strip().rstrip(".") + "." + TAIL
+    size = TG.refs_size(s.series_cfg, "tour_size")
     os.makedirs(tours_dir(ref), exist_ok=True)
     out = []
     for c in range(count):
         n = _next_number(ref)
         sd = int(seed) if (c == 0 and seed is not None) else zlib.crc32(f"{ref.id}:tour:{n}".encode())
         side = {"tour": n, "ref": ref.id, "status": "queued", "queued": T.now(), "move": move.strip(),
+                **({"size": list(size)} if size else {}),
                 "prompt": prompt, "seconds": float(seconds), "seed": sd,
                 "frame": R.ep_rel(s.ep, source), "frame_sha1": T.file_sha1(source),
                 "comfy_prompt_id": None, "holds": [], "error": ""}
         T.write_json(_tour_file(ref, n, ".json"), side)
-        g = tour_graph(base, prompt, image, seconds, sd, f"seriesmith/tours/{ref.key}_t{n:02d}")
+        g = tour_graph(base, prompt, image, seconds, sd, f"seriesmith/tours/{ref.key}_t{n:02d}", size)
         out.append((side, g))
     return out
 

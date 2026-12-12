@@ -2174,7 +2174,8 @@ turning the camera round the figure:
 Body `{"ep", "ref", "move", "seconds"?: 2–10 (6), "count"?: 1–4, "seed"?}`. A camera tour of
 a location on MiniMax H3 (`seriesmith/tour.py`, ported from h3sets):
 - **The video:** `seriesmith/workflows/h3_tour.json` (H3 FL2VA image-to-video, the 4-step turbo LoRA)
-  starts from the live plate. The `move` says where the camera goes and where it holds,
+  starts from the live plate, at the series config's `refs.tour_size` when it has one (the
+  frame scaled and centre-cropped to it), else at about a megapixel. The `move` says where the camera goes and where it holds,
   and `tour.TAIL` (only the camera moves, and it holds still) is added to it.
 - **The answer:** sent as soon as the videos are queued: `{"queued": [{"tour",
   "comfy_prompt_id"}]}`.

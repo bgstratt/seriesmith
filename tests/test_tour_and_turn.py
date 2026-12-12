@@ -106,6 +106,24 @@ class TourTest(Base):
         self.assertEqual((side["status"], side["comfy_prompt_id"]), ("queued", None))
         self.assertEqual([d["tour"] for d in TOUR.list_tours(ref)], [1])
 
+    def test_the_series_tour_size_sets_the_graphs_size(self):
+        ref = R.find_ref(self.s, "location:kitchen")
+        ((side, g),) = TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)
+        self.assertIn("ImageScaleToTotalPixels", {v["class_type"] for v in g.values()})
+        self.assertNotIn("size", side)
+        self.s.series_cfg.setdefault("refs", {})["tour_size"] = "2690x1536"
+        ((side, g),) = TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)
+        by = {v["class_type"]: v["inputs"] for v in g.values()}
+        self.assertNotIn("ImageScaleToTotalPixels", by)
+        # onto H3's 16-pixel cells, the frame cropped to the shape
+        self.assertEqual((by["ImageScale"]["width"], by["ImageScale"]["height"], by["ImageScale"]["crop"]),
+                         (2688, 1536, "center"))
+        self.assertEqual(side["size"], [2690, 1536])
+        # the size node still feeds the video's width and height
+        scale_id = next(k for k, v in g.items() if v["class_type"] == "ImageScale")
+        size_node = next(v for v in g.values() if v["class_type"] == "GetImageSize")
+        self.assertEqual(size_node["inputs"]["image"], [scale_id, 0])
+
     def test_what_is_refused(self):
         ref = R.find_ref(self.s, "location:kitchen")
         for args, why in ((("", 6, 1), "needs a move"), (("go", 30, 1), "seconds"),

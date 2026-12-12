@@ -230,6 +230,8 @@ export const SECTIONS: Section[] = [
         help: "A group's picture, width x height. Empty: the image model's own, whatever the places' size is: some models draw more people than asked for in a larger picture." },
       { path: ["refs", "object_size"], label: "Prop picture size", kind: "text", placeholder: "1024x1024", suggest: ["1024x1024", "1536x1536", "2048x2048"],
         help: "A prop's or a vehicle's picture, width x height. Empty: the image model's own." },
+      { path: ["refs", "tour_size"], label: "Tour size", kind: "text", placeholder: "1344x768", suggest: ["1344x768", "2048x1152", "2688x1536"],
+        help: "A camera tour of a place, width x height: its held frames, which become angles, come out this large. Empty: about a megapixel, as large as the plate's shape allows. Larger takes much longer." },
       { path: ["refs", "voice_target"], label: "Voices", kind: "voice_target",
         help: "What voices a line. An audio model (ltx2_voice by default) makes a character's voice sample from their voice line, for clone mode or to keep a voice the same across episodes. A video model that renders a dub track (H3 Ref2VA, FastH3 Omni, LTX-2.5) is what the Sound dialog's “Generate a dub track” starts on; voice samples then stay on the default audio model." },
     ],

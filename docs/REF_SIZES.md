@@ -19,6 +19,10 @@ larger views (made, imported, or a model's own, as Hidream O1's) lost it there.
   (`targets.refs_size`), in the editor's Series settings, Models. Order: the run's, the ref's
   own, the series config's, the image model's. Left out, nothing changes.
 - A group doesn't follow `plate_size`: at 2688x1536 Krea 2 drew six people for four.
+- `refs.tour_size`: a tour (`seriesmith/tour.py`) renders at exactly that size, its frame
+  scaled and centre-cropped to it (rounded down onto H3's 16-pixel cells), so a hold taken as
+  an angle is as large as the plates; the tour's sidecar records `size`. Left out, the
+  workflow's own: the frame scaled to a megapixel.
 - A sheet is stitched at its tallest view's height, at least 1024, at most 2048 (H3 reads no
   more). `kreagen --panel-height` still forces one.
 - An imported picture was and is kept at its own size; a crop is as large as its master.
@@ -29,3 +33,5 @@ larger views (made, imported, or a model's own, as Hidream O1's) lost it there.
 - [x] The series config's sizes, the sheet, the form, the bar, tests
 - [x] A real character made at 2048 and stitched, on local ComfyUI (8192x2048)
 - [ ] What larger references cost an H3 final in time
+- [x] `refs.tour_size`, the graph, the form, a test
+- [ ] A tour at 2688x1536 on the turbo LoRA, live: sharp enough for an angle, or wants the full model

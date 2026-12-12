@@ -246,11 +246,12 @@ How large the pictures are made is the image model's own (1024x1024 for a charac
 a prop, 1344x768 for a place or a group, on most), or the show's:
 
 ```json
-"refs": {"view_size": "2048x2048", "plate_size": "2688x1536", "group_size": "1344x768", "object_size": "2048x2048"}
+"refs": {"view_size": "2048x2048", "plate_size": "2688x1536", "group_size": "1344x768", "object_size": "2048x2048", "tour_size": "2688x1536"}
 ```
 
 (`view_size` is each view of a character, `plate_size` a location, `group_size` a group,
-`object_size` a prop or vehicle; each WIDTHxHEIGHT, 256 to 4096 a side, each optional. A ref's
+`object_size` a prop or vehicle, `tour_size` a camera tour of a place, whose held frames become
+its angles; each WIDTHxHEIGHT, 256 to 4096 a side, each optional. A ref's
 own size in the editor beats it. Larger pictures hold more detail and take longer to make. A
 group doesn't follow `plate_size`: a model may draw more people than asked for in a larger
 picture.)
