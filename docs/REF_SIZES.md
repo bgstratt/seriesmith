@@ -23,8 +23,9 @@ larger views (made, imported, or a model's own, as Hidream O1's) lost it there.
   scaled and centre-cropped to it (rounded down onto H3's 16-pixel cells), so a hold taken as
   an angle is as large as the plates; the tour's sidecar records `size`. Left out, the
   workflow's own: the frame scaled to a megapixel.
-- `refs.tour_steps` (1 to 50): a tour's steps. 4, or left out, is the turbo LoRA the workflow
-  carries; any other count renders the full model, as the FL2VA target's `base` preset (no
+- `refs.tour_steps` (1 to 50): a tour's steps. 8, or left out, is the turbo LoRA the workflow
+  carries (the 8-step FL2V v1.0, as the FL2VA target's final; it was the 4-step v0.1 until
+  2026-12-11); any other count renders the full model, as the FL2VA target's `base` preset (no
   LoRA, res_multistep, no CFG). The sidecar records `steps`. For Percival: 20, since H3's
   native-2K renders were softer on turbo.
 - A sheet is stitched at its tallest view's height, at least 1024, at most 2048 (H3 reads no

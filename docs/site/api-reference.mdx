@@ -2026,10 +2026,10 @@ turning the camera round the figure:
 ### `POST /seriesmith/refs/tour` (P5)
 Body `{"ep", "ref", "move", "seconds"?: 2–10 (6), "count"?: 1–4, "seed"?}`. A camera tour of
 a location on MiniMax H3 (`seriesmith/tour.py`, ported from h3sets):
-- **The video:** `seriesmith/workflows/h3_tour.json` (H3 FL2VA image-to-video, the 4-step turbo LoRA)
+- **The video:** `seriesmith/workflows/h3_tour.json` (H3 FL2VA image-to-video, the 8-step turbo LoRA at 8 steps, `res_multistep`, as the FL2VA target's final)
   starts from the live plate, at the series config's `refs.tour_size` when it has one (the
   frame scaled and centre-cropped to it), else at about a megapixel; with `refs.tour_steps`
-  other than 4, on the full model (no turbo LoRA, res_multistep) at that many steps. The `move` says where the camera goes and where it holds,
+  other than 8, on the full model (no turbo LoRA, res_multistep) at that many steps. The `move` says where the camera goes and where it holds,
   and `tour.TAIL` (only the camera moves, and it holds still) is added to it.
 - **The answer:** sent as soon as the videos are queued: `{"queued": [{"tour",   "comfy_prompt_id"}]}`.
 - **After that:** a background thread waits for each video and keeps it in

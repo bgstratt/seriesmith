@@ -1747,7 +1747,7 @@ TOUR_STEPS = (1, 50)
 
 def tour_steps(series_cfg: dict | None) -> int | None:
     """The series config's `refs.tour_steps`: a tour's steps (seriesmith/tour.py;
-    4 is the turbo LoRA the tour workflow carries, any other count renders the
+    8 is the turbo LoRA the tour workflow carries, any other count renders the
     full model). None when it says none. ValueError when it isn't a count."""
     raw = (series_cfg or {}).get("refs") or {}
     v = raw.get("tour_steps") if isinstance(raw, dict) else None

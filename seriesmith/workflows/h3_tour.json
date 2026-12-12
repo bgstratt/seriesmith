@@ -106,7 +106,7 @@
  },
  "105:17": {
   "inputs": {
-   "sampler_name": "euler"
+   "sampler_name": "res_multistep"
   },
   "class_type": "KSamplerSelect",
   "_meta": {
@@ -116,7 +116,7 @@
  "105:9": {
   "inputs": {
    "scheduler": "simple",
-   "steps": 4,
+   "steps": 8,
    "denoise": 1.0,
    "model": [
     "105:301",
@@ -279,7 +279,7 @@
  },
  "105:300": {
   "inputs": {
-   "lora_name": "minimax_h3_fl2v_turbo_4step_v0.1_768p_sla_comfyui_bf16.safetensors",
+   "lora_name": "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
    "strength_model": 1.0,
    "model": [
     "105:6",

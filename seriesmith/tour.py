@@ -15,7 +15,8 @@ copied into the location or an angle of it as a plate candidate
         [--seconds 6] [--count 1] [--backend NAME]
 
 The graph (workflows/h3_tour.json) is h3sets' H3 FL2VA image-to-video graph:
-the fl2va model, the 4-step turbo LoRA, the first frame only, SaveVideo.
+the fl2va model, the 8-step turbo LoRA (the FL2VA target final's, res_multistep), the
+first frame only, SaveVideo.
 Frames soften as a clip runs, so keep the move early and short and the hold
 right after it.
 
@@ -44,7 +45,7 @@ HELPER = os.path.join(ROOT, "helpers", "stills.py")
 TOURS = "_tours"                    # refs/_takes/<key>/_tours/tour_tNN.{json,mp4}, holds/
 SECONDS = (2.0, 10.0)
 DEFAULT_SECONDS = 6.0
-TURBO_STEPS = 4                     # the turbo LoRA the workflow carries
+TURBO_STEPS = 8                     # the turbo LoRA the workflow carries
 # what every tour adds to the move: nothing moves but the camera, and it holds still
 TAIL = (" Nothing in the place moves except the camera: no people, no animals, no traffic. "
         "While it holds, the camera is completely motionless, locked off on a tripod, the image "
