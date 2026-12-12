@@ -317,6 +317,14 @@ class CheckModelTest(unittest.TestCase):
         c = TG.check_model(TG.load_target("ltx2"), "model", "renamed.safetensors", None)
         self.assertEqual(c["match"], "unchecked")
         self.assertIn("COMFYUI_PATH", c["message"])
+        # no header to read, but named like another family only: refused by its name
+        # (an Ideogram file saved on a Krea 2 ref crashed the sampler)
+        c = TG.check_model(TG.load_target("krea2", "image"), "model",
+                           "ideogram_4.6_bf16.safetensors", None)
+        self.assertEqual((c["match"], c["block"]), ("mismatch", True))
+        self.assertIn("named like Ideogram", c["message"])
+        c = self.check("krea2", "model", "ideogram_4.6_bf16.safetensors")    # not installed
+        self.assertEqual((c["match"], c["block"]), ("mismatch", True))
         # a param with no family, or no file
         self.assertIsNone(self.check("ltx2", "loras", "x.safetensors"))
         self.assertIsNone(self.check("ltx2", "model", ""))

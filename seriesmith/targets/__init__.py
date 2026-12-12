@@ -2247,8 +2247,10 @@ def check_model(target: Target, param: str, filename: str, resolve=None,
       name         the name matches the family's patterns (nothing is read)
       fingerprint  it doesn't, but the header says it is that family (or a
                    parent family the header can't narrow; `message` says so)
-      mismatch     the header says another family: `block` is true (queueing
-                   stops unless the request allows a model mismatch)
+      mismatch     the header says another family, or with no header to read
+                   the name matches only other families' patterns: `block` is
+                   true (queueing stops unless the request allows a model
+                   mismatch)
       unknown      the header says nothing h3pipe can compare, or the file
                    isn't found
       unchecked    no models folder to read, and the name alone didn't match
@@ -2264,12 +2266,24 @@ def check_model(target: Target, param: str, filename: str, resolve=None,
     if modelid.name_matches(filename, pats):
         return out
     who = f"{param} {model_stem(filename)}"
+    path = resolve(spec["folder"], filename) if resolve is not None and spec["folder"] else None
+    if not path:
+        # no header to read (the standalone server has no models folder to look in): a
+        # name that is plainly another family's is enough to refuse it (percival: an
+        # Ideogram 4.6 file saved on a Krea 2 ref crashed its sampler on a shape mismatch)
+        named = [f for f in modelid.name_family(filename, family_names(extra)) if f != fam]
+        rels = {modelid.relation(f, fam) for f in named}
+        if named and rels == {"different"}:
+            other = modelid.family_label(named[0])
+            out.update(match="mismatch", block=True, message=(
+                f"{model_stem(filename)} is named like {other}, but this {target.short} "
+                f"target's {param} must be {label}"))
+            return out
     if resolve is None:
         out.update(match="unchecked", message=(
             f"{who} isn't named like {label} and wasn't fingerprinted (no ComfyUI models "
             f"folder to read: set COMFYUI_PATH)"))
         return out
-    path = resolve(spec["folder"], filename) if spec["folder"] else None
     if not path:
         out.update(match="unknown", message=(
             f"{who} isn't named like {label} and isn't in ComfyUI's "
