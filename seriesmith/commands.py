@@ -207,8 +207,13 @@ def on_episodes(name: str, rest: list[str]) -> int:
     if not eps:
         raise UsageError("give an episode folder, e.g. Shows\\ep05")
     if each:
+        parents = eps
         eps = sorted(p for parent in eps for p in episode_folders(parent)
                      if PATHS.series_config_path(p) and PATHS.episode_script(p))
+        if not eps:
+            print(f"  !! no episode folders under {', '.join(parents)} (a folder with a "
+                  "script and a series.json in it or beside it)", file=sys.stderr)
+            return 1
     failed = []
     for ep in eps:
         print(f"\n=== {name}: {ep}")

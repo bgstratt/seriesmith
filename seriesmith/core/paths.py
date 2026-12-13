@@ -34,8 +34,10 @@ SCRIPT_SKIP = ("refs_todo", "readme", "notes", "align_report")
 
 
 def series_home(root: str) -> str | None:
-    """The folder with the series config: the episode folder, else its parent."""
-    for d in (root, os.path.dirname(os.path.normpath(root))):
+    """The folder with the series config: the episode folder, else its parent.
+    The parent comes from the full path: a relative `ep01` (or `.`) has none of
+    its own, and the empty folder name read as nothing found."""
+    for d in (root, os.path.dirname(os.path.abspath(root))):
         if os.path.isfile(os.path.join(d, SERIES_CONFIG)):
             return d
     return None
