@@ -514,6 +514,8 @@ export interface Api {
   refsUpscaleCrop(req: { ep: string; crops?: string[]; all?: boolean; redo?: boolean; model?: string }): Promise<{ queued: { id: string; job: string }[]; skipped: { id: string; why: string }[] }>;
   /** P5: POST /seriesmith/refs/tour-frame, any moment of a finished tour as a hold */
   refsTourFrame(req: { ep: string; ref: string; tour: number; seconds: number }): Promise<RefTake>;
+  /** POST /seriesmith/refs/tour-upscale: a hold redrawn at twice its size on H3, as a new hold */
+  refsTourUpscale(req: { ep: string; ref: string; take: number }): Promise<RefTake>;
   /** POST /seriesmith/refs/generate-missing: one candidate for every missing series
    * ref, and every needed keyframe filled (continuity, a still, or the script's file). */
   refsGenerateMissing(req: RefGenerateMissingRequest): Promise<RefGenerateMissingResult>;
@@ -1096,6 +1098,7 @@ export function createHttpApi(t: Transport): Api {
     refsRelight: (req) => call("POST", "/seriesmith/refs/relight", req),
     refsUpscaleCrop: (req) => call("POST", "/seriesmith/refs/upscale-crop", req),
     refsTourFrame: (req) => call("POST", "/seriesmith/refs/tour-frame", req),
+    refsTourUpscale: (req) => call("POST", "/seriesmith/refs/tour-upscale", req),
     refsGenerateMissing: (req) => {
       // only what's set: the server's defaults apply to the rest
       const body: Record<string, unknown> = { ep: req.ep };

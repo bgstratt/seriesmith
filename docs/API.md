@@ -46,7 +46,7 @@ section and search for the path for its later additions.
 | `GET /seriesmith/info`, `GET /seriesmith/jobs`, `POST /seriesmith/jobs/{action}`, `GET /seriesmith/backends`, `GET` / `PUT /seriesmith/settings` | The queue |
 | `GET /seriesmith/browse` | Round 2 additions |
 | `GET /seriesmith/refs`, `POST /seriesmith/refs/generate`, `PUT /seriesmith/refs/pick`, `POST /seriesmith/refs/import`, `PUT` / `DELETE /seriesmith/refs/override` | References (Phase 5) |
-| `POST /seriesmith/refs/tour`, `/refs/tour-frame`, `/refs/copy-take`, `/refs/relight`, `/refs/upscale-crop`, `/refs/from-frame`, `/refs/video`, `GET /seriesmith/refs/videos`, `GET /seriesmith/refs/owner-takes`, `GET /seriesmith/refs/shared-takes` | References (Phase 5) |
+| `POST /seriesmith/refs/tour`, `/refs/tour-frame`, `/refs/tour-upscale`, `/refs/copy-take`, `/refs/relight`, `/refs/upscale-crop`, `/refs/from-frame`, `/refs/video`, `GET /seriesmith/refs/videos`, `GET /seriesmith/refs/owner-takes`, `GET /seriesmith/refs/shared-takes` | References (Phase 5) |
 | `GET /seriesmith/ambience`, `GET /seriesmith/refs/one` | Ambience beds |
 | `GET /seriesmith/fx`, `GET /seriesmith/fx/shots`, `POST /seriesmith/fx/render`, `POST /seriesmith/fx/pick` | Effects |
 | `GET /seriesmith/drafts` | References (Phase 5): Seedance drafts |
@@ -2201,6 +2201,15 @@ hold (`tour.grab_frame`). The frame is cut exactly, by index, with ffmpeg; the t
 `source: "tour"` with `hold: null`, and it is added to the run's `holds`. The answer is
 the new take. The editor's Tour section has a player for each recent tour, with **Grab
 frame**.
+
+### `POST /seriesmith/refs/tour-upscale`
+Body `{"ep", "ref", "take", "backend"?}`. A hold redrawn at twice its size on H3
+(`tour.plan_hold_upscale`): the hold as a 22-frame still clip through H3's 2x latent upscaler,
+then the last 2 of the full model's 20 steps at the new size. A `ref` job; the answer is the new
+hold, `queued`, its sidecar's `upscaled_from` the hold it came from. 400 for a hold that is an
+upscale already, or one as large as a plate (over 2048 tall once doubled). Needs the latent
+upscaler (`models/latent_upscale_models/minimax_h3_latent_upscaler_3d_fp16.safetensors`) and
+ComfyUI 0.44 or later.
 
 ### `POST /seriesmith/refs/copy-take` (P5)
 Body `{"ep", "ref", "view"?, "take", "to"}`. Copies a finished picture take (a tour's hold,

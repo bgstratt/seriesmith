@@ -28,6 +28,11 @@ larger views (made, imported, or a model's own, as Hidream O1's) lost it there.
   2026-12-11); any other count renders the full model, as the FL2VA target's `base` preset (no
   LoRA, res_multistep, no CFG). The sidecar records `steps`. For Percival: 20, since H3's
   native-2K renders were softer on turbo.
+- A tour hold upscaled (`tour.plan_hold_upscale`, 2026-12-13). A whole tour at 2688x1536 and
+  20 steps doesn't fit a 32 GB card: 10 s at that size was still running after nine hours, and
+  6 s hadn't finished in 30 minutes, where 1344x768 takes about 2.4 minutes. So a tour renders
+  at 1344x768 and only the hold chosen goes to 2688x1536: the one picture as a 22-frame still
+  clip, through H3's 2x latent upscaler, then the last 2 of 20 steps.
 - A sheet is stitched at its tallest view's height, at least 1024, at most 2048 (H3 reads no
   more). `kreagen --panel-height` still forces one.
 - An imported picture was and is kept at its own size; a crop is as large as its master.
@@ -40,4 +45,13 @@ larger views (made, imported, or a model's own, as Hidream O1's) lost it there.
 - [ ] What larger references cost an H3 final in time
 - [x] `refs.tour_size`, the graph, the form, a test
 - [x] `refs.tour_steps`: the full model, a test
-- [ ] A tour at 2688x1536, 20 steps, live: its time, and its holds as angles
+- [x] A tour at 2688x1536, 20 steps, live: doesn't fit (above); 1344x768 for tours
+- [x] A hold upscaled 2x on H3: the job, the route, the button, tests
+- [x] A hold's upscale compared live, at 2688x1536 on the same daylight hold: H3 from step 18
+      kept the place and gave natural stone, leaves and hay (29 s; it can add a small stone
+      or flower); from step 16 it redrew more; held to its own first frame it gained almost
+      nothing; SeedVR2 (13 s) etched the leaves; 4x-UltraSharp (7 s) left hard edges. The
+      shipped graph, run straight on ComfyUI, on a daylight and a firelit hold: 26 s, 29 s
+- [x] The route live, through the queue (28 s, 22 s), and an upscaled hold copied into an
+      angle and picked as its plate
+- [ ] The button itself, clicked in the page

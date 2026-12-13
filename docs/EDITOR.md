@@ -1155,7 +1155,10 @@ A location (or one of its angles) with a plate has a **Tour**: pick a move (or w
 set how long it runs, and **Run tour**. H3 moves the camera through the place from its plate
 and holds; each held frame lands as one of the place's tour holds, and **Grab frame** in
 the viewer keeps another. **Use** copies a hold in as a plate candidate of the location or
-an angle; **Use and sharpen** queues a sharpening edit on it too.
+an angle; **Use and sharpen** queues a sharpening edit on it too. **Upscale 2x** redraws a
+hold at twice its size on H3 (a 1344x768 hold comes back at 2688x1536), as a new hold to use
+instead: do it before you use a hold as a plate, since close shots are cut from the plate. It
+needs H3's latent upscaler, the one a take's upscale uses.
 
 ### References you already have
 

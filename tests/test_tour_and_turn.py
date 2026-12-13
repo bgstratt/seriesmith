@@ -394,6 +394,66 @@ class TurningPointTest(unittest.TestCase):
 
 
 @unittest.skipUnless(FF.have("ffmpeg") and FF.have("ffprobe"), "needs ffmpeg")
+class HoldUpscaleTest(Base):
+    """A hold taken to a plate's size on H3 (tour.plan_hold_upscale, Runner.enqueue_hold_upscale)."""
+
+    def hold(self, w=1344, h=768):
+        ref = R.find_ref(self.s, "location:kitchen")
+        t = R.reserve_take(ref, R.TOUR_VIEW, {"status": "queued", "source": "tour", "tour": 1, "hold": 2,
+                                              "prompt": "The camera turns left."})
+        R.close_take(t, png_bytes(w, h))
+        return ref, t.take
+
+    def test_the_graph_redraws_the_hold_at_twice_its_size(self):
+        ref, n = self.hold()
+        new, g = TOUR.plan_hold_upscale(self.s, ref, n)
+        by = {v["class_type"]: v["inputs"] for v in g.values()}
+        self.assertEqual({k: by["MiniMaxH3ImageToVideo"][k] for k in ("width", "height", "length")},
+                         {"width": 2688, "height": 1536, "length": 22})
+        self.assertNotIn("first_frame", by["MiniMaxH3ImageToVideo"])
+        self.assertEqual(by["SplitSigmas"]["step"], 18)
+        self.assertEqual(by["BasicScheduler"]["steps"], 20)
+        # the full model, its picture only: no turbo, no video or sound saved
+        self.assertFalse({"LoraLoaderModelOnly", "SaveVideo", "CreateVideo", "VAEDecodeAudio"} & set(by))
+        # every link leads to a node that's there
+        for v in g.values():
+            for x in v["inputs"].values():
+                if isinstance(x, list):
+                    self.assertIn(x[0], g)
+        self.assertEqual((new.sidecar["upscaled_from"], new.sidecar["tour"], new.sidecar["hold"]), (n, 1, 2))
+
+    def test_an_upscale_and_a_plate_sized_hold_are_refused(self):
+        ref, n = self.hold()
+        new, _g = TOUR.plan_hold_upscale(self.s, ref, n)
+        R.close_take(new, png_bytes(2688, 1536))
+        with self.assertRaisesRegex(TOUR.TourError, "an upscale already"):
+            TOUR.plan_hold_upscale(self.s, ref, new.take)
+        ref, big = self.hold(2688, 1536)
+        with self.assertRaisesRegex(TOUR.TourError, "too large"):
+            TOUR.plan_hold_upscale(self.s, ref, big)
+
+    def test_the_picture_comes_back_as_a_new_hold(self):
+        import time
+        from seriesmith.backends import File
+        from seriesmith.backends.fake import FakeBackend
+        from seriesmith.queue import Queue
+        from seriesmith.runner import Runner
+        fb = FakeBackend("local", "local", outputs=lambda g: {
+            "hold_save": [("hold_00001.png", "image", png_bytes(2688, 1536))]})
+        runner = Runner(Queue(), {"local": fb}, emit=lambda e, d: None)
+        self.addCleanup(setattr, TOUR.T, "MANAGED", None)
+        ref, n = self.hold()
+        new, qid = runner.enqueue_hold_upscale(self.s, ref, n)
+        end = time.time() + 15
+        while runner.queue.jobs[qid].status not in ("succeeded", "failed") and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual(runner.queue.jobs[qid].status, "succeeded", runner.queue.jobs[qid].error)
+        t = R.get_take(ref, R.TOUR_VIEW, new.take)
+        self.assertEqual((t.status, t.sidecar["width"], t.sidecar["height"]), ("ok", 2688, 1536))
+        self.assertIsInstance(next(v for v in fb.submitted[0].values()
+                                   if v["class_type"] == "LoadImage")["inputs"]["image"], File)
+
+
 class GrabFrameTest(Base):
     def test_any_moment_becomes_a_hold(self):
         import subprocess

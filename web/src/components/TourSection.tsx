@@ -176,8 +176,23 @@ export function HoldUseBar({ ep, r, take }: { ep: string; r: Ref; take: number }
       setBusy(false);
     }
   };
+  const upscale = async () => {
+    setBusy(true);
+    try {
+      const made = await api().refsTourUpscale({ ep, ref: r.id, take });
+      host().toast("success", `${refLabel(r.id, null)}: hold ${tn(take)} upscaling`, `it arrives as hold ${tn(made.take)}`);
+      await loadRefs(ep);
+    } catch (e) {
+      host().toast("error", "Couldn't upscale the hold", e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div className="h3-row h3-wrap" style={{ gap: 6 }}>
+      <button className="h3-btn" disabled={busy} title="Redraw this hold at twice its size on H3 (its 2x latent upscaler, then the model's last steps), as a new hold: do this before you use it as a plate" onClick={() => void upscale()}>
+        <i className="pi pi-arrow-up-right" /> Upscale 2x
+      </button>
       <span className="h3-small h3-muted">Use hold {tn(take)} for</span>
       <select className="h3-in" value={dest} onChange={(e) => setDest(e.target.value)} title="The location, or an angle of it, the hold becomes a plate candidate of. To make a new angle, add it to series.json with `of` first.">
         {places.map((x) => <option key={x.id} value={x.id}>{`${x.name}${x.of ? " (angle)" : ""}`}</option>)}

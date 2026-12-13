@@ -6369,6 +6369,22 @@ def post_refs_tour_frame(ctx: Context, body):
 
 
 @handler
+def post_refs_tour_upscale(ctx: Context, body):
+    """A tour's hold upscaled 2x on H3 (tour.plan_hold_upscale): `{ep, ref, take, backend?}`.
+    Queues it and returns the new hold, `queued` until it lands."""
+    body = body_dict(body)
+    ep = check_ep(ctx, body.get("ep"))
+    if ctx.runner is None:
+        raise ApiError(409, "upscaling a hold needs seriesmith's queue (seriesmith serve)")
+    s = _series(ep)
+    ref = _ref(s, body.get("ref"))
+    take = check_take(body.get("take"))
+    t, _job = ctx.runner.enqueue_hold_upscale(s, ref, take, finish_backend(ctx, body))
+    ref_event(ctx, ep, ref.id, R.TOUR_VIEW, t.take, "queued")
+    return 200, R.take_json(ep, ref, t)
+
+
+@handler
 def post_refs_copy_take(ctx: Context, body):
     """P5: copy a finished take into another ref as a new candidate (a tour's
     hold into a location or an angle of it): `{ep, ref, view?, take, to}`.
@@ -7641,6 +7657,7 @@ ROUTES = [
     ("POST", "/seriesmith/refs/relight", post_refs_relight, "body"),
     ("POST", "/seriesmith/refs/upscale-crop", post_refs_upscale_crop, "body"),
     ("POST", "/seriesmith/refs/tour-frame", post_refs_tour_frame, "body"),
+    ("POST", "/seriesmith/refs/tour-upscale", post_refs_tour_upscale, "body"),
     ("PUT", "/seriesmith/refs/pick", put_refs_pick, "body"),
     ("DELETE", "/seriesmith/refs/pick", delete_refs_pick, "query"),
     ("PUT", "/seriesmith/refs/defaults", put_refs_defaults, "body"),
