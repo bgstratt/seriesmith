@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 
 from seriesmith.core.series_config import members, members_are
-from seriesmith.targets.prose import clause, look_without_colour
+from seriesmith.targets.prose import clause
 
 # A character sheet is generated as four square views and stitched (a 4096x1024
 # canvas is far outside any image model's training distribution). The views,
@@ -181,9 +181,8 @@ def sheet_prompt(design: str, look: str, base: dict | None = None) -> str:
 
 
 def object_prompt(design: str, look: str) -> str:
-    """A prop or vehicle reference: the look without its palette (prose.look_without_colour),
-    so the thing keeps its own colours."""
-    design, look = clause(design), look_without_colour(look)
+    """A prop or vehicle reference."""
+    design, look = clause(design), clause(look)
     # resting on a surface, whole: a long thin thing (javelins) didn't fill a square, and
     # the model filled the rest with a person in the look's costume colors, holding it
     return (f"A single clean three-quarter view of one object on its own, resting on a "

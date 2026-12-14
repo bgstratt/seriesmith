@@ -54,7 +54,7 @@
   {
     "path": "refs/props/kettle.png",
     "kind": "prop reference",
-    "prompt": "A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a dented chrome kettle with a black bakelite handle and a whistle cap on a chain. Drawn as a flat vector cartoon with thick even outlines.",
+    "prompt": "A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a dented chrome kettle with a black bakelite handle and a whistle cap on a chain. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette.",
     "size_hint": "1024x1024 or larger",
     "exists": false,
     "blocks_shots": [
@@ -65,7 +65,7 @@
   {
     "path": "refs/props/van.png",
     "kind": "vehicle reference",
-    "prompt": "A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a boxy white delivery van with a sky-blue stripe and a cracked left headlight. Drawn as a flat vector cartoon with thick even outlines.",
+    "prompt": "A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a boxy white delivery van with a sky-blue stripe and a cracked left headlight. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette.",
     "size_hint": "1024x1024 or larger",
     "exists": false,
     "blocks_shots": [
