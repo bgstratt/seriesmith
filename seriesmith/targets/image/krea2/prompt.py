@@ -125,7 +125,7 @@ def view_prompt(view: str, design: str, look: str, w: int, h: int) -> str:
     the description true. The framing is the view's too (VIEW_FRAME): the
     close-up is the one view that must NOT hold the whole figure, and it is
     told the design without footwear (view_design)."""
-    design, look = clause(design), look_without_colour(look)
+    design, look = clause(design), clause(look)
     return VIEW_TMPL.format(view=VIEW_DESC[view], design=view_design(view, design), look=look,
                             w=w, h=h, caveat=VIEW_KEEP[view][1], frame=VIEW_FRAME[view])
 
@@ -144,7 +144,7 @@ def view_edit_prompt(view: str, design: str, look: str, w: int, h: int,
 
     What is named as fixed is per view (VIEW_KEEP): see the note there for why
     the back view must not be told to preserve a face."""
-    design, look = clause(design), look_without_colour(look)
+    design, look = clause(design), clause(look)
     keep, caveat = VIEW_KEEP[view]
     return (f"The {word} is {base_name}: {VIEW_DESC[view]}. Redraw that same character in "
             f"that same view and at the same scale, keeping {keep} exactly as they are in "
@@ -165,7 +165,7 @@ def sheet_prompt(design: str, look: str, base: dict | None = None) -> str:
     where to start, never part of what the picture shows, so it goes last and
     only here: view_prompt feeds a text-to-image model, where naming a file on
     disk is noise (the real edit path is refs')."""
-    design, look = clause(design), look_without_colour(look)
+    design, look = clause(design), clause(look)
     out = (f"A character model sheet on a plain flat background: FOUR panels side "
            f"by side in a single horizontal strip, left to right — three-quarter "
            f"body, side profile full body, back view full body, and a "
@@ -181,8 +181,7 @@ def sheet_prompt(design: str, look: str, base: dict | None = None) -> str:
 
 
 def object_prompt(design: str, look: str) -> str:
-    """A prop or vehicle reference. Like every picture of a subject here (a view,
-    a sheet, a group), it takes the look without its palette (prose.look_without_colour),
+    """A prop or vehicle reference: the look without its palette (prose.look_without_colour),
     so the thing keeps its own colours."""
     design, look = clause(design), look_without_colour(look)
     # resting on a surface, whole: a long thin thing (javelins) didn't fill a square, and
@@ -199,7 +198,7 @@ def group_prompt(design: str, look: str, n: int, w: int = 1344, h: int = 768,
     and a video model can tell the people apart. A group picture is what keeps
     the same extras from scene to scene; one figure hidden behind another is
     one the model will invent fresh."""
-    design, look = clause(design), look_without_colour(look)
+    design, look = clause(design), clause(look)
     return (f"A reference picture of a group of {n} different {what} standing side by "
             f"side in one row on a plain flat neutral background, no scene and no props, "
             f"every whole figure from head to feet inside the frame, a little space between "

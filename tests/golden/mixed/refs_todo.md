@@ -22,7 +22,7 @@ A background plate drawn as a flat vector cartoon with thick even outlines and a
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 2 shot(s): sh010, sh030
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a tall woman in her thirties with a short grey bob, a mustard apron over a striped shirt, and round red glasses. Drawn as a flat vector cartoon with thick even outlines. Output 4096x1024 or larger.
+A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a tall woman in her thirties with a short grey bob, a mustard apron over a striped shirt, and round red glasses. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette. Output 4096x1024 or larger.
 ```
 
 ## 3. `audio/voices/ada_sample.wav`
@@ -36,5 +36,5 @@ A 5-15 second clean recording of Ada speaking. Voice: dry, quick and precise.
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 1 shot(s): sh060
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a stocky teenage boy with a shaved head, an oversized green bomber jacket and orange high-tops. Drawn as a flat vector cartoon with thick even outlines. Output 4096x1024 or larger.
+A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a stocky teenage boy with a shaved head, an oversized green bomber jacket and orange high-tops. Drawn as a flat vector cartoon with thick even outlines and a limited pastel palette. Output 4096x1024 or larger.
 ```

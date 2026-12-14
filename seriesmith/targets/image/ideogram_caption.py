@@ -91,7 +91,7 @@ def view_prompt(view: str, design: str, look: str, w: int, h: int) -> str:
     """One view of a character sheet: the figure alone on a plain background."""
     caveat = KP.VIEW_KEEP[view][1].strip()
     return image_caption(
-        sentence(f"a single character reference view drawn as {look_without_colour(look)}: "
+        sentence(f"a single character reference view drawn as {clause(look)}: "
                  f"{KP.VIEW_DESC[view]}, {KP.VIEW_FRAME[view]}"),
         BACKDROP,
         [sentence(KP.view_design(view, clause(design))) + (" " + caveat if caveat else "")])
@@ -113,7 +113,7 @@ def group_prompt(design: str, look: str, n: int, w: int = 1344, h: int = 768,
         sentence(f"a reference picture of a group of {n} different {what} standing side by side "
                  f"in one row, every whole figure from head to feet inside the frame, a little space "
                  f"between each, nobody overlapping or hidden, all facing the viewer, drawn as "
-                 f"{look_without_colour(look)}"),
+                 f"{clause(look)}"),
         BACKDROP,
         [sentence(f"{clause(design)}; each of the {n} is a distinct individual")])
 
