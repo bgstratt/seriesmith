@@ -548,6 +548,32 @@ class PostNodesTest(unittest.TestCase):
         self.assertAlmostEqual(float(row.sum()), float(sharp.sum()), delta=0.5)   # same light
         self.assertEqual(tuple(out.shape), tuple(x.shape))
 
+    def test_blur_with_a_raft_that_takes_one_pair_and_its_buffers(self):
+        # ComfyUI's RAFT since November 2026: forward(image1, image2, state), one pair
+        # a call, the flow itself returned, its buffers kept in `state`
+        x = self.frames(5)
+
+        class Raft:
+            calls = 0
+
+            def forward(self, a, b, state):
+                assert a.shape[0] == b.shape[0] == 1
+                f = state.setdefault("flow", torch.zeros(1, 2, *a.shape[2:]))
+                # which way the bar moved: a later frame's bar is further right
+                at = lambda i: float(i[0, 0, 32].argmax())
+                f[:, 0] = at(b) - at(a)
+                Raft.calls += 1
+                return f                        # the reused buffer itself
+
+            __call__ = forward
+
+        out, = self.N.SeriesmithMotionBlur().blur(x, types.SimpleNamespace(model=Raft()), amount=1.0,
+                                          samples=9, flow_width=128, max_motion=0.5)
+        self.assertEqual(Raft.calls, 8)                                 # 4 pairs, both ways
+        row, sharp = out[2, 32, :, 0], x[2, 32, :, 0]
+        self.assertGreater(int((row > 0.01).sum()), int((sharp > 0.01).sum()))
+        self.assertAlmostEqual(float(row.sum()), float(sharp.sum()), delta=0.5)
+
 
 if __name__ == "__main__":
     unittest.main()
