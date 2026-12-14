@@ -119,7 +119,7 @@ CORE_CLASSES = frozenset({
     "EmptyLatentImage", "EmptySD3LatentImage", "EmptyYuE2LatentAudio", "Flux2Scheduler",
     "FluxGuidance", "FluxKVCache", "FluxKontextImageScale", "GetICLoRAParameters",
     "GetVideoComponents", "HiDreamO1PatchSeamSmoothing", "HiDreamO1ReferenceImages",
-    "Ideogram46Snapback", "Ideogram4Scheduler", "ImageBatch", "ImageFromBatch", "ImageInvert", "ImageScale",
+    "Ideogram46Snapback", "Ideogram4Scheduler", "ImageBatch", "ImageCrop", "ImageFromBatch", "ImageInvert", "ImageScale",
     "ImageUpscaleWithModel",
     "ImageScaleToTotalPixels", "ImageToMask", "KSampler", "KSamplerAdvanced", "KSamplerSelect",
     "LTXAVTextEncoderLoader", "LTXVAddGuide", "LTXVAudioVAEDecode", "LTXVAudioVAEEncode",
