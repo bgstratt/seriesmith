@@ -269,6 +269,26 @@ class PostTest(ApiTest):
         self.assertNotEqual(g["pf0_track"]["inputs"]["images"], ["pp_video", 0])
         self.assertEqual(g["pp_blur"]["inputs"]["images"], ["pf1_stitch", 0])
 
+    def test_faces_from_the_sheets_face_panel(self):
+        from PIL import Image
+        t = self.faced()
+        Image.new("RGB", (400, 100)).save(os.path.join(self.ep, "refs", "ada.png"))
+        job = P.plan_post(self.ep, t, faces=True)
+        self.assertEqual(job.face_passes[0]["crop"], {"x": 300, "y": 0, "width": 100, "height": 100})
+        self.assertIn("a single head-and-shoulders close-up of ONE character", job.face_passes[0]["prompt"])
+        g = P.post_graph(job)
+        self.assertEqual(g["pf0_face"], {"class_type": "ImageCrop", "inputs": {
+            "image": ["pf0_sheet", 0], "x": 300, "y": 0, "width": 100, "height": 100}})
+        self.assertEqual(g["pf0_cond"]["inputs"]["ref_images.ref_image_0"], ["pf0_face", 0])
+        # a single picture goes whole
+        doc = T.read_json(t.paths.shotlist)
+        doc["subjects"]["ada"]["sheet_panels"] = 1
+        T.write_json(t.paths.shotlist, doc)
+        job = P.plan_post(self.ep, t, faces=True)
+        self.assertNotIn("crop", job.face_passes[0])
+        self.assertIn("a single reference image of ONE character", job.face_passes[0]["prompt"])
+        self.assertNotIn("pf0_face", P.post_graph(job))
+
     def test_faces_portable(self):
         from seriesmith import finishing as F
         from seriesmith.backends import File

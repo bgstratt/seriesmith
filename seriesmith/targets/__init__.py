@@ -1063,6 +1063,14 @@ class Target:
         base = self.presets[pass_]
         final = self.presets.get("final", base)
         block = s if pass_ == "final" else (series_cfg or {}).get(pass_, {})
+        extra = dict(base.extra)
+        # the show's pictures, whichever model of the family a shot renders on
+        if self.kind == "video" and "ref_image_size" in extra and "ref_image_size" in block:
+            size = block["ref_image_size"]
+            if size not in REF_IMAGE_SIZES:
+                raise ValueError(f"series.json `{'series' if pass_ == 'final' else pass_}."
+                                 f"ref_image_size` is {size!r}: match or max")
+            extra["ref_image_size"] = size
         if (s.get("target") or machine_default("video")) != self.id and self.kind == "video":
             # Not the series target (a shot or profile picked this one): the
             # pass block's model / LoRA / steps were written for another model,
@@ -1078,7 +1086,7 @@ class Target:
         else:
             model = block.get("model", s.get("model", base.model or final.model))
         return Preset(pass_, model=model, lora=lora, steps=steps, width=width, height=height,
-                      extra=dict(base.extra), base=copy.deepcopy(base.base))
+                      extra=extra, base=copy.deepcopy(base.base))
 
     # -- description (GET /seriesmith/targets) ----------------------------------
 
@@ -1823,6 +1831,8 @@ def target_for_workflow(name: str) -> Target | None:
 # ---------------------------------------------------------------------------
 # profiles and target selection
 # ---------------------------------------------------------------------------
+
+REF_IMAGE_SIZES = ("match", "max")      # how large H3 reads each picture (Target.preset)
 
 PROFILE_KEYS = ("target", "model", "loras", "steps", "sla", "look", "lens")
 

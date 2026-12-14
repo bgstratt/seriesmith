@@ -375,6 +375,12 @@ grid. The four setups, and the master each delivers:
 "proxy":  { "width": 864, "height": 480 }
 ```
 
+**How large H3 reads the reference pictures** is `ref_image_size`, in `series` for finals and
+in `proxy` for proxies (H3 Ref2VA and its family). `match` shrinks each picture to about the
+render's own size; `max` sends it at full size, up to 2048 on the short side. Left out, finals
+use `max` and proxies `match`. With pictures much larger than the render (2048 pixel sheets on
+a 1344×768 shot), `"ref_image_size": "match"` in `series` renders faster.
+
 ### The master recipe: `upscale.master`
 
 A **master** is the locked cut delivered at one size, every shot upscaled the same way.

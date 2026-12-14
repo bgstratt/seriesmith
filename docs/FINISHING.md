@@ -463,8 +463,9 @@ blocky edges and shadows, and moving things that smear in blocks instead of blur
 - `motion_blur`: a fraction of the frame interval, 0 to 1. 0.3 smooths blocky motion; 0.5 is
   a 180° film shutter. Still areas are left alone.
 - `faces`: `true` redraws each character's face where it's small. Their face is tracked,
-  cropped so it fills the frame, redrawn by H3 Ref2VA from their sheet, and stitched back with
-  a feathered, colour-matched edge, its lips held to the take's sound. A small face (30 px or
+  cropped so it fills the frame, redrawn by H3 Ref2VA from the face close-up on their
+  sheet (a single picture is used whole), and stitched back with a feathered, colour-matched
+  edge, its lips held to the take's sound. A small face (30 px or
   so) gets all of the denoise, a 120 px one about a third, so a close-up is barely touched.
   It runs after the clean-up and before the blur, about a minute a character, and needs
   Carasibana's ComfyUI-H3-FaceRefine node pack (Setup lists it as **Refine faces**).

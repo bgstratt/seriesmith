@@ -301,12 +301,26 @@ def _prompt_parts(prompt) -> dict:
     return {k: "\n".join(v).strip() for k, v in parts.items()}
 
 
-def face_prompt(name: str, styling: str, style: str, action: str) -> str:
+def face_panel(path: str, panels: int) -> dict | None:
+    """The face close-up of a character's sheet, its last panel, as ImageCrop's
+    {x, y, width, height}; None for a picture sent whole (a single picture, a
+    group's, or one whose size can't be read)."""
+    from seriesmith.refs import image_size
+    size = image_size(path) if panels > 1 else None
+    if not size or size[0] < panels:
+        return None
+    w = size[0] // panels
+    return {"x": w * (panels - 1), "y": 0, "width": w, "height": size[1]}
+
+
+def face_prompt(name: str, styling: str, style: str, action: str, close: bool = False) -> str:
     """The prompt for one character's face crop: the shot's own wording (their
-    definition, the look, what they do), told as a close-up of that one face."""
+    definition, the look, what they do), told as a close-up of that one face.
+    `close`: their picture is the sheet's face panel, not a whole picture."""
+    picture = "a single head-and-shoulders close-up" if close else "a single reference image"
     look = f" Preserve the exact reference styling: {styling}." if styling else ""
     return ("subject_definitions:\n"
-            f"<Subject 1> is {name}, defined by <Picture 1> — a single reference image of ONE "
+            f"<Subject 1> is {name}, defined by <Picture 1> — {picture} of ONE "
             f"character. Exactly one person appears in that image.{look}\n"
             "Exactly one character appears in this shot: <Subject 1>.\n\n"
             "retention_analysis:\n<Subject 1> (appears in [Shot 1]): fully_preserved - facial identity, "
@@ -319,7 +333,8 @@ def face_prompt(name: str, styling: str, style: str, action: str) -> str:
 
 def face_passes(root: str, take: T.Take, subjects: list | None = None) -> tuple[list, list]:
     """One pass per character in the take's shot (or `subjects`), from its frozen
-    shotlist: [{subject, name, sheet (episode-relative), prompt}], and notes on
+    shotlist: [{subject, name, sheet (episode-relative), prompt, and crop, the
+    sheet's face panel (face_panel), when it has one}], and notes on
     who was left out (no sheet, not a character, not in the shot)."""
     try:
         doc = T.read_json(take.paths.shotlist)
@@ -349,8 +364,11 @@ def face_passes(root: str, take: T.Take, subjects: list | None = None) -> tuple[
             notes.append(f"{sid} has no sheet to draw their face from")
             continue
         name, styling = named.get(in_shot.index(sid) + 1, (sid.replace("_", " ").title(), ""))
+        panels = int(d.get("sheet_panels") or (doc.get("defaults") or {}).get("sheet_panels") or 4)
+        crop = face_panel(os.path.join(root, sheet), panels)
         out.append({"subject": sid, "name": name, "sheet": sheet,
-                    "prompt": face_prompt(name, styling, style, action)})
+                    "prompt": face_prompt(name, styling, style, action, close=bool(crop)),
+                    **({"crop": crop} if crop else {})})
     return out, notes
 
 
@@ -564,7 +582,7 @@ def supir_nodes(g: dict, job: PostJob, images: list) -> list:
 def faces_nodes(g: dict, job: PostJob, images: list, audio: list | None) -> list:
     """One H3-FaceRefine pass per character, each on the one before's output:
     track and crop their face (by their sheet when the shot has more than one),
-    H3 Ref2VA re-generates the crop from the sheet at a per-frame denoise (all of
+    H3 Ref2VA re-generates the crop from the sheet's face panel at a per-frame denoise (all of
     it on a small face, 0.35x on a 120 px one), the take's audio held in the
     joint latent (`audio`; None: no sound to hold), stitched back with a
     feathered, colour-matched edge."""
@@ -594,13 +612,17 @@ def faces_nodes(g: dict, job: PostJob, images: list, audio: list | None) -> list
             "cut_threshold": 3.0, "absent_shots": "off", "X": 0, "Y": 0, "frame_index": 0}
         g[k + "sheet"] = {"class_type": "H3LoadImageFile", "inputs": {
             "project_root": job.root, "image_file": p["sheet"]}}
+        face = [k + "sheet", 0]
+        if p.get("crop"):
+            g[k + "face"] = {"class_type": "ImageCrop", "inputs": {"image": face, **p["crop"]}}
+            face = [k + "face", 0]
         if many:
-            track["identity_reference"] = [k + "sheet", 0]
+            track["identity_reference"] = face
         g[k + "track"] = {"class_type": "H3FaceTrackCrop", "inputs": track}
         g[k + "cond"] = {"class_type": "MiniMaxH3ReferenceToVideo", "inputs": {
             "clip": ["pf_clip", 0], "prompt": p["prompt"], "width": [k + "track", 4],
             "height": [k + "track", 5], "length": [k + "track", 6], "ref_image_size": "match",
-            "vae": ["pf_vae", 0], "audio_vae": ["pf_avae", 0], "ref_images.ref_image_0": [k + "sheet", 0]}}
+            "vae": ["pf_vae", 0], "audio_vae": ["pf_avae", 0], "ref_images.ref_image_0": face}}
         g[k + "inject"] = {"class_type": "H3InjectVideoLatent", "inputs": {
             "av_latent": [k + "cond", 1], "images": [k + "track", 0], "vae": ["pf_vae", 0]}}
         latent = [k + "inject", 0]
