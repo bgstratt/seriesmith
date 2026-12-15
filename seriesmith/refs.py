@@ -1825,7 +1825,17 @@ def pick_take(s: Series, ref: Ref, view: str | None, take: int,
             "take": take, "sha1": T.file_sha1(t.paths.image), "picked": T.now()}
         save_picks(ref.home, picks)
         chosen = block["views"]
-        sheet = own_sheet(ref)
+        if sheet_panels(s, ref) == 1 and own_sheet(ref) and not ref.entry.get("views"):
+            # one whole picture of them (a rider, a portrait), never a strip: the three-quarter
+            # is that picture. Waiting for four picks to stitch, a pick changed nothing.
+            if view == "01_threequarter":
+                _atomic_copy(t.paths.image, ref.file)
+                block["sha1"] = T.file_sha1(ref.file)
+                block.pop("stitched", None)
+                res.live = ref.file
+                save_picks(ref.home, picks)
+                return res
+        sheet = own_sheet(ref) and sheet_panels(s, ref) != 1
         res.series_changed = _pick_into_views(s, ref, view, t.paths.image, chosen)
         if sheet and all((chosen.get(v) or {}).get("take") for v in VIEW_TAGS):
             files = []

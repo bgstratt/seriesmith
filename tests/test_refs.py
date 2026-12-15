@@ -489,6 +489,19 @@ class SeparateViewsTest(RefsTest):
         self.assertIsNone(self.views())
         self.assertTrue(os.path.isfile(self.ref("subject:bo").file))
 
+    def test_one_whole_picture_is_replaced_by_its_pick(self):
+        cfg = json.load(open(self.s.config_file, encoding="utf-8"))
+        cfg["subjects"]["bo"]["sheet_panels"] = 1
+        with open(self.s.config_file, "w", encoding="utf-8") as fh:
+            json.dump(cfg, fh)
+        self.s = R.load_series(self.ep)
+        for rgb in ((1, 1, 1), (2, 2, 2)):
+            res = self.put("01_threequarter", rgb)
+            self.assertEqual(T.file_sha1(self.ref("subject:bo").file), T.file_sha1(res.take.paths.image))
+        for v in ("02_side", "03_back", "04_face"):
+            self.assertFalse(self.put(v, (3, 3, 3)).stitched)
+        self.assertEqual(R.image_size(self.ref("subject:bo").file), (64, 32))
+
     def test_clearing_one_takes_it_out_and_keeps_the_rest(self):
         for v in (R.MEDIUM_VIEW, "04_face", "01_threequarter"):
             self.put(v, (1, 2, 3))
