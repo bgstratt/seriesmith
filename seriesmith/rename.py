@@ -153,6 +153,10 @@ def rename(s: R.Series, old: str, new: str) -> None:
                 renamed = _renamed_path(path, old, new)
                 _move_live(move, s.ep, path, renamed, old, new)
                 entry[field] = renamed
+        for view, path in (entry.get("views") or {}).items():
+            renamed = _renamed_path(path, old, new)
+            _move_live(move, s.ep, path, renamed, old, new)
+            entry["views"][view] = renamed
         raw[block] = {new if k == old else k: v for k, v in raw[block].items()}
         H.write_source(src, P.dump_series(raw, src.text))
     except BaseException:

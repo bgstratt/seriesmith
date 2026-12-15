@@ -56,6 +56,7 @@ VOICE_SLOTS = list(RECIPE["voice_slots"])
 GENERATE_MODES = ("generate", "generated", "generated_audio")
 # a render's --panel-mode: (panels the prompt names, the one panel's view, or
 # None to keep the shot's own); the loader keeps the same panels (shotplan.panels_for)
+PANEL_VIEWS = {"face": "close", "body": "full"}     # the same, of a character's `views`
 PANEL_MODES = {"full": (4, None), "pair": (2, None), "face": (1, "face"), "body": (1, "body")}
 
 
@@ -127,6 +128,8 @@ def legacy_shot(s: ir.Shot) -> dict:
         sh["retention"] = RETENTION_OF[s.preserve]
     elif "preserve" in s.unparsed:
         sh["retention"] = s.unparsed["preserve"]
+    if s.views:
+        sh["views"] = dict(s.views)
     _put_overrides(sh, s.overrides, s.unparsed)
     _put_choice(sh, s)
     return sh
@@ -330,6 +333,50 @@ def subject_request(sid: str, entry: dict, slot: str | None = None) -> TG.RefReq
                          views=views, slot=slot, entry=entry, size_hint=_hint(label))
 
 
+def view_wanted(sid: str, shot: dict, panel_mode: str | None = None) -> str:
+    """Which of a character's pictures a shot asks for: a render's --panel-mode, the script's
+    `view:`, else the framing's (framing.view)."""
+    said = shot.get("views") or {}
+    return (PANEL_VIEWS.get(panel_mode or "") or said.get(sid) or said.get("*")
+            or framing.view(shot.get("size")))
+
+
+def view_picture(entry: dict, want: str) -> dict | None:
+    """{"path", "view"}: the one of a character's `views` sent for `want`, the nearest there
+    is. None when their `sheet` is sent: no views, or a full length asked of a character whose
+    strip has one and whose views don't."""
+    views = entry.get("views") or {}
+    if not views:
+        return None
+    strip = entry.get("sheet") and int(entry.get("sheet_panels") or 0) != 1
+    if strip and want in ("full", "back") and not (views.get(want) or views.get("full")):
+        return None
+    v = next(v for v in framing.VIEW_ELSE[want] if views.get(v))
+    return {"path": views[v], "view": v}
+
+
+def shot_pictures(book: dict, subjects: list[str], shot: dict,
+                  panel_mode: str | None = None) -> dict:
+    """{subject id: view_picture} for the subjects a shot sends a view of."""
+    out = {}
+    for s in subjects:
+        e = book[s]
+        if panel_mode in ("pair", "full") and int(e.get("sheet_panels") or 0) != 1:
+            continue                         # several panels of the strip, asked for by name
+        picture = view_picture(e, view_wanted(s, shot, panel_mode))
+        if picture:
+            out[s] = picture
+    return out
+
+
+def picture_request(sid: str, entry: dict, picture: dict | None,
+                    slot: str | None = None) -> TG.RefRequest:
+    """The subject's request: their `sheet`'s, or the view the shot sends."""
+    if picture:
+        entry = {**entry, "sheet": picture["path"], "sheet_panels": 1}
+    return subject_request(sid, entry, slot)
+
+
 def voice_request(sid: str, entry: dict, slot: str | None = None) -> TG.RefRequest:
     r = _refs("voice")
     return TG.RefRequest(entry.get("voice_sample") or "", r["kind"], r["shape"], subject=sid,
@@ -521,8 +568,18 @@ def _compile_shot(ctx: Ctx, seq: dict, i: int, shot: dict, seq_loc: dict) -> dic
         panels, view = PANEL_MODES[ctx.panel_mode]
         panel_view = view or panel_view
 
+    pictures = shot_pictures(book, subjects, shot, ctx.panel_mode)
+    if panel_view == "face" and subjects[0] not in pictures \
+            and view_wanted(subjects[0], shot, ctx.panel_mode) in ("full", "back"):
+        panel_view = "body"
     for s in subjects:
-        r = subject_request(s, book[s])
+        if book[s].get("kind", "character") == "character" \
+                and view_wanted(s, shot, ctx.panel_mode) == "back" \
+                and (pictures.get(s) or {}).get("view") != "back":
+            warnings.append(f"{shot['id']}: `view: back`, and {s} has no back view in the series "
+                            f"config's `views`: they are sent from the front")
+    for s in subjects:
+        r = picture_request(s, book[s], pictures.get(s))
         need(r.path, r.kind, ctx.wording(r), shot["id"])
 
     pad = raw - req
@@ -559,6 +616,7 @@ def _compile_shot(ctx: Ctx, seq: dict, i: int, shot: dict, seq_loc: dict) -> dic
         "size": shot["size"],
         "panels": panels,
         "panel_view": panel_view,
+        **({"pictures": pictures} if pictures else {}),
         **({"panel_mode": ctx.panel_mode} if ctx.panel_mode else {}),
         "length": raw,
         **({"hold": hold} if hold else {}),
@@ -572,7 +630,8 @@ def _compile_shot(ctx: Ctx, seq: dict, i: int, shot: dict, seq_loc: dict) -> dic
         "voice_subject": voices[0] if voices else "",
         "voice_refs": voice_refs,
         "prompt": build_prompt(shot, seq, series_cfg, panels, panel_view,
-                               plate_slot=ctx.plate_slot),
+                               plate_slot=ctx.plate_slot,
+                               view_of={s: p["view"] for s, p in pictures.items()}),
     }
     model = TG.layered(layers, "model")
     if model:
@@ -648,13 +707,25 @@ def _compile_group(ctx: Ctx, seq: dict, i: int, seq_loc: dict) -> dict:
     head = shots[0]
     group = {"_subjects": sent, "_unreferenced": unref, "_sent_of": sent_of,
              "_no_plate": bool(head.get("_no_plate")), "plate": head.get("plate")}
+    # one picture of each for the whole generation: the widest any of its shots asks for
+    pictures = {}
+    for sid in sent:
+        wants = {view_wanted(s, sh) for sh, e in zip(shots, entries) for s in e["subjects"]
+                 if sent_of[s] == sid}
+        want = "back" if wants == {"back"} else next(
+            (v for v in ("full", "medium", "close") if v in wants - {"back"}), "full")
+        picture = view_picture(book[sid], "full" if "back" in wants and want != "back" else want)
+        if picture:
+            pictures[sid] = picture
+    group["_views"] = {s: p["view"] for s, p in pictures.items()}
     entry = dict(entries[0])
-    for k in ("audio_in", "audio_out", "voice_refs"):
+    for k in ("audio_in", "audio_out", "voice_refs", "pictures"):
         entry.pop(k, None)
     voices = list(dict.fromkeys(sent_of.get(v, v) for e in entries for v in e["voices"]))
     entry.update({
         "subjects": sent,
         "panel_view": "body",
+        **({"pictures": pictures} if pictures else {}),
         "length": raw,
         "voices": voices,
         "voice_subject": voices[0] if voices else "",
@@ -740,7 +811,8 @@ def compile_legacy(target, ep: dict, series_cfg: dict, pass_: str,
                 "voice_sample": e.get("voice_sample", ""),
                 # a supplied single picture (`sheet_panels: 1`): the loader
                 # sends it whole instead of cutting a panel out of a strip
-                **({"sheet_panels": int(e["sheet_panels"])} if e.get("sheet_panels") else {})}
+                **({"sheet_panels": int(e["sheet_panels"])} if e.get("sheet_panels") else {}),
+                **({"views": dict(e["views"])} if e.get("views") else {})}
             for s, e in book.items()
         },
         "shots": shots_out,
@@ -886,7 +958,8 @@ def required_refs(target, shot_ir: ir.Shot, series_cfg: dict, ctx=None) -> list[
     shot = legacy_shot(shot_ir)
     book = series_cfg["subjects"]
     subject_slots, plate_slot, voice_slots = slots(target)
-    out = [subject_request(s, book[s], slot)
+    pictures = shot_pictures(book, [s for s in _subjects(shot) if s in book], shot)
+    out = [picture_request(s, book[s], pictures.get(s), slot)
            for s, slot in zip(_subjects(shot), subject_slots)]
     key = shot_ir.plate or (ctx["sequence"].location if ctx.get("sequence") else "")
     if key in series_cfg["locations"] and series_cfg["locations"][key].get("plate"):
@@ -909,9 +982,11 @@ def ref_slots(target, doc: dict, shot: dict) -> list[dict]:
     book = doc.get("subjects", {})
     subject_slots, plate_slot, voice_slots = slots(target)
     out = []
+    pictures = shot.get("pictures") or {}
     for slot, sid in zip(subject_slots, shot.get("subjects") or []):
         out.append({"slot": slot, "kind": "image", "subject": sid,
-                    "path": book.get(sid, {}).get("sheet", "")})
+                    "path": (pictures.get(sid) or book.get(sid, {})).get(
+                        "path" if sid in pictures else "sheet", "")})
     if not shot.get("text_place"):
         out.append({"slot": plate_slot, "kind": "image", "path": shot.get("background", "")})
     policy = shot.get("audio_policy", "")

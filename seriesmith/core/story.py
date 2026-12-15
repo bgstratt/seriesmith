@@ -25,7 +25,7 @@ from .speech import SPEECH_RATE
 META_KEYS = {"who", "cast", "with", "props", "size", "audio", "dur", "duration",
              "camera", "sound", "music", "policy", "continuous", "text",
              "pace", "plate", "retention", "model", "lora", "steps", "extras",
-             "target", "profile", "first", "last", "overlap", "sla", "lens", "cold_open"}
+             "target", "profile", "first", "last", "overlap", "sla", "lens", "view", "cold_open"}
 SIZES = framing.ALIASES          # every name `size:` takes (core/framing.py)
 
 # Voice-only delivery markers. A speaker tagged with one of these is NOT added
@@ -318,6 +318,10 @@ def _parse(text: str, subject_ids: set[str], character_ids: set[str],
                     raise ScriptError(n, line, f"`lens: {val.strip()}` must be one of "
                                                f"{', '.join(framing.LENSES)}")
                 target["lens"] = v
+            elif key == "view":
+                if shot is None:
+                    raise ScriptError(n, line, "`view:` outside a `## shot`")
+                shot["views"] = _views(val, subject_ids, n, line)
             elif key == "pace":
                 if val.strip().lower() not in SPEECH_RATE:
                     raise ScriptError(n, line,
@@ -438,6 +442,24 @@ def _overrides(d: dict, unparsed: dict) -> dict:
     return out
 
 
+def _views(val: str, subject_ids: set[str], n: int, line: str) -> dict:
+    """`view: back` (every character in the shot) or `view: ada back, bo close`, as
+    {subject id, or "*" for all of them: view}."""
+    out = {}
+    for part in val.split(","):
+        words = part.split()
+        if not words or len(words) > 2 or words[-1].lower() not in framing.VIEWS:
+            raise ScriptError(n, line, f"`view: {val.strip()}` must be one of "
+                                       f"{', '.join(framing.VIEWS)}, or each character's "
+                                       f"(`view: ada back, bo close`)")
+        who = words[0] if len(words) == 2 else "*"
+        if who != "*" and who not in subject_ids:
+            raise ScriptError(n, line, f"'{who}' is not in series.json's subjects "
+                                       f"({', '.join(sorted(subject_ids))})")
+        out[who] = words[-1].lower()
+    return out
+
+
 def _styled(styles: dict | None, sh: dict, seq: dict, key: str):
     """A shot's `lens` or `look`, most specific first: its own line, its
     profile's, its sequence's line, the sequence's profile's."""
@@ -486,7 +508,7 @@ def _shot_ir(ep_id: str, seq: dict, sh: dict, span: tuple[int, int],
         last=sh.get("last") or None, continuous=sh.get("continuous") or None, sla=sh.get("sla"),
         lens=_styled(styles, sh, seq, "lens"), look=_styled(styles, sh, seq, "look"),
         overlap=sh.get("overlap"), legacy=list(sh.get("_legacy") or []),
-        cold_open=sh.get("cold_open"))
+        cold_open=sh.get("cold_open"), views=dict(sh.get("views") or {}))
 
 
 def _with_style(look: str | None, lens: str | None, action: str) -> str:

@@ -359,6 +359,9 @@ def face_passes(root: str, take: T.Take, subjects: list | None = None) -> tuple[
             continue
         if d.get("kind", "character") != "character":
             continue
+        close = (d.get("views") or {}).get("close")
+        if close and os.path.isfile(os.path.join(root, close)):
+            d = {**d, "sheet": close, "sheet_panels": 1}     # their face, a picture of its own
         sheet = d.get("sheet")
         if not sheet or not os.path.isfile(os.path.join(root, sheet)):
             notes.append(f"{sid} has no sheet to draw their face from")
@@ -367,7 +370,7 @@ def face_passes(root: str, take: T.Take, subjects: list | None = None) -> tuple[
         panels = int(d.get("sheet_panels") or (doc.get("defaults") or {}).get("sheet_panels") or 4)
         crop = face_panel(os.path.join(root, sheet), panels)
         out.append({"subject": sid, "name": name, "sheet": sheet,
-                    "prompt": face_prompt(name, styling, style, action, close=bool(crop)),
+                    "prompt": face_prompt(name, styling, style, action, close=bool(crop or close)),
                     **({"crop": crop} if crop else {})})
     return out, notes
 

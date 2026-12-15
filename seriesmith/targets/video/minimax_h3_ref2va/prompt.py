@@ -85,12 +85,21 @@ class Speakers:
         return f"The same off-screen voice {spk[who]}"
 
 
+# what each of a character's `views` shows (docs/CHARACTER_VIEWS.md)
+VIEW_WORDS = {"full": "a three-quarter view of the whole body",
+              "medium": "a view from the waist up",
+              "close": "a head-and-shoulders facial close-up",
+              "back": "a view of the whole body from behind"}
+
+
 def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: list[str],
-                 extras: str, panels: int, panel_view: str, scope: str = "shot") -> list[str]:
+                 extras: str, panels: int, panel_view: str, scope: str = "shot",
+                 view_of: dict | None = None) -> list[str]:
     """subject_definitions' lines for the subjects (after its header line):
     each one's picture and styling, those with no picture in words, then who
     is in frame, counted once. `scope` is what the count is about: "shot", or
-    "video" for a multishot group (docs/MULTISHOT.md)."""
+    "video" for a multishot group (docs/MULTISHOT.md). `view_of` is {subject: which of
+    their `views` is sent}."""
     # A reference image containing more than one figure gets drawn as more than
     # one person. One panel = one figure = one character on screen.
     #
@@ -157,6 +166,9 @@ def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: 
             # on a gurney grew a second pair of legs in the jeans and bracelet the
             # design named), and leaving it out lost nothing the sheet shows.
             picture = whole if int(e.get("sheet_panels") or 0) == 1 else ref_clause
+            if (view_of or {}).get(s):
+                picture = (f"a single reference image of ONE character, {VIEW_WORDS[view_of[s]]}. "
+                           f"Exactly one character appears in that image.")
             if is_animal(e):
                 # an animal's picture is one animal, never a character with a face and clothes
                 # to keep: counted as one, a rider's horse grew two men into the shot
@@ -336,7 +348,8 @@ def subject_pictures(subjects: list[str], plate_slot: str) -> dict[str, str]:
 
 
 def build_prompt(shot: dict, seq: dict, series_cfg: dict, panels: int,
-                 panel_view: str = "body", plate_slot: str = "Picture 4") -> list[str]:
+                 panel_view: str = "body", plate_slot: str = "Picture 4",
+                 view_of: dict | None = None) -> list[str]:
     """Ref2VA six-section prompt.
 
     The subject slots (1-3 and 5-9) carry the shot's subjects -- characters
@@ -365,7 +378,7 @@ def build_prompt(shot: dict, seq: dict, series_cfg: dict, panels: int,
     extras = (shot.get("extras") or "").strip()
     group = {s: members(book[s]) for s in subjects if members(book[s])}
     defs = ["subject_definitions:"] + subject_defs(book, subjects, subj, pic, unref, extras,
-                                                     panels, panel_view)
+                                                     panels, panel_view, view_of=view_of)
     if not no_plate and framing.canonical(shot["size"]) in ("ecu", "cu"):
         # A close-up's background is the plate out of focus: the location's
         # description (its fireplace, its stairs) and "the layout ... of the
@@ -604,7 +617,8 @@ def build_multishot_prompt(group: dict, shots: list[dict], seq: dict, series_cfg
     extras = "; ".join(dict.fromkeys((sh.get("extras") or "").strip() for sh in shots
                                      if (sh.get("extras") or "").strip()))
     defs = ["subject_definitions:"] + subject_defs(book, subjects, subj, pic, unref, extras,
-                                                     panels, "body", scope="video")
+                                                     panels, "body", scope="video",
+                                                     view_of=group.get("_views"))
     if not no_plate:
         defs.append(
             f"{bg_subj} is the location, defined by <{plate_slot}> — a background plate of {env}. "

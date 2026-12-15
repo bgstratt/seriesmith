@@ -252,9 +252,9 @@ REFS = [
      "write it",
      "you are about to write a `continuous:` line"),
     ("people", "Wardrobe, groups and vehicles",
-     "a wardrobe change as a variant and how to cut round it, the same background people in "
+     "a picture for each distance (`views`), a wardrobe change as a variant and how to cut round it, the same background people in "
      "several shots as a group, a blurred plate for a close-up, vehicles in motion",
-     "a character changes clothes, the same background people are seen twice, a vehicle moves, "
+     "a character has (or needs) separate pictures by shot size, changes clothes, the same background people are seen twice, a vehicle moves, "
      "or a close-up needs nothing but blur behind the face"),
 ]
 # the two whole documents bundled as references: (name, what it covers, when to read it)

@@ -27,6 +27,8 @@ What a variant inherits, and what it must not:
                                 stated by the variant. Inheriting it would
                                 render the base's clothes.
 
+    `views`                     NEVER inherited, as `sheet`: they show the base's clothes
+
 `of` is kept on the resolved entry: `variant_of()` reads it, the parser uses it
 to bind a base's dialogue to the variant on screen (core.story), and the refs
 listing uses it to give a variant its own sheet but no voice of its own
@@ -96,6 +98,7 @@ def series_config_from(series_cfg: dict) -> dict:
                           if not k.startswith("_") and isinstance(v, dict)}
     if not has_subjects:
         raise ValueError("series.json has no `subjects` block")
+    _read_views(series_cfg["subjects"])
     series_cfg["subjects"] = _resolve_variants(series_cfg["subjects"])
     _check_angles(series_cfg["locations"])
     _crop_defaults(series_cfg["locations"])     # a crop's description, before it's required
@@ -363,6 +366,32 @@ def is_person(entry: dict) -> bool:
             and not is_animal(entry))
 
 
+def _read_views(subjects: dict) -> None:
+    """A character's `views` ({"full" | "medium" | "close" | "back": a picture}, each one whole
+    picture, the shot's framing choosing between them: docs/CHARACTER_VIEWS.md), checked. With
+    no `sheet` beside them the widest stands in for it, whole, for what reads one picture."""
+    from . import framing
+    for sid, e in subjects.items():
+        if "views" not in e:
+            continue
+        views = e["views"]
+        if not isinstance(views, dict) or not views:
+            raise ValueError(f"subject '{sid}' has `views`: it is an object naming a picture for "
+                             f"any of {', '.join(framing.VIEWS)}")
+        for k, path in views.items():
+            if k not in framing.VIEWS:
+                raise ValueError(f"subject '{sid}' has a view '{k}': the views are "
+                                 f"{', '.join(framing.VIEWS)}")
+            if not isinstance(path, str) or not path.strip():
+                raise ValueError(f"subject '{sid}', view '{k}': it names a picture's path")
+        if e.get("kind", "character") != "character":
+            raise ValueError(f"subject '{sid}' is a {e['kind']} with `views`: only a character "
+                             f"has them")
+        if not str(e.get("sheet") or "").strip():
+            e["sheet"] = views[next(v for v in framing.VIEW_ELSE["full"] if v in views)]
+            e["sheet_panels"] = 1
+
+
 def _check_animals(subjects: dict) -> None:
     """`animal` is true or false, and only on a character: a prop or a vehicle is
     never counted as a person anyway."""
@@ -489,6 +518,8 @@ def _resolve_variants(subjects: dict) -> dict:
                              f"is the same thing in a different state")
         merged = dict(base)
         merged.pop("sheet", None)           # never inherited: see the module docstring
+        if merged.pop("views", None) and entry.get("sheet"):
+            merged.pop("sheet_panels", None)    # the base's was about its own pictures
         merged.update(entry)
         merged["kind"] = kind
         if not str(merged.get("sheet") or "").strip():

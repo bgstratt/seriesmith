@@ -296,9 +296,9 @@ any other.
   character with `"animal": true` (see **A group: the same extras every shot**).
 - A character's `sheet` is a **four-panel strip** (three-quarter body, side, back, face),
   and a shot gets one panel of it: the three-quarter body, or the face on a one-character
-  close-up. A picture you supply that is **one image** of the character (a portrait, a
-  full-length shot on white) needs `"sheet_panels": 1`, or it is cut into quarters and the
-  model gets a strip from its left edge. With it the picture is sent whole on H3 Ref2VA.
+  close-up. A picture you supply that is **one image** of the character needs
+  `"sheet_panels": 1`, or it is cut into quarters.
+- `views`: a character's picture per shot size. See **A picture for each distance: `views`**.
 - **No picture yet.** A location with a `description` and no `plate`, or a subject with a
   `design` and no `sheet`, is described **in words** on H3 Ref2VA: it takes no Picture slot
   and nothing waits for a picture. That's fine for a one-off clip or a first try, but a
@@ -1006,6 +1006,29 @@ is left alone, though on-screen lettering has its own field, `text:`.
 changes is a second subject (a variant), and the change itself is cut round.
 
 <!-- skill:ref people -->
+### A picture for each distance: `views`
+
+On H3 Ref2VA a character can have up to four separate pictures, and the shot's `size:`
+picks the one it sends, whole:
+
+```json
+"views": {
+  "full": "../refs/ada/ada_full.png",
+  "medium": "../refs/ada/ada_medium.png",
+  "close": "../refs/ada/ada_close.png",
+  "back": "../refs/ada/ada_back.png"
+}
+```
+
+`full` (head to toe) goes to wides and the angles `low`, `high` and `pov`; `medium` (the
+waist up) to `ms`, `mws`, `cowboy` and `ots`; `close` (head and shoulders) to `mcu`, `cu`
+and `ecu`. A strip's medium shots get the full-length panel, where the face is small and
+the model fills it in, so `medium` and `close` are the two worth making first. `back` is
+sent only when the shot says `view: back`, for everyone in it or by name (`view: ada back,
+bo close`); a wide that pushes in to a face may want `view: close` the same way. A view that
+isn't there gives way to the nearest one. `views` may stand beside a `sheet` (which other models still read) or replace it. A
+wardrobe variant has `views` of its own, never its base's. Props and vehicles have none.
+
 ### A wardrobe change is a new subject
 
 A character's clothes live in their `design` sentence and in their
@@ -1164,7 +1187,8 @@ sound: running footsteps on grass, fabric movement
 | `retention: partially_copy` | how closely a dubbed shot copies the recording: `fully_copy`, `partially_copy` or `reference` (H3 Ref2VA; dub shots only) |
 | `model:`, `lora:`, `steps:` | per-shot render overrides; also valid under a `#` header. `lora:` takes one LoRA (`soft_light.safetensors`, `soft_light.safetensors:0.6` for a strength) or a chain of them separated by commas, applied in that order (`lora: turbo_8step.safetensors, soft_light.safetensors:0.6`); `lora: none` for none: where the pass's LoRA is a turbo (H3's), that renders the full model, the pass's base preset (20 steps, `res_multistep` on H3); a shot's own `steps:` still wins |
 | `sla: off` | H3's sparse attention (PlagueKind's `H3SLAAttention`) left out: about 40% slower, a little smoother frame to frame. Also under a `#` header, in a profile (`"sla": "off"`) or for the series (`"sla": "off"` in its `series` block); `on` is the default |
-| `lens: shallow` | the lens the shot is shot on: `spherical`, `anamorphic`, `vintage`, `wide`, `long`, `shallow`, `tilt_shift` or `deep` (the look builder's Lens row). The action opens with its words ("Shallow depth of field: the subject sharp, the background falling into soft bokeh."), so every model reads it. Also under a `#` header, for its shots. Shallow focus shows the most; with a plate as the reference, the plate keeps its own geometry and the rest show less |
+| `view: back` | which of a character's `views` is sent: `full`, `medium`, `close` or `back` |
+| `lens: shallow` | the lens the shot is shot on: `spherical`, `anamorphic`, `vintage`, `wide`, `long`, `shallow`, `tilt_shift` or `deep` (the look builder's Lens row). The action opens with its words ("Shallow depth of field: the subject sharp, the background falling into soft bokeh."), so every model reads it. Also under a `#` header, for its shots. Shallow focus shows the most |
 | `profile: dialogue_close` | a render profile from the series config; also valid under a `#` header |
 | `target: ltx2` | the video model for this shot or sequence (`minimax_h3_ref2va`, `fasth3_omni`, `h3_singularity`, `h3_hybrid`, `ltx2`, `ltx2_ingredients`, `ltx2_msr`, `minimax_h3_fl2va`, `wan22_i2v`, `wan22_ti2v`, `wan22_vace`, a hosted model such as `seedance_2_5`, `hold` for a picture held still, or a show's own); see **Choosing a video target** |
 | `first: generate` / `last: refs/x.png` | how this shot's first / last keyframe is made: `generate`, `import`, `none`, or a path to an image; also valid under a `#` header (the default of its shots); see **Keyframes** |

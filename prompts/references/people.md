@@ -1,6 +1,29 @@
 # Wardrobe, groups and vehicles
 
-A reference for SKILL.md: a wardrobe change as a variant and how to cut round it, the same background people in several shots as a group, a blurred plate for a close-up, vehicles in motion. Read it when a character changes clothes, the same background people are seen twice, a vehicle moves, or a close-up needs nothing but blur behind the face.
+A reference for SKILL.md: a picture for each distance (`views`), a wardrobe change as a variant and how to cut round it, the same background people in several shots as a group, a blurred plate for a close-up, vehicles in motion. Read it when a character has (or needs) separate pictures by shot size, changes clothes, the same background people are seen twice, a vehicle moves, or a close-up needs nothing but blur behind the face.
+
+### A picture for each distance: `views`
+
+On H3 Ref2VA a character can have up to four separate pictures, and the shot's `size:`
+picks the one it sends, whole:
+
+```json
+"views": {
+  "full": "../refs/ada/ada_full.png",
+  "medium": "../refs/ada/ada_medium.png",
+  "close": "../refs/ada/ada_close.png",
+  "back": "../refs/ada/ada_back.png"
+}
+```
+
+`full` (head to toe) goes to wides and the angles `low`, `high` and `pov`; `medium` (the
+waist up) to `ms`, `mws`, `cowboy` and `ots`; `close` (head and shoulders) to `mcu`, `cu`
+and `ecu`. A strip's medium shots get the full-length panel, where the face is small and
+the model fills it in, so `medium` and `close` are the two worth making first. `back` is
+sent only when the shot says `view: back`, for everyone in it or by name (`view: ada back,
+bo close`); a wide that pushes in to a face may want `view: close` the same way. A view that
+isn't there gives way to the nearest one. `views` may stand beside a `sheet` (which other models still read) or replace it. A
+wardrobe variant has `views` of its own, never its base's. Props and vehicles have none.
 
 ### A wardrobe change is a new subject
 

@@ -134,6 +134,7 @@ class Shot:
     overlap: int | None = None       # `overlap:`: frames of the previous clip a latent holds
     legacy: list = field(default_factory=list)   # old forms read, for `seriesmith check`
     cold_open: bool | None = None    # `cold_open:` on the shot (None: its sequence's)
+    views: dict = field(default_factory=dict)    # `view:`: {subject id or "*": which of their pictures}
 
     def in_cold_open(self, seq: "Sequence | None" = None) -> bool:
         """Whether the shot plays before the opening titles (docs/TITLES_GUIDE.md): its
@@ -181,6 +182,8 @@ class Shot:
             d["continuous"] = self.continuous
         if self.cold_open is not None:
             d["cold_open"] = self.cold_open
+        if self.views:
+            d["views"] = dict(self.views)
         if self.unparsed:
             d["unparsed"] = dict(self.unparsed)
         return d
@@ -201,7 +204,7 @@ class Shot:
                    first=d.get("first"), last=d.get("last"),
                    continuous=d.get("continuous"), overlap=d.get("overlap"), sla=d.get("sla"),
                    lens=d.get("lens"), look=d.get("look"), legacy=list(d.get("legacy") or []),
-                   cold_open=d.get("cold_open"))
+                   cold_open=d.get("cold_open"), views=dict(d.get("views") or {}))
 
 
 @dataclass

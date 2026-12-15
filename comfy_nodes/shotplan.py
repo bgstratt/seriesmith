@@ -193,7 +193,9 @@ def plan_shot(doc: dict, index: int, panel_mode: str, fps: float,
     for sid in subject_ids[:MOST_SUBJECTS]:
         entry = book.get(sid, {})
         kind = entry.get("kind", "character")
-        path = resolve(entry.get("sheet", ""))
+        # one of the character's `views`, the whole picture (docs/CHARACTER_VIEWS.md)
+        view = (shot.get("pictures") or {}).get(sid)
+        path = resolve(view["path"] if view else entry.get("sheet", ""))
         if not path or not os.path.isfile(path):
             if not render_anyway:
                 raise FileNotFoundError(
@@ -205,7 +207,10 @@ def plan_shot(doc: dict, index: int, panel_mode: str, fps: float,
             blanked.append(f"Picture {len(refs) if len(refs) <= n_slots else len(refs) + 1}")
             continue
         label = f"{sid} ({kind}) {os.path.basename(path)}"
-        if kind == "character":
+        if view:
+            refs.append({"path": path, "panels": 1, "keep": [], "label": label,
+                         "how": f"{view['view']} view, whole"})
+        elif kind == "character":
             # `sheet_panels: 1` in the series config: a single picture, sent whole
             n_panels = int(entry.get("sheet_panels") or panels_total)
             how = "whole" if n_panels <= 1 else f"{mode_used} of {n_panels} panels"
