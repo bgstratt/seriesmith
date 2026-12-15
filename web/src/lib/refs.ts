@@ -22,13 +22,32 @@ export function voicesMissing(refs: Ref[]): Ref[] {
     && !(r.takes ?? []).some((t) => t.status === "ok" || t.status === "queued"));
 }
 
-/** kreagen.VIEWS, in order. */
-export const VIEWS: { view: string; label: string }[] = [
-  { view: "01_threequarter", label: "three-quarter" },
-  { view: "02_side", label: "side" },
-  { view: "03_back", label: "back" },
-  { view: "04_face", label: "face" },
+/** The waist up: a character's picture for medium shots, in no strip (refs.MEDIUM_VIEW). */
+export const MEDIUM_VIEW = "05_medium";
+
+/** A character's views, as they are shown (refs.CHARACTER_VIEWS), and which shots send each when
+ * the character's pictures are separate (`views`, docs/CHARACTER_VIEWS.md). */
+export const VIEWS: { view: string; label: string; sent: string }[] = [
+  { view: "01_threequarter", label: "three-quarter", sent: "wide and full shots" },
+  { view: MEDIUM_VIEW, label: "waist up", sent: "medium shots" },
+  { view: "04_face", label: "face", sent: "close shots" },
+  { view: "02_side", label: "side", sent: "only a shot that says view: side" },
+  { view: "03_back", label: "back", sent: "only a shot that says view: back" },
 ];
+
+/** kreagen.VIEWS, in the strip's order: the four a sheet is stitched from. */
+export const SHEET_VIEWS = ["01_threequarter", "02_side", "03_back", "04_face"];
+
+/** The series config gives them separate pictures (`views`): each shot sends one by its size. */
+export function hasSeparateViews(r: Pick<Ref, "views">): boolean {
+  return !!r.views?.some((v) => v.file);
+}
+
+/** A view of a character there's a picture of: its pick, or the one its `views` names. */
+export function viewMade(r: Ref, view: string): boolean {
+  const v = viewOf(r, view);
+  return !!v && (v.picked != null || !!v.file?.exists);
+}
 
 /**
  * P8: the reserved pseudo-view for a character's whole supplied sheet
@@ -145,7 +164,7 @@ export function pickedOf(r: Ref, view: string | null | undefined): number | null
 export function unpickedViews(r: Ref): string[] {
   if (!hasViews(r)) return [];
   const have = new Map(r.views!.map((v) => [v.view, v.picked]));
-  return VIEWS.map((v) => v.view).filter((v) => have.get(v) == null);
+  return SHEET_VIEWS.filter((v) => have.get(v) == null);
 }
 
 export function isAudioRef(r: Pick<Ref, "kind">): boolean {
@@ -218,8 +237,9 @@ export function missingPlan(refs: Ref[], pass: Pass): MissingGen[] {
     // keyframes have their own plan (lib/keyframes keyframePlan: continuity or a still)
     if (isKeyframeRef(r) || r.exists || !r.path || !canGenerate(r) || !usedBy(r, pass).length) continue;
     if (hasViews(r)) {
-      const need = r.views!.filter((v) => v.picked == null && !v.takes.some(inFlight)).map((v) => v.view);
-      if (need.length === r.views!.length) out.push({ ref: r.id, view: null, label: r.name });
+      // the waist up is asked for on its own, once there's a figure to draw it from
+      const need = r.views!.filter((v) => SHEET_VIEWS.includes(v.view) && v.picked == null && !v.takes.some(inFlight)).map((v) => v.view);
+      if (need.length === SHEET_VIEWS.length) out.push({ ref: r.id, view: null, label: r.name });
       else for (const v of need) out.push({ ref: r.id, view: v, label: `${r.name} ${v.replace(/^\d+_/, "")}` });
     } else if (!r.takes.some(inFlight)) {
       out.push({ ref: r.id, view: null, label: r.name });

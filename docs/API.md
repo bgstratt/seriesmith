@@ -2079,7 +2079,11 @@ you supply. Refs are the same thing whatever model consumes them. Each has a `sc
   first finished one (the sweep, `refs.auto_pick`). A server lists first and sweeps after, on
   a thread, sending ref events the page reloads on; `fresh=1` (2026-10-27) sweeps first there
   too, for a caller with no events (`seriesmith mcp`).
-- Characters have `views`; every other ref has `takes` and `picked` at top level.
+- Characters have `views`; every other ref has `takes` and `picked` at top level. They are the
+  sheet's four and `05_medium`, the waist up (2026-12-15), which is in no sheet: `view: null`
+  doesn't generate it. Each has `file`: `{as, path, exists, sha1}`, the series config's separate
+  picture of it (`views`; `as` its name there), or null. Picking a view writes that file; the
+  answer's `series_changed` is true when the series config gained it (docs/CHARACTER_VIEWS.md).
 - `exists` means the file renders read is on disk.
 - A `voice` ref lists `takes` for imported audio only; nothing generates voices yet.
 
@@ -2090,7 +2094,7 @@ Queues one candidate per call. It returns without waiting, like `/render`.
  "seed_mode": "auto" | "new" | "same", "seed": null, "prompt": null, "model": null,
  "loras": null, "steps": null, "note": ""}
 ```
-- A character with `view: null` queues all four views, sharing one seed (as
+- A character with `view: null` queues the sheet's four views, sharing one seed (as
   `kreagen` does).
 - `count` greater than 1 queues that many candidates, each with a new seed.
 - The workflow is `krea2_refs_t2i.json`, found through `resolve_workflow`. (Phase 7: the

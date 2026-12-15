@@ -57,7 +57,7 @@ shot's prompt for it (`compile_panels`: "a character model sheet … in four vie
 for `full`), so the prompt names the panels the loader sends; the take's shotlist
 records `panel_mode`.
 
-A character with `views` (separate full, medium, close and back pictures:
+A character with `views` (separate full, medium, close, side and back pictures:
 AUTHORING.md, CHARACTER_VIEWS.md) sends the one the shot's framing or its `view:`
 names, whole, however many subjects the shot has; the entry records it in
 `pictures`. `face` and `body` are then `close` and `full`.

@@ -75,6 +75,18 @@ class ChoiceTest(unittest.TestCase):
         self.assertEqual(sent(shot("ada", "ms", "view: back\n")), {"ada": "back"})
         self.assertEqual(sent(shot("ada, di", "ms", "view: ada close\n")), {"ada": "close", "di": "full"})
 
+    def test_what_the_script_may_call_them(self):
+        for said, view in (("front", "full"), ("3/4", "full"), ("three-quarter", "full"), ("waist", "medium"),
+                           ("face", "close"), ("medium", "medium")):
+            self.assertEqual(sent(shot("ada", "ws", f"view: {said}\n")), {"ada": view}, said)
+
+    def test_a_side_view_is_only_sent_when_asked_for(self):
+        cfg = config(ada={**SERIES["subjects"]["ada"], "views": {**ADA, "side": "refs/ada/ada_side.png"}})
+        self.assertEqual(sent(shot("ada", "ms"), cfg), {"ada": "medium"})
+        self.assertEqual(sent(shot("ada", "ms", "view: side\n"), cfg), {"ada": "side"})
+        _, report = build(shot("di", "ms", "view: side\n"))
+        self.assertTrue(any("no side view" in w for w in report["warnings"]))
+
     def test_a_view_that_is_missing(self):
         self.assertEqual(sent(shot("cy", "ms")), {"cy": "close"})
         self.assertEqual(sent(shot("cy", "ws")), {})              # the strip has a full length
@@ -139,7 +151,7 @@ class ConfigTest(unittest.TestCase):
         self.assertNotIn("sheet_panels", e["di_wet"])              # a strip of its own
 
     def test_what_is_refused(self):
-        for views in ({}, {"side": "a.png"}, {"full": ""}, "a.png"):
+        for views in ({}, {"sideways": "a.png"}, {"full": ""}, "a.png"):
             with self.assertRaises(ValueError):
                 config(x={"name": "X", "design": "x", "views": views})
         with self.assertRaises(ValueError):

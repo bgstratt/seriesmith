@@ -119,7 +119,7 @@ class ListingTest(RefsTest):
         ada = refs["subject:ada"]
         self.assertEqual((ada["scope"], ada["kind"], ada["name"], ada["path"]),
                          ("series", "character", "Ada", "refs/ada/ada_sheet_4panel.png"))
-        self.assertEqual([v["view"] for v in ada["views"]], R.VIEW_TAGS)
+        self.assertEqual([v["view"] for v in ada["views"]], R.CHARACTER_VIEWS)
         self.assertEqual((ada["takes"], ada["picked"], ada["exists"], ada["sha1"]),
                          ([], None, False, None))
         todo = {i["path"]: i for i in json.load(open(os.path.join(self.ep, "refs_todo.json"),
@@ -445,8 +445,69 @@ class PickTest(RefsTest):
         R.pick_take(self.s, bo, "03_back", 2)
         self.assertNotEqual(T.file_sha1(sheet), first)
         r = self.listing()["subject:bo"]
-        self.assertEqual([v["picked"] for v in r["views"]], [1, 1, 2, 1])
+        self.assertEqual([v["picked"] for v in r["views"]], [1, 1, 2, 1, None])
         self.assertTrue(r["exists"])
+
+
+class SeparateViewsTest(RefsTest):
+    """Picks as a character's separate pictures (`views`, docs/CHARACTER_VIEWS.md)."""
+
+    def put(self, view, rgb):
+        bo = self.ref("subject:bo")
+        t = R.import_take(self.s, bo, view, self.png(f"{view}.png", rgb=rgb))
+        res = R.pick_take(self.s, bo, view, t.take)
+        self.s = R.load_series(self.ep)
+        return res
+
+    def views(self):
+        return self.s.series_cfg["subjects"]["bo"].get("views")
+
+    def file(self, key):
+        return os.path.join(self.ep, "refs", "bo", f"bo_{key}.png")
+
+    def test_the_waist_up_with_a_figure_and_a_face_makes_the_set(self):
+        self.assertFalse(self.put(R.MEDIUM_VIEW, (1, 1, 1)).series_changed)
+        self.assertFalse(self.put("04_face", (2, 2, 2)).series_changed)
+        self.assertIsNone(self.views())
+        self.assertTrue(self.put("01_threequarter", (3, 3, 3)).series_changed)
+        self.assertEqual(self.views(), {k: f"refs/bo/bo_{k}.png" for k in ("full", "close", "medium")})
+        # a side picked later joins it; a new pick replaces that view's file only
+        self.assertTrue(self.put("02_side", (4, 4, 4)).series_changed)
+        before = T.file_sha1(self.file("close"))
+        self.assertFalse(self.put(R.MEDIUM_VIEW, (5, 5, 5)).series_changed)
+        self.assertEqual(T.file_sha1(self.file("close")), before)
+        self.assertEqual(T.file_sha1(self.file("medium")), T.file_sha1(self.png(rgb=(5, 5, 5))))
+        row = {v["view"]: v for v in self.listing()["subject:bo"]["views"]}
+        self.assertEqual(row[R.MEDIUM_VIEW]["file"]["as"], "medium")
+        self.assertTrue(row["02_side"]["file"]["exists"])
+        self.assertIsNone(row["03_back"]["file"])
+
+    @unittest.skipUnless(HAVE_PIL, "stitching needs PIL")
+    def test_a_strip_alone_stays_one(self):
+        for v in R.VIEW_TAGS:
+            self.put(v, (9, 9, 9))
+        self.assertIsNone(self.views())
+        self.assertTrue(os.path.isfile(self.ref("subject:bo").file))
+
+    def test_clearing_one_takes_it_out_and_keeps_the_rest(self):
+        for v in (R.MEDIUM_VIEW, "04_face", "01_threequarter"):
+            self.put(v, (1, 2, 3))
+        R.clear_pick(self.s, self.ref("subject:bo"), R.MEDIUM_VIEW)
+        self.s = R.load_series(self.ep)
+        self.assertEqual(sorted(self.views()), ["close", "full"])
+        self.assertTrue(os.path.isfile(self.file("full")))
+
+    def test_pictures_with_no_strip_are_never_stitched_over(self):
+        for v in (R.MEDIUM_VIEW, "04_face", "01_threequarter"):
+            self.put(v, (1, 2, 3))
+        cfg = json.load(open(self.s.config_file, encoding="utf-8"))
+        cfg["subjects"]["bo"].pop("sheet", None)
+        with open(self.s.config_file, "w", encoding="utf-8") as fh:
+            json.dump(cfg, fh)
+        self.s = R.load_series(self.ep)
+        for v in ("02_side", "03_back"):
+            self.assertFalse(self.put(v, (7, 7, 7)).stitched)
+        self.assertEqual(R.image_size(self.file("full")), (64, 32))
 
 
 class AutoPickTest(RefsTest):

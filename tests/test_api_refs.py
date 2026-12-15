@@ -131,7 +131,7 @@ class RefsApiTest(ApiTest):
             r = self.ok(A.put_refs_pick(self.ctx, {"ep": self.ep, "ref": "subject:bo",
                                                    "view": v, "take": 1}))
         self.assertTrue(r["exists"])
-        self.assertEqual([v["picked"] for v in r["views"]], [1, 1, 1, 1])
+        self.assertEqual([v["picked"] for v in r["views"]], [1, 1, 1, 1, None])
 
     def add_unused(self, sid="zed"):
         p = os.path.join(self.ep, "series.json")

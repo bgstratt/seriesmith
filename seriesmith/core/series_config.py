@@ -367,7 +367,7 @@ def is_person(entry: dict) -> bool:
 
 
 def _read_views(subjects: dict) -> None:
-    """A character's `views` ({"full" | "medium" | "close" | "back": a picture}, each one whole
+    """A character's `views` ({"full" | "medium" | "close" | "side" | "back": a picture}, each one whole
     picture, the shot's framing choosing between them: docs/CHARACTER_VIEWS.md), checked. With
     no `sheet` beside them the widest stands in for it, whole, for what reads one picture."""
     from . import framing

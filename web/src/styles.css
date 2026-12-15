@@ -456,7 +456,7 @@
 .h3-refthumb { background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; color: var(--h3-muted); }
 .h3-refthumb.h3-missing { outline: 1px dashed var(--h3-failed); outline-offset: -1px; color: var(--h3-failed); font-size: 10px; }
 .h3-ref-detail { padding: 4px 8px 8px 22px; display: flex; flex-direction: column; gap: 6px; }
-.h3-views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.h3-views { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .h3-view-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .h3-view-head { font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--h3-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h3-cand-col { display: flex; flex-direction: column; gap: 3px; max-height: 260px; overflow-y: auto; }

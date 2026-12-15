@@ -301,6 +301,17 @@ class TurnTest(Base):
         (job,) = R.plan_generate(self.s, req, rng=random.Random(0), ready=ready)
         return job
 
+    def test_the_waist_up_is_a_step_closer_with_the_face_beside_it(self):
+        req = R.GenRequest("subject:ada", R.MEDIUM_VIEW, target="qwen_image_21",
+                           edit={"take": None, "from_view": "01_threequarter", "turn": True})
+        (job,) = R.plan_generate(self.s, req, rng=random.Random(0))
+        self.assertIsNone(job.loras)
+        self.assertTrue(job.prompt.startswith(R.VIEW_TURNS_PROSE[R.MEDIUM_VIEW]))
+        face = R.picked_view_file(self.s, "ada", "04_face")
+        self.assertEqual([r["view"] for r in job.references],
+                         ["01_threequarter", "04_face"] if face else ["01_threequarter"])
+        self.assertEqual("second picture" in job.prompt, bool(face))
+
     def test_any_edit_model_turns_in_words(self):
         job = self.turn("flux2_klein_edit")
         self.assertEqual(job.target.id, "flux2_klein_edit")
@@ -309,7 +320,7 @@ class TurnTest(Base):
         self.assertEqual(job.edit["view"], "01_threequarter")
         self.assertTrue(job.edit["turn"])
         self.assertNotIn("<mva>", " ".join(R.VIEW_TURNS_PROSE.values()))
-        self.assertEqual(set(R.VIEW_TURNS_PROSE), set(R.VIEW_TURNS))
+        self.assertEqual(set(R.VIEW_TURNS_PROSE), {*R.VIEW_TURNS, R.MEDIUM_VIEW})
         # Qwen 2.1 named: the angles LoRA and its phrase, as before
         job = self.turn(R.TURN_TARGET)
         self.assertEqual(job.prompt, R.VIEW_TURNS["03_back"])

@@ -67,7 +67,7 @@ export function itemKey(ref: string, view: string | null, take: number, episode?
 /** The other episodes' candidates of the shared refs read so far, by ref id. */
 export type SharedTakes = ReadonlyMap<string, OwnerTake[]>;
 
-/** Where a ref keeps candidates: a character's four views and its sheets; a
+/** Where a ref keeps candidates: a character's views and its sheets; a
  * location's plate, 360s and tour holds; anything else its own. */
 export function galleryViews(r: Ref): (string | null)[] {
   if (hasViews(r)) return [...VIEWS.map((v) => v.view), SHEET_VIEW];
@@ -130,6 +130,11 @@ export function gallerySections(refs: Ref[], scope: GalleryScope, pass: Pass, sh
       }
     }
     items.sort(newestFirst);
+    // a character's picks in the order of the set, not of when each was made
+    if (scope.picksOnly && hasViews(r)) {
+      const order = galleryViews(r);
+      items.sort((a, b) => order.indexOf(a.view) - order.indexOf(b.view));
+    }
     const theirs = shared.get(r.id);
     const unread = isShared(r) && !theirs;
     if (theirs) {

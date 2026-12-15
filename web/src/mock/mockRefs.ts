@@ -12,7 +12,7 @@
 // `path: null`, `can_generate: false`.
 
 import seriesCfgRaw from "../../../tests/fixtures/kitchen_sink/series.json?raw";
-import { SHEET_VIEW, VIEWS, hasViews, viewLabel } from "../lib/refs";
+import { SHEET_VIEW, SHEET_VIEWS, VIEWS, hasViews, viewLabel } from "../lib/refs";
 import type {
   EditRef, Lora, MissingRef, Override, OverrideFields, Pass, Ref, RefDefaultSource, RefDefaults, RefEffective, RefGenerateRequest,
   RefGenerateResult, RefFrameSource, RefImportRequest, RefMatchResult, RefPickRequest, RefPickResult, RefTake, RefView, SeedMode,
@@ -482,11 +482,11 @@ export function createMockRefs(opts: {
   const seedOf = (r: MRef, n: number) => stableSeed(`${r.id}#${n}`);
   const charViews = (id: string, perView: number[], picks: (number | null)[]) => {
     const r = byId(id);
-    r.views!.forEach((v, i) => {
+    SHEET_VIEWS.map((id) => r.views!.find((v) => v.view === id)!).forEach((v, i) => {
       for (let k = 0; k < perView[i]; k++) addTake(r, v.view, { status: "ok", seed: seedOf(r, k) });
       v.picked = picks[i];
     });
-    if (r.views!.every((v) => v.picked != null)) setLive(r);
+    if (r.views!.every((v) => v.picked != null || !SHEET_VIEWS.includes(v.view))) setLive(r);
   };
   charViews("subject:ada", [2, 2, 1, 2], [1, 2, 1, 1]);
   charViews("subject:bo", [2, 1, 1, 0], [2, 1, null, null]);
@@ -652,7 +652,7 @@ export function createMockRefs(opts: {
     if (rv) {
       rv.picked = take;
       r.vcleared[rv.view] = false;
-      if (r.views!.every((v) => v.picked != null)) setLive(r);
+      if (r.views!.every((v) => v.picked != null || !SHEET_VIEWS.includes(v.view))) setLive(r);
     } else {
       r.picked = take;
       if (r.kind === "voice") {
@@ -834,7 +834,7 @@ export function createMockRefs(opts: {
       }
       if (req.target != null && !IMAGE_MODELS[req.target]) throw new RefError(`${req.target} isn't an image target`, 400);
       if (req.prompt != null && r.views?.length && !req.view) throw new RefError(`${r.id} is a character: a prompt is per view`, 400);
-      const views: (string | null)[] = r.views?.length ? (req.view ? [req.view] : VIEWS.map((v) => v.view)) : [null];
+      const views: (string | null)[] = r.views?.length ? (req.view ? [req.view] : SHEET_VIEWS) : [null];
       const out: RefGenerateResult = { queued: [], errors: [] };
       for (let c = 0; c < req.count; c++) {
         let shared: string | null = null; // all four views share one seed per candidate

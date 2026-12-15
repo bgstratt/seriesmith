@@ -3171,7 +3171,7 @@ ${warn.body}`)) return false;
       const r = await api().refsPick({ ep, ref, view, take });
       const isRef = !!r && typeof r === "object" && "id" in r;
       if (isRef) replaceRef(ep, r);
-      const sheet = !!view && isRef && !!r.views && r.views.length >= 4 && r.views.every((v) => v.picked != null);
+      const sheet = !!view && isRef && !!r.views && r.views.length >= 4 && r.live_from === "views";
       // Phase 9c-B: picking a voice for a character with no `voice_sample`
       // writes one into series.json (through the 9a save path, with a history copy)
       const wrote = isRef && r.series_changed === true;
@@ -3179,7 +3179,8 @@ ${warn.body}`)) return false;
         "success",
         `${refLabel(ref, view)}: ${tn(take)} is live`,
         wrote
-          ? `series.json now names ${r.path ?? "the sample"} as this character's voice_sample (the old file is in _history/).`
+          ? view ? `series.json's \`views\` now name this character's separate pictures, and each shot sends the one its size asks for (the old file is in _history/).`
+            : `series.json now names ${r.path ?? "the sample"} as this character's voice_sample (the old file is in _history/).`
           : sheet ? "All four views are picked: the sheet is stitched." : undefined,
       );
       // the live file changed: missing refs and ref-stale takes follow

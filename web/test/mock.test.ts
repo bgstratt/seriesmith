@@ -71,7 +71,7 @@ describe("mock refs", () => {
     expect(ids).toEqual(expect.arrayContaining(["subject:ada", "subject:rex", "subject:kettle", "subject:van", "location:street", "voice:ada"]));
     expect(ids).not.toContain("subject:_note");
     expect(refs.find((r) => r.id === "subject:rex")!.kind).toBe("character"); // no kind in the series config
-    expect(refs.find((r) => r.id === "subject:ada")!.views).toHaveLength(4);
+    expect(refs.find((r) => r.id === "subject:ada")!.views).toHaveLength(5);
     expect(refs.find((r) => r.id === "subject:van")!.kind).toBe("vehicle");
   });
 
@@ -106,7 +106,7 @@ describe("mock refs", () => {
       expect(new Set(res.queued.map((q) => q.seed)).size).toBe(2); // views share a seed per candidate
       await vi.runAllTimersAsync();
       const cy = (await api.refs(ep)).refs.find((r) => r.id === "subject:cy")!;
-      expect(cy.views!.every((v) => v.takes.length === 2 && v.takes.every((t) => t.status === "ok" && t.image))).toBe(true);
+      expect(cy.views!.filter((v) => v.view !== "05_medium").every((v) => v.takes.length === 2 && v.takes.every((t) => t.status === "ok" && t.image))).toBe(true);
       expect(events.some(([e, d]) => e === "seriesmith.ref" && (d as { status: string }).status === "ok" && (d as { ep: string }).ep === ep)).toBe(true);
       // Phase 9c-B: a voice generates too (an audio target), and `seconds` is
       // only for a voice — a keyframe's is 400

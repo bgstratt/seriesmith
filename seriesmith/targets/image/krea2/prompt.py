@@ -32,7 +32,13 @@ VIEWS = [
                         "neutral expression"),
 ]
 VIEW_TAGS = [tag for tag, _ in VIEWS]
-VIEW_DESC = dict(VIEWS)
+# The waist up (docs/CHARACTER_VIEWS.md): a character's picture for medium shots. A view like the
+# others, but never a panel of the strip, so it isn't one of VIEWS.
+MEDIUM_VIEW = "05_medium"
+VIEW_DESC = {**dict(VIEWS),
+             MEDIUM_VIEW: "a three-quarter view from the waist up, turned slightly toward the "
+                          "viewer's left, arms relaxed at the sides, neutral expression"}
+CHARACTER_VIEWS = [*VIEW_TAGS, MEDIUM_VIEW]
 
 # What an EDIT of one view can actually carry over from it, and what that view
 # must not be talked into showing. A back view has no face in it: asking to
@@ -54,6 +60,7 @@ VIEW_KEEP = {
                         "description says about the face. Draw the back of the head and "
                         "the back of what they are wearing."),
     "04_face":         ("the face, hair and line quality", ""),
+    MEDIUM_VIEW: ("the face, hair, build, proportions and line quality", ""),
 }
 
 # How each view is FRAMED. Three of the four want the whole figure in shot; the
@@ -67,6 +74,8 @@ VIEW_FRAME = {
     "03_back":         "the whole figure inside the frame with margin on every side",
     "04_face":         "framed close on the head and shoulders and cropped at the chest, "
                        "the head filling most of the frame, NOT the whole figure",
+    MEDIUM_VIEW: "framed from the top of the head to the waist, the figure filling the height of "
+                 "the frame, NOT the whole figure",
 }
 
 VIEW_TMPL = ("A single character reference view on a plain flat neutral background, "
@@ -113,7 +122,7 @@ def unshod(design: str) -> str:
 def view_design(view: str, design: str) -> str:
     """The design as one view of a sheet is told it: the close-up without
     footwear (unshod), the others as written."""
-    return unshod(design) if view == "04_face" else design
+    return unshod(design) if view in ("04_face", MEDIUM_VIEW) else design
 
 
 def view_prompt(view: str, design: str, look: str, w: int, h: int) -> str:

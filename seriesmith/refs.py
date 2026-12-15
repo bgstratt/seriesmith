@@ -108,7 +108,7 @@ from seriesmith.targets.image.krea2.graph import (  # noqa: E402,F401
     REFS_WORKFLOW, SAMPLER, SAVER, SCHED, STEPS, UNET, VAE, VIEW_SIZE, _one, _splice_lora,
     build_graph, patch_workflow, take_graph)
 from seriesmith.targets.image.krea2.prompt import (  # noqa: E402,F401
-    VIEW_DESC, VIEW_TAGS, VIEW_TMPL, VIEWS, angle_prompt, group_prompt, object_prompt,
+    CHARACTER_VIEWS, MEDIUM_VIEW, VIEW_DESC, VIEW_TAGS, VIEW_TMPL, VIEWS, angle_prompt, group_prompt, object_prompt,
     plate_prompt, sheet_prompt, view_edit_prompt, view_prompt)
 from seriesmith.core.series_config import is_animal, members, members_are  # noqa: E402
 from seriesmith.core import fileio as F
@@ -238,7 +238,7 @@ class Ref:
 
     @property
     def views(self) -> list[str | None]:
-        return list(VIEW_TAGS) if self.has_views else [None]
+        return list(CHARACTER_VIEWS) if self.has_views else [None]
 
     @property
     def is_audio(self) -> bool:
@@ -517,14 +517,14 @@ LOCATION_VIEWS = (PANO_VIEW, TOUR_VIEW)
 
 def check_view(ref: Ref, view, required: bool = False,
                allow_sheet: bool = False) -> str | None:
-    """A view for this ref: one of VIEW_TAGS for a character, None otherwise.
+    """A view for this ref: one of CHARACTER_VIEWS for a character, None otherwise.
     `allow_sheet` also takes SHEET_VIEW (a supplied whole sheet); see there."""
     if view in LOCATION_VIEWS and ref.kind == "location":
         return view
     if view in (None, ""):
         if required and ref.has_views:
             raise RefError(f"{ref.id} is a character: give a view "
-                           f"({', '.join(VIEW_TAGS)}"
+                           f"({', '.join(CHARACTER_VIEWS)}"
                            f"{' or ' + SHEET_VIEW if allow_sheet else ''})")
         return None
     if not ref.has_views:
@@ -534,8 +534,8 @@ def check_view(ref: Ref, view, required: bool = False,
             return view
         raise RefError(f"{SHEET_VIEW!r} is a supplied sheet, not a view to generate: "
                        f"a sheet is the four views stitched")
-    if view not in VIEW_TAGS:
-        raise RefError(f"view must be one of {', '.join(VIEW_TAGS)}"
+    if view not in CHARACTER_VIEWS:
+        raise RefError(f"view must be one of {', '.join(CHARACTER_VIEWS)}"
                        f"{', or ' + SHEET_VIEW if allow_sheet else ''}, not {view!r}")
     return view
 
@@ -721,16 +721,34 @@ def set_image_defaults(ep: str, fields: dict) -> dict:
 FACE_SIZES = ("cu", "mcu", "ecu")          # core/framing.py names
 
 
+# which of the series config's `views` each of a character's views is (docs/CHARACTER_VIEWS.md)
+CONFIG_VIEW = {"01_threequarter": "full", "02_side": "side", "03_back": "back",
+               "04_face": "close", MEDIUM_VIEW: "medium"}
+
+
+def config_view(ref: Ref, view: str | None) -> str | None:
+    """The file the series config's `views` names for this view (whether it's there or not)."""
+    path = (ref.entry.get("views") or {}).get(CONFIG_VIEW.get(view or "", ""))
+    return ref_file(ref.root, path) if path else None
+
+
+def own_sheet(ref: Ref) -> bool:
+    """A character with a sheet of their own: not one of their `views` standing in for it."""
+    return bool(ref.path) and ref.path not in (ref.entry.get("views") or {}).values()
+
+
 def picked_view_file(s: Series, subject: str, view: str) -> str | None:
-    """The file of a character view's picked take, or None."""
+    """The file of a character view's picked take, else the one the series config's `views`
+    names for it, or None."""
     ref = next((r for r in series_refs(s) if r.id == f"subject:{subject}"), None)
     if ref is None:
         return None
     n = picked_take(read_picks(ref.home), ref.id, view)
-    if n is None:
-        return None
-    t = next((t for t in list_takes(ref, view) if t.take == n), None)
-    return t.paths.image if t is not None and os.path.isfile(t.paths.image) else None
+    t = next((t for t in list_takes(ref, view) if t.take == n), None) if n is not None else None
+    if t is not None and os.path.isfile(t.paths.image):
+        return t.paths.image
+    live = config_view(ref, view)
+    return live if live and os.path.isfile(live) else None
 
 
 def variant_reference_images(s: Series, ref: Ref, view: str | None,
@@ -756,7 +774,8 @@ def variant_reference_images(s: Series, ref: Ref, view: str | None,
     picked = picked_view_file(s, base_id, view)
     if picked:
         d["path"] = picked
-    elif base.get("sheet") and os.path.isfile(ref_file(s.ep, base["sheet"])):
+    elif (view in VIEW_TAGS and base.get("sheet")      # the waist up is in no strip
+          and os.path.isfile(ref_file(s.ep, base["sheet"]))):
         d["path"] = ref_file(s.ep, base["sheet"])
         if panels_of(s, base) == len(VIEW_TAGS):       # a whole picture is never cut
             d["crop"] = {"panels": len(VIEW_TAGS), "index": VIEW_TAGS.index(view)}
@@ -1666,6 +1685,64 @@ def set_voice_sample(s: Series, subject: str, rel: str) -> bool:
     return True
 
 
+def write_views(s: Series, subject: str, views: dict | None) -> bool:
+    """Write `subjects.<subject>.views` into the series config, by the same path as a
+    `voice_sample`; None or {} removes it. False when it already said that."""
+    import json
+
+    from seriesmith import promote as P
+    from seriesmith import source as H
+    try:
+        src = H.read_source(s.ep, "series")
+        raw = json.loads(src.text)
+        entry = raw["subjects"][subject]
+    except H.SourceError as e:
+        raise RefError(str(e)) from None
+    except (ValueError, KeyError, TypeError):
+        raise RefError(f"{os.path.basename(s.config_file)} has no subject {subject!r} to give "
+                       f"`views` to, or isn't valid JSON") from None
+    if (entry.get("views") or {}) == (views or {}):
+        return False
+    if views:
+        entry["views"] = views
+    else:
+        entry.pop("views", None)
+    H.write_source(src, P.dump_series(raw, src.text))
+    return True
+
+
+def _view_path(ref: Ref, key: str) -> str:
+    """Where a character's `views` picture goes when the series config names none: beside their
+    sheet, `<id>_<key>.png`, relative to the ref's `root` with forward slashes."""
+    sid = T.safe_id(ref.subject or ref.id.split(":", 1)[-1])
+    folder = (os.path.dirname(ref.path).replace(os.sep, "/") if ref.path
+              else os.path.relpath(os.path.join(ref.home, "refs", sid), ref.root).replace(os.sep, "/"))
+    return f"{folder}/{sid}_{key}.png" if folder else f"{sid}_{key}.png"
+
+
+def _pick_into_views(s: Series, ref: Ref, view: str, image: str, chosen: dict) -> bool:
+    """A picked view as the character's separate picture of it. A character with `views` has that
+    one's file written (and named, when it wasn't). One without gets `views` once the waist up,
+    the three-quarter and the face are all picked: the waist up is in no strip, so a character
+    who has one is sent separate pictures. True when the series config changed."""
+    views = dict(ref.entry.get("views") or {})
+    files = {view: image}
+    if not views:
+        if not all((chosen.get(v) or {}).get("take") for v in (MEDIUM_VIEW, "01_threequarter", "04_face")):
+            return False
+        for v in CHARACTER_VIEWS:
+            n = (chosen.get(v) or {}).get("take")
+            t = next((t for t in list_takes(ref, v) if t.take == n), None) if n else None
+            if t is not None and os.path.isfile(t.paths.image):
+                files[v] = t.paths.image
+    for v, src in files.items():
+        rel = views.setdefault(CONFIG_VIEW[v], _view_path(ref, CONFIG_VIEW[v]))
+        _atomic_copy(src, ref_file(ref.root, rel))
+    changed = write_views(s, ref.subject or "", views)
+    ref.entry["views"] = views
+    return changed
+
+
 def set_provider_voice(s: Series, subject: str, service: str, voice: dict | None) -> bool:
     """Write the speaker a subject has on a provider (`subjects.<subject>.voices.<service>`: {"id",
     "name"}; None removes it) into the series config, by the same path as a `voice_sample`. A variant
@@ -1748,7 +1825,9 @@ def pick_take(s: Series, ref: Ref, view: str | None, take: int,
             "take": take, "sha1": T.file_sha1(t.paths.image), "picked": T.now()}
         save_picks(ref.home, picks)
         chosen = block["views"]
-        if all(v in chosen for v in VIEW_TAGS):
+        sheet = own_sheet(ref)
+        res.series_changed = _pick_into_views(s, ref, view, t.paths.image, chosen)
+        if sheet and all((chosen.get(v) or {}).get("take") for v in VIEW_TAGS):
             files = []
             for v in VIEW_TAGS:
                 vt = next((x for x in list_takes(ref, v) if x.take == chosen[v]["take"]), None)
@@ -1880,16 +1959,22 @@ def clear_pick(s: Series, ref: Ref, view: str | None = None) -> ClearResult:
     # live file only goes if it is still the file this pick wrote
     keep_live = (view == SHEET_VIEW and ref.file and os.path.isfile(ref.file)
                  and live_from(picks, ref) != SHEET_VIEW)
+    if ref.has_views and view in CONFIG_VIEW:
+        # the series config stops naming that picture (its file stays), unless it's the only one
+        views = {k: p for k, p in (ref.entry.get("views") or {}).items() if k != CONFIG_VIEW[view]}
+        if views and write_views(s, ref.subject or "", views):
+            ref.entry["views"] = views
+    keep_live = keep_live or (ref.has_views and (view == MEDIUM_VIEW or not own_sheet(ref)))
     if ref.file and os.path.isfile(ref.file) and not keep_live:
         os.remove(ref.file)
         removed.append(ref.file)
     if ref.has_views:
         views = block.setdefault("views", {})
         # a whole-ref clear takes the supplied sheet with it (its file is gone)
-        for v in ([view] if view else list(VIEW_TAGS) + [SHEET_VIEW]):
+        for v in ([view] if view else [*CHARACTER_VIEWS, SHEET_VIEW]):
             if v in views or view:
                 views[v] = {"cleared": stamp}
-        if view != SHEET_VIEW:
+        if view not in (SHEET_VIEW, MEDIUM_VIEW):
             block.pop("sha1", None)
             block.pop("stitched", None)
         if not view:
@@ -2449,6 +2534,9 @@ VIEW_FROM = {
     "04_face": "Show a close-up of this same character's face, looking straight at us, on a "
                "plain light grey background, nothing in their hands and nothing in front of "
                "their face.",
+    MEDIUM_VIEW: "Show this same character from the waist up in a three-quarter view from the front "
+                 "left, their head near the top of the frame and their waist at its bottom edge, on "
+                 "a plain light grey background.",
 }
 KEEP_SAME = (" Replace the entire background with flat, plain, even light grey: nothing else "
              "at all. Keep their face, hair, build, clothes and colours exactly the same, in the "
@@ -3242,7 +3330,14 @@ VIEW_TURNS_PROSE = {
                 "not visible; same hair and clothes, same lighting and plain background."),
     "04_face": ("Zoom in on this same character's face: a front-on head-and-shoulders close-up, "
                 f"facing the viewer, neutral expression; {_TURN_KEEP}."),
+    MEDIUM_VIEW: ("Move the camera closer to this same character, to a portrait from the waist up: "
+                  "the top of the head just below the top of the frame, the waist at its bottom "
+                  "edge, turned slightly toward the viewer's left, arms relaxed at the sides; "
+                  f"{_TURN_KEEP}."),
 }
+# with the face view beside it, the waist up takes the face from there: in the whole figure it's
+# too small to keep
+MEDIUM_FACE = " Their face is the one in the second picture, every feature of it the same."
 
 
 def turn_ready(ready=None) -> bool:
@@ -3316,7 +3411,7 @@ def plan_edit(s: Series, ref: Ref, req: GenRequest, overrides: dict | None = Non
     loras = req.loras
     ov_data = overrides if overrides is not None else load_overrides(ref.home)
     if turn:
-        if not ref.has_views or view not in VIEW_TURNS:
+        if not ref.has_views or view not in VIEW_TURNS_PROSE:
             raise RefError("edit.turn draws one of a character's views from another")
         # the request's model, else the episode's Turn model, else Qwen 2.1 + the
         # angles LoRA when it is installed, else the episode's edit model, told the
@@ -3326,14 +3421,20 @@ def plan_edit(s: Series, ref: Ref, req: GenRequest, overrides: dict | None = Non
             defaults = defaults if defaults is not None else image_defaults(s, ready)
             tid = defaults.get("turn_target")
         if not tid:
-            if turn_ready(ready):
+            # the waist up is a step closer, not a turn: no angles LoRA for it
+            if view != MEDIUM_VIEW and turn_ready(ready):
                 tid = TURN_TARGET
             else:
                 defaults = defaults if defaults is not None else image_defaults(s, ready)
                 tid = edit_target_for(s, ref, None, ov_data, ready, defaults).id
-        angles = tid == TURN_TARGET
-        req = dataclasses.replace(req, target=tid, prompt=req.prompt or (
-            VIEW_TURNS if angles else VIEW_TURNS_PROSE)[view])
+        angles = tid == TURN_TARGET and view in VIEW_TURNS
+        words = req.prompt or (VIEW_TURNS if angles else VIEW_TURNS_PROSE)[view]
+        if (view == MEDIUM_VIEW and not e.get("with") and from_view == "01_threequarter" and not req.prompt
+                and picked_view_file(s, ref.subject or "", "04_face")
+                and int(TG.load_target(tid, "image").capabilities().get("max_refs") or 0) > 1):
+            e = {**e, "with": [{"ref": ref.id, "view": "04_face"}]}
+            words += MEDIUM_FACE
+        req = dataclasses.replace(req, target=tid, prompt=words)
         wrap = False
         if loras is None and angles:
             loras = [{"name": TURN_LORA, "strength": TURN_STRENGTH}]
@@ -4754,7 +4855,7 @@ def _takes_in(ep: str, ref: Ref, sib: str, owner: str) -> list[dict]:
     other = dataclasses.replace(ref, home=sib)
     picks = read_picks(sib)
     out = []
-    for view in ([SHEET_VIEW, *VIEW_TAGS] if ref.has_views else [None]):
+    for view in ([SHEET_VIEW, *CHARACTER_VIEWS] if ref.has_views else [None]):
         live = picked_take(picks, ref.id, view)
         for t in list_takes(other, view):
             j = take_json(ep, other, t)
@@ -4863,11 +4964,16 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
         "views": [], "takes": [], "picked": None, "effective": None,
     }
     if ref.has_views:
-        for v in VIEW_TAGS:
+        for v in CHARACTER_VIEWS:
+            used = config_view(ref, v)
+            there = bool(used and os.path.isfile(used))
             vo = override_view(s, ref, v, ov_data, view_size, ready, defaults)
             eff = effective(s, ref, v, ov_data, view_size, ready, defaults)
             out["views"].append({
                 "view": v, "picked": picked_take(picks, ref.id, v),
+                # the series config's separate picture of it (`views`), what H3 Ref2VA is sent
+                "file": {"as": CONFIG_VIEW[v], "path": ep_rel(s.ep, used), "exists": there,
+                         "sha1": T.file_sha1(used) if there else None} if used else None,
                 "cleared": is_cleared(picks, ref.id, v),
                 "prompt": eff["prompt"] if eff else built_prompt(s, ref, v, view_size),
                 # P9: the series config's wording for THIS view, before any
@@ -5051,7 +5157,7 @@ def get_ref_json(ep: str, ref_id: str) -> dict:
 # a trailing revision marker people add and don't mean: walker_sheet_v2.png
 REV_RE = re.compile(r"_(?:v\d+|\d+|copy|final|new|edit|edited|fixed)$")
 # the word in a view tag, without its sheet-order number (01_threequarter)
-VIEW_WORDS = {v: v.split("_", 1)[1] if "_" in v else v for v in VIEW_TAGS}
+VIEW_WORDS = {v: v.split("_", 1)[1] if "_" in v else v for v in CHARACTER_VIEWS}
 
 
 def slugify(name: str) -> str:
@@ -5097,13 +5203,13 @@ def slot_names(ref: Ref, view: str | None) -> list[str]:
 
 def supply_slots(s: Series, refs: list[Ref] | None = None) -> list[dict]:
     """Every slot a supplied file could go into, with the names that mean it:
-    each ref, each of a character's four views, and a character's whole sheet."""
+    each ref, each of a character's views, and a character's whole sheet."""
     refs = refs if refs is not None else series_refs(s) + keyframe_refs(s.ep)
     out = []
     for ref in refs:
         if not ref.path and not ref.is_audio:
             continue                    # nothing to be live: nowhere to put a file
-        views = [SHEET_VIEW, *VIEW_TAGS] if ref.has_views else [None]
+        views = [SHEET_VIEW, *CHARACTER_VIEWS] if ref.has_views else [None]
         for v in views:
             out.append({"ref": ref, "view": v, "audio": ref.is_audio,
                         "names": slot_names(ref, v)})

@@ -1,7 +1,7 @@
 # Character views
 
 Design record and checklist: a character's reference as separate pictures (full length,
-medium, close-up, back), chosen by the shot's framing, in place of the four-panel strip.
+medium, close-up, side, back), chosen by the shot's framing, in place of the four-panel strip.
 
 ## Why
 
@@ -25,22 +25,32 @@ several figures in it gets drawn as several people.
 
 ## What it does
 
-A character has up to four pictures, each a file of its own:
+A character has up to five pictures, each a file of its own:
 
 | View | Holds | Sent for |
 |---|---|---|
 | `full` | head to feet, trimmed at the sides | `fs`, `ws`, `ews`, `low`, `high`, `pov` |
 | `medium` | the waist up | `ms`, `mws`, `cowboy`, `ots` |
 | `close` | head and shoulders | `mcu`, `cu`, `ecu` |
+| `side` | head to feet in profile, trimmed | only when the shot asks |
 | `back` | head to feet from behind, trimmed | only when the shot asks |
 
 - The framing decides, however many subjects the shot has. Each subject sends one picture.
-- A shot can name the view itself, per character: a person seen from behind, or a wide that
-  pushes in to a face.
+- A shot's `view:` names any of them instead, at any size, for everyone in it or per character:
+  a person seen from behind, or a wide that pushes in to a face. The words people use for them
+  are taken too (`three-quarter`, `3/4`, `front`, `waist`, `face`, `profile`).
 - A view that isn't there falls back to the nearest that is: `medium` to `close`, `close` to
-  `medium`, then `full`. `back` falls back to `full`, with a warning.
+  `medium`, then `full`. `side` and `back` fall back to `full`, with a warning.
 - The prompt says what the picture sent shows (a waist-up view, a view from behind).
-- The side view is no longer made: no render sent it.
+- The Refs tab shows the set in order: three-quarter, waist up, face, side, back. The waist up
+  (`05_medium`) is a view like the others, but in no strip, so it isn't one of the four a sheet
+  is stitched from, and generating "the sheet's four views" doesn't make it: **Closer** on its
+  column draws it from the three-quarter, with the face view beside it for the face.
+- Picking a view writes that view's file in `views`, and names it there if it wasn't. A character
+  with no `views` gets them once the waist up, the three-quarter and the face are all picked:
+  a waist-up picture has no other use. Until then, and for a character with none, the strip is
+  what renders read. A strip of their own is still stitched from the four; with no strip, nothing
+  is stitched over the picture standing in for one.
 - Trimming the empty sides is undecided (the test below): the code sends a view's file as it is.
 - A character with only a strip renders as before, a panel cut from it, so a show made before
   this keeps working. Converting a show cuts and trims its strips into `full`, `close` and
@@ -73,7 +83,9 @@ ep02 sh4870 and sh2780 of The First Oath, on the seeds of the takes they are com
   `full`, `pair` and `full` still the strip's panels
 - [x] The shot loader and Cloud's path send a view's file (the entry's `pictures`); the face pass
   draws from `close`; renaming a subject moves its views
-- [ ] The Refs tab: four views, the waist-up one made from the other two
+- [x] The Refs tab and the gallery: the waist up in the set, made from the other two; a pick
+  writes `views`; the shot form's **Picture**
+- [x] `side`, and `view:` taking any of the five
 - [ ] Converting a show's strips
 - [ ] The other targets
 - [x] AUTHORING, H3_TARGET, the skill, tests (`tests/test_character_views.py`)

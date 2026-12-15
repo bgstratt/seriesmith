@@ -448,7 +448,7 @@ def _views(val: str, subject_ids: set[str], n: int, line: str) -> dict:
     out = {}
     for part in val.split(","):
         words = part.split()
-        if not words or len(words) > 2 or words[-1].lower() not in framing.VIEWS:
+        if not words or len(words) > 2 or words[-1].lower() not in framing.VIEW_NAMES:
             raise ScriptError(n, line, f"`view: {val.strip()}` must be one of "
                                        f"{', '.join(framing.VIEWS)}, or each character's "
                                        f"(`view: ada back, bo close`)")
@@ -456,7 +456,7 @@ def _views(val: str, subject_ids: set[str], n: int, line: str) -> dict:
         if who != "*" and who not in subject_ids:
             raise ScriptError(n, line, f"'{who}' is not in series.json's subjects "
                                        f"({', '.join(sorted(subject_ids))})")
-        out[who] = words[-1].lower()
+        out[who] = framing.VIEW_NAMES[words[-1].lower()]
     return out
 
 

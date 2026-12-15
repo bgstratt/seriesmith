@@ -89,6 +89,7 @@ class Speakers:
 VIEW_WORDS = {"full": "a three-quarter view of the whole body",
               "medium": "a view from the waist up",
               "close": "a head-and-shoulders facial close-up",
+              "side": "a side view of the whole body, in profile",
               "back": "a view of the whole body from behind"}
 
 

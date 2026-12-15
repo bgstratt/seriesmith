@@ -954,7 +954,7 @@ changes is a second subject (a variant), and the change itself is cut round.
 
 ### A picture for each distance: `views`
 
-On H3 Ref2VA a character can have up to four separate pictures, and the shot's `size:`
+On H3 Ref2VA a character can have up to five separate pictures, and the shot's `size:`
 picks the one it sends, whole:
 
 ```json
@@ -962,16 +962,18 @@ picks the one it sends, whole:
   "full": "../refs/ada/ada_full.png",
   "medium": "../refs/ada/ada_medium.png",
   "close": "../refs/ada/ada_close.png",
+  "side": "../refs/ada/ada_side.png",
   "back": "../refs/ada/ada_back.png"
 }
 ```
 
-`full` (head to toe) goes to wides and the angles `low`, `high` and `pov`; `medium` (the
+`full` (head to toe, three-quarter) goes to wides and the angles `low`, `high` and `pov`; `medium` (the
 waist up) to `ms`, `mws`, `cowboy` and `ots`; `close` (head and shoulders) to `mcu`, `cu`
 and `ecu`. A strip's medium shots get the full-length panel, where the face is small and
-the model fills it in, so `medium` and `close` are the two worth making first. `back` is
-sent only when the shot says `view: back`, for everyone in it or by name (`view: ada back,
-bo close`); a wide that pushes in to a face may want `view: close` the same way. A view that
+the model fills it in, so `medium` and `close` are the two worth making first. A
+shot's `view:` names one instead, any of the five at any size, for everyone in it or by name
+(`view: ada back, bo close`): `view: close` for a wide that pushes in to a face. `side` and
+`back` are sent only when a shot asks. A view that
 isn't there gives way to the nearest one. `views` may stand beside a `sheet` (which other models still read) or replace it. A
 wardrobe variant has `views` of its own, never its base's. Props and vehicles have none.
 
@@ -1132,7 +1134,7 @@ sound: running footsteps on grass, fabric movement
 | `retention: partially_copy` | how closely a dubbed shot copies the recording: `fully_copy`, `partially_copy` or `reference` (H3 Ref2VA; dub shots only) |
 | `model:`, `lora:`, `steps:` | per-shot render overrides; also valid under a `#` header. `lora:` takes one LoRA (`soft_light.safetensors`, `soft_light.safetensors:0.6` for a strength) or a chain of them separated by commas, applied in that order (`lora: turbo_8step.safetensors, soft_light.safetensors:0.6`); `lora: none` for none: where the pass's LoRA is a turbo (H3's), that renders the full model, the pass's base preset (20 steps, `res_multistep` on H3); a shot's own `steps:` still wins |
 | `sla: off` | H3's sparse attention (PlagueKind's `H3SLAAttention`) left out: about 40% slower, a little smoother frame to frame. Also under a `#` header, in a profile (`"sla": "off"`) or for the series (`"sla": "off"` in its `series` block); `on` is the default |
-| `view: back` | which of a character's `views` is sent: `full`, `medium`, `close` or `back` |
+| `view: back` | which of a character's `views` is sent, instead of the size's: `full`, `medium`, `close`, `side` or `back` |
 | `lens: shallow` | the lens the shot is shot on: `spherical`, `anamorphic`, `vintage`, `wide`, `long`, `shallow`, `tilt_shift` or `deep` (the look builder's Lens row). The action opens with its words ("Shallow depth of field: the subject sharp, the background falling into soft bokeh."), so every model reads it. Also under a `#` header, for its shots. Shallow focus shows the most |
 | `profile: dialogue_close` | a render profile from the series config; also valid under a `#` header |
 | `target: ltx2` | the video model for this shot or sequence (`minimax_h3_ref2va`, `fasth3_omni`, `h3_singularity`, `h3_hybrid`, `ltx2`, `ltx2_ingredients`, `ltx2_msr`, `minimax_h3_fl2va`, `wan22_i2v`, `wan22_ti2v`, `wan22_vace`, a hosted model such as `seedance_2_5`, `hold` for a picture held still, or a show's own); see **Choosing a video target** |

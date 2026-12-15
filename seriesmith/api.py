@@ -748,7 +748,7 @@ def _refs_waiting(ctx: Context, ep: str, rids: list, views: list | None = None):
         for rid in rids:
             ref = R.find_ref(s, rid)
             for v in (views if views is not None else
-                      (R.VIEW_TAGS if ref.has_views else [None])):
+                      (R.CHARACTER_VIEWS if ref.has_views else [None])):
                 for t in R.list_takes(ref, v):
                     if t.status == "queued" and (t.sidecar or {}).get("comfy_prompt_id") in alive:
                         return True

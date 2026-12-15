@@ -349,7 +349,7 @@ def view_picture(entry: dict, want: str) -> dict | None:
     if not views:
         return None
     strip = entry.get("sheet") and int(entry.get("sheet_panels") or 0) != 1
-    if strip and want in ("full", "back") and not (views.get(want) or views.get("full")):
+    if strip and want in ("full", *framing.TURNED) and not (views.get(want) or views.get("full")):
         return None
     v = next(v for v in framing.VIEW_ELSE[want] if views.get(v))
     return {"path": views[v], "view": v}
@@ -570,13 +570,13 @@ def _compile_shot(ctx: Ctx, seq: dict, i: int, shot: dict, seq_loc: dict) -> dic
 
     pictures = shot_pictures(book, subjects, shot, ctx.panel_mode)
     if panel_view == "face" and subjects[0] not in pictures \
-            and view_wanted(subjects[0], shot, ctx.panel_mode) in ("full", "back"):
+            and view_wanted(subjects[0], shot, ctx.panel_mode) in ("full", *framing.TURNED):
         panel_view = "body"
     for s in subjects:
-        if book[s].get("kind", "character") == "character" \
-                and view_wanted(s, shot, ctx.panel_mode) == "back" \
-                and (pictures.get(s) or {}).get("view") != "back":
-            warnings.append(f"{shot['id']}: `view: back`, and {s} has no back view in the series "
+        want = view_wanted(s, shot, ctx.panel_mode)
+        if book[s].get("kind", "character") == "character" and want in framing.TURNED \
+                and (pictures.get(s) or {}).get("view") != want:
+            warnings.append(f"{shot['id']}: `view: {want}`, and {s} has no {want} view in the series "
                             f"config's `views`: they are sent from the front")
     for s in subjects:
         r = picture_request(s, book[s], pictures.get(s))
@@ -712,9 +712,9 @@ def _compile_group(ctx: Ctx, seq: dict, i: int, seq_loc: dict) -> dict:
     for sid in sent:
         wants = {view_wanted(s, sh) for sh, e in zip(shots, entries) for s in e["subjects"]
                  if sent_of[s] == sid}
-        want = "back" if wants == {"back"} else next(
-            (v for v in ("full", "medium", "close") if v in wants - {"back"}), "full")
-        picture = view_picture(book[sid], "full" if "back" in wants and want != "back" else want)
+        want = (next(iter(wants)) if len(wants) == 1 else "full" if wants & set(framing.TURNED)
+                else next((v for v in ("full", "medium", "close") if v in wants), "full"))
+        picture = view_picture(book[sid], want)
         if picture:
             pictures[sid] = picture
     group["_views"] = {s: p["view"] for s, p in pictures.items()}
