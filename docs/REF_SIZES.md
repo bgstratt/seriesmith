@@ -37,9 +37,17 @@ larger views (made, imported, or a model's own, as Hidream O1's) lost it there.
   more). `kreagen --panel-height` still forces one.
 - An imported picture was and is kept at its own size; a crop is as large as its master.
 - The Generate bar lists 2K sizes and takes a typed one.
+- `ref_image_size` as a number (2026-12-14): the short side, in pixels, of the subjects'
+  pictures as a render sends them (`shotplan.fit_short`, the shot loader and Comfy Cloud's
+  path). `match` at 2560x1440 still sends a 2048 panel at about 1920; at 1024 a picture costs
+  far less memory, and the test shots showed no visible loss. The
+  sheets on disk keep their size, so nothing is lost and a re-picked sheet needs no second
+  copy. The plate isn't touched.
 
 ## Checklist
 
+- [x] `ref_image_size` as a number: the preset, the compile, the loader, Cloud, tests
+- [ ] A take rendered with it on local ComfyUI
 - [x] The series config's sizes, the sheet, the form, the bar, tests
 - [x] A real character made at 2048 and stitched, on local ComfyUI (8192x2048)
 - [ ] What larger references cost an H3 final in time

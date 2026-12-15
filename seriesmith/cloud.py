@@ -235,7 +235,7 @@ def _lower_loader(g: dict, nid: str, staging: str) -> dict:
 def picture(sp, spec: dict, path: str) -> tuple[str, tuple[int, int]]:
     """The file one picture slot sends, and its size: flat grey, the picture
     itself when it goes whole (LoadImage reads it as the loader does), else
-    its kept panels side by side, as a PNG at `path`."""
+    its kept panels side by side, at the show's size (fit_short), as a PNG at `path`."""
     from PIL import Image, ImageOps
 
     if "neutral" in spec:
@@ -245,13 +245,21 @@ def picture(sp, spec: dict, path: str) -> tuple[str, tuple[int, int]]:
     with Image.open(spec["path"]) as raw:
         img = ImageOps.exif_transpose(raw).convert("RGB")
     box = sp.crop_box(img.width, int(spec.get("panels") or 1), list(spec.get("keep") or []))
+    short = spec.get("short")
     if box == [(0, img.width)]:
-        return spec["path"], img.size
+        size = sp.fit_short(*img.size, short)
+        if size == img.size:
+            return spec["path"], img.size
+        img.resize(size, Image.LANCZOS).save(path)
+        return path, size
     out = Image.new("RGB", (sum(x1 - x0 for x0, x1 in box), img.height))
     x = 0
     for x0, x1 in box:
         out.paste(img.crop((x0, 0, x1, img.height)), (x, 0))
         x += x1 - x0
+    size = sp.fit_short(*out.size, short)
+    if size != out.size:
+        out = out.resize(size, Image.LANCZOS)
     out.save(path)
     return path, out.size
 

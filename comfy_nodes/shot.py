@@ -203,6 +203,19 @@ def crop_panels(sheet: torch.Tensor, panels: int, keep: list[int]) -> torch.Tens
     return torch.cat([sheet[:, :, x0:x1, :] for x0, x1 in box], dim=2)
 
 
+def fit_picture(img: torch.Tensor, short: int | None) -> torch.Tensor:
+    """A picture brought down to `short` pixels on its short side (shotplan.fit_short)."""
+    from PIL import Image
+
+    h, w = int(img.shape[1]), int(img.shape[2])
+    size = _plan.fit_short(w, h, short)
+    if size == (w, h):
+        return img
+    arr = (img[0].clamp(0, 1) * 255).round().to(torch.uint8).cpu().numpy()
+    arr = np.asarray(Image.fromarray(arr).resize(size, Image.LANCZOS), dtype=np.float32) / 255.0
+    return torch.from_numpy(arr)[None, ...]
+
+
 def _read_pcm_wav(path: str) -> tuple[torch.Tensor, int]:
     """Read an integer PCM wav with the stdlib. Raises for anything exotic."""
     import wave
@@ -425,7 +438,8 @@ class SeriesmithShotLoader:
         def picture(spec: dict) -> torch.Tensor:
             if "neutral" in spec:
                 return _neutral(*spec["neutral"])
-            return crop_panels(load_image(spec["path"]), spec["panels"], spec["keep"])
+            return fit_picture(crop_panels(load_image(spec["path"]), spec["panels"], spec["keep"]),
+                               spec.get("short"))
 
         refs = [picture(r) for r in plan["refs"]]
         ref_bg = picture(plan["bg"])

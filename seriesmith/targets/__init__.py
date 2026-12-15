@@ -1067,9 +1067,16 @@ class Target:
         # the show's pictures, whichever model of the family a shot renders on
         if self.kind == "video" and "ref_image_size" in extra and "ref_image_size" in block:
             size = block["ref_image_size"]
+            if isinstance(size, int) and not isinstance(size, bool) \
+                    and REF_IMAGE_SHORT[0] <= size <= REF_IMAGE_SHORT[1]:
+                # pixels: the loader brings each subject's picture down to it
+                extra["ref_image_short"] = size
+                size = "match"
             if size not in REF_IMAGE_SIZES:
                 raise ValueError(f"series.json `{'series' if pass_ == 'final' else pass_}."
-                                 f"ref_image_size` is {size!r}: match or max")
+                                 f"ref_image_size` is {size!r}: match or max, or the "
+                                 f"short side in pixels, {REF_IMAGE_SHORT[0]} to "
+                                 f"{REF_IMAGE_SHORT[1]}")
             extra["ref_image_size"] = size
         if (s.get("target") or machine_default("video")) != self.id and self.kind == "video":
             # Not the series target (a shot or profile picked this one): the
@@ -1832,6 +1839,7 @@ def target_for_workflow(name: str) -> Target | None:
 # profiles and target selection
 # ---------------------------------------------------------------------------
 
+REF_IMAGE_SHORT = (256, 2048)           # or the short side of a subject's picture, in pixels
 REF_IMAGE_SIZES = ("match", "max")      # how large H3 reads each picture (Target.preset)
 
 PROFILE_KEYS = ("target", "model", "loras", "steps", "sla", "look", "lens")

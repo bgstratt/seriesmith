@@ -93,7 +93,10 @@ grid. The four setups, and the master each delivers:
 in `proxy` for proxies (H3 Ref2VA and its family). `match` shrinks each picture to about the
 render's own size; `max` sends it at full size, up to 2048 on the short side. Left out, finals
 use `max` and proxies `match`. With pictures much larger than the render (2048 pixel sheets on
-a 1344×768 shot), `"ref_image_size": "match"` in `series` renders faster.
+a 1344×768 shot), `"ref_image_size": "match"` in `series` renders faster. A number is the
+short side in pixels for the characters' and props' pictures, such as `"ref_image_size": 1024`:
+the files stay as they are and the shot is sent smaller ones, while the place's picture goes as
+with `match`. It frees memory for a longer shot at 2560×1440.
 
 ### The master recipe: `upscale.master`
 

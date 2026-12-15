@@ -729,6 +729,9 @@ def compile_legacy(target, ep: dict, series_cfg: dict, pass_: str,
             # `match` and the final says `max` (presets), and neither depends
             # on what a saved canvas happens to hold.
             "ref_image_size": preset.extra.get("ref_image_size", "max"),
+            # the subjects' pictures at a short side of the show's own (a number there)
+            **({"ref_image_short": preset.extra["ref_image_short"]}
+               if preset.extra.get("ref_image_short") else {}),
             "audio_policy": "generate", "master_track": ctx.recording,
         },
         "subjects": {

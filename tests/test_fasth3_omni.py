@@ -188,6 +188,17 @@ class ShotPlanTest(unittest.TestCase):
         self.assertEqual(p["audio"][0]["path"], stem)
         self.assertEqual(p["audio"][0]["end"], 4.0)
 
+    def test_a_shows_picture_size_is_the_subjects_only(self):
+        doc = self.doc(2, None)
+        self.assertNotIn("short", self.plan(doc)["refs"][0])
+        doc["defaults"]["ref_image_short"] = 1024
+        p = self.plan(doc)
+        self.assertEqual([r.get("short") for r in p["refs"]], [1024, 1024, None])
+        self.assertNotIn("short", p["bg"])
+        self.assertEqual(self.sp.fit_short(2048, 2048, 1024), (1024, 1024))
+        self.assertEqual(self.sp.fit_short(4096, 2048, 1024), (2048, 1024))
+        self.assertEqual(self.sp.fit_short(1344, 768, 1024), (1344, 768))      # never enlarged
+
     def test_an_old_omni_shotlist_keeps_its_plate_at_picture_9(self):
         p = self.plan(self.doc(2, 8))
         self.assertEqual(len(p["refs"]), 8)
