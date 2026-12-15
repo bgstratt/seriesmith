@@ -110,8 +110,10 @@ def composite_intro(r: dict, n: str) -> str:
     figures = [p for p in parts if p.get("role") != "plate"]
     plate = next((p for p in parts if p.get("role") == "plate"), None)
     names = _and([ref_label(p) for p in figures])
-    people = any(p.get("kind", "character") == "character" for p in figures)
-    keep = "face, body, clothes and colours" if people else "shape and colours"
+    people = any(p.get("kind", "character") == "character" and not p.get("animal") for p in figures)
+    beasts = any(p.get("animal") for p in figures)
+    keep = ("face, body, clothes and colours" if people else
+            "markings, build and colours" if beasts else "shape and colours")
     who = "each of them" if len(figures) > 1 else ("them" if people else "it")
     if figures and plate:
         return (f"{n.capitalize()} shows {names} in front of {ref_label(plate)}: draw "
@@ -140,9 +142,14 @@ def reference_intro(refs: list[dict], word: str = "image") -> str:
             out.append(f"{n.capitalize()} is the background plate: use its setting, layout, "
                        f"colours and light for the scene.")
         elif r.get("members"):
+            keep = ("markings, builds and colours" if r.get("animal")
+                    else "faces, bodies, clothes and colours")
             out.append(f"{n.capitalize()} is {ref_label(r)}, a group of {r['members']} different "
-                       f"{r.get('members_are') or 'people'}: draw each of them exactly as in {n} (the same faces, bodies, "
-                       f"clothes and colours), each one once, posed for this shot.")
+                       f"{r.get('members_are') or 'people'}: draw each of them exactly as in {n} (the same {keep}), "
+                       f"each one once, posed for this shot.")
+        elif r.get("animal"):
+            out.append(f"{n.capitalize()} is {ref_label(r)}: draw this animal exactly as in "
+                       f"{n} (the same markings, build and colours), posed for this shot.")
         else:
             what = "character" if r.get("kind", "character") == "character" else "object"
             out.append(f"{n.capitalize()} is {ref_label(r)}: draw this {what} exactly as in "

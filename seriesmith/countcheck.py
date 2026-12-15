@@ -73,7 +73,9 @@ def _shot(root: str, shot_id: str) -> tuple[dict | None, dict, dict]:
         text = fh.read()
     variants = variant_of(cfg)
     epi = BLD.parse_script(text, subjects, chars, variants)
-    people = {c: max(1, int(book[c].get("members") or 1)) for c in chars}
+    # an animal (`animal: true`) is no person the check would count
+    people = {c: 0 if book[c].get("animal") is True else max(1, int(book[c].get("members") or 1))
+              for c in chars}
     for seq in epi["sequences"]:
         for sh in seq["shots"]:
             if sh.get("id") == shot_id:

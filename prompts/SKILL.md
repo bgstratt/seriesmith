@@ -181,7 +181,8 @@ shot 93. So:
 
 - `style.look` opens every shot's description ("The target video is …"), so it sets the
   photography of the whole series. See **Writing the `look` line**.
-- `kind` is `character`, `prop` or `vehicle`. Only characters speak.
+- `kind` is `character`, `prop` or `vehicle`. Only characters speak. An animal is a
+  character with `"animal": true` (see **A group: the same extras every shot**).
 - A character's `sheet` is a **four-panel strip** (three-quarter body, side, back, face),
   and a shot gets one panel of it: the three-quarter body, or the face on a one-character
   close-up. A picture you supply that is **one image** of the character (a portrait, a

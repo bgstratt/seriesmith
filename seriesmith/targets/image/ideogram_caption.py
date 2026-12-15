@@ -281,7 +281,11 @@ def keyframe_prompt(shot, seq, series_cfg: dict, which: str,
             if r.get("members"):
                 kind, keep = "character_reference:character_move", (
                     f"a group of {r['members']} different {r.get('members_are') or 'people'}, each "
-                    f"drawn once with the same face, body, clothes and colours as in {n}")
+                    f"drawn once with the same "
+                    f"{'markings, build' if r.get('animal') else 'face, body, clothes'} and colours as in {n}")
+            elif r.get("animal"):
+                kind, keep = "character_reference:character_move", (
+                    f"the same markings, build and colours as in {n}")
             elif r.get("kind", "character") == "character":
                 kind, keep = "character_reference:character_move", (
                     f"the same face, body, clothes and colours as in {n}")

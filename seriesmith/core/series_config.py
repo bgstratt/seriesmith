@@ -39,6 +39,12 @@ any character (`who:`/`with:`) and costs one reference slot however many people
 it holds. Its picture is one whole image, never a model sheet, so loading gives
 it `sheet_panels: 1` (`members()` reads the count).
 
+A character with `animal: true` is an **animal**: a horse, a lion cub, a goat, or a
+group of them (`members`). It is cast, pictured and voiced as a character is, but
+prompts never count it among the people in frame nor give it a face and clothes to
+keep: counted as a person, a rider's horse had H3 add two men to a one-man shot
+(`is_animal()` reads it; a variant inherits it).
+
 A location with `of: <another location>` is an **angle** of it: the same place
 from another camera (the bay from the drive, from inside the SUV). Nothing is
 inherited -- an angle has its own `description` and `plate`, and a shot still
@@ -95,6 +101,7 @@ def series_config_from(series_cfg: dict) -> dict:
     _crop_defaults(series_cfg["locations"])     # a crop's description, before it's required
     _check_required(series_cfg)
     _check_groups(series_cfg["subjects"])
+    _check_animals(series_cfg["subjects"])
     _check_ambience(series_cfg["locations"])
     profile_styles(series_cfg)                 # a profile's look and lens, checked
     _check_continuous(series_cfg)
@@ -335,9 +342,39 @@ def members(entry: dict) -> int:
 
 def members_are(entry: dict) -> str:
     """What a group's members are, as a plural noun (`members_are`: "horses", "geese"): what
-    every prompt calls them. "people" when left out."""
+    every prompt calls them. "people" when left out ("animals" for a group of animals)."""
     v = entry.get("members_are") if isinstance(entry, dict) else None
-    return " ".join(v.split()) if isinstance(v, str) and v.strip() else "people"
+    if isinstance(v, str) and v.strip():
+        return " ".join(v.split())
+    return "animals" if is_animal(entry) else "people"
+
+
+def is_animal(entry: dict) -> bool:
+    """A character that is an animal (`animal: true`): cast and pictured as a character,
+    never counted or kept as a person. Safe on an entry that hasn't been through the loader."""
+    return (isinstance(entry, dict) and entry.get("animal") is True
+            and entry.get("kind", "character") == "character")
+
+
+def is_person(entry: dict) -> bool:
+    """A character that is a person: what the prompts count in frame and keep a face and
+    clothes for. Neither a prop, a vehicle nor an animal."""
+    return (isinstance(entry, dict) and entry.get("kind", "character") == "character"
+            and not is_animal(entry))
+
+
+def _check_animals(subjects: dict) -> None:
+    """`animal` is true or false, and only on a character: a prop or a vehicle is
+    never counted as a person anyway."""
+    for sid, e in subjects.items():
+        if "animal" not in e:
+            continue
+        if not isinstance(e["animal"], bool):
+            raise ValueError(f"subject '{sid}' has `animal: {e['animal']!r}`: it is true or false")
+        if e["animal"] and e.get("kind", "character") != "character":
+            raise ValueError(f"subject '{sid}' is a {e['kind']} with `animal: true`: an animal "
+                             f"is a character (its sheet and voice are a character's), only "
+                             f"never counted as a person")
 
 
 def _check_groups(subjects: dict) -> None:
@@ -357,7 +394,8 @@ def _check_groups(subjects: dict) -> None:
                              f"belongs in `extras:` or in the plate")
         if e.get("kind", "character") != "character":
             raise ValueError(f"subject '{sid}' is a {e['kind']} with `members`: only a "
-                             f"character can be a group of people")
+                             f"character can be a group (of people, or of animals with "
+                             f"`animal: true`)")
         if int(e.get("sheet_panels") or 1) != 1:
             raise ValueError(f"subject '{sid}' is a group (`members: {n}`) with "
                              f"`sheet_panels: {e['sheet_panels']}`: a group's picture is one "

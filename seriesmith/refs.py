@@ -110,7 +110,7 @@ from seriesmith.targets.image.krea2.graph import (  # noqa: E402,F401
 from seriesmith.targets.image.krea2.prompt import (  # noqa: E402,F401
     VIEW_DESC, VIEW_TAGS, VIEW_TMPL, VIEWS, angle_prompt, group_prompt, object_prompt,
     plate_prompt, sheet_prompt, view_edit_prompt, view_prompt)
-from seriesmith.core.series_config import members, members_are  # noqa: E402
+from seriesmith.core.series_config import is_animal, members, members_are  # noqa: E402
 from seriesmith.core import fileio as F
 
 IMAGE_TARGET = TG.load_target(TG.DEFAULT_IMAGE_TARGET, "image")
@@ -848,6 +848,8 @@ def _reference_parts(s: Series, sh, sq) -> list[dict]:
         d = {"role": "subject", "subject": sid, "name": e.get("name", sid), "kind": kind}
         if members(e):
             d["members"], d["members_are"] = members(e), members_are(e)
+        if is_animal(e):
+            d["animal"] = True
         if kind == "character" and not members(e):
             p = picked_view_file(s, sid, view)
             if p:
@@ -3200,6 +3202,8 @@ def _picture_of(s: Series, ref: Ref, view: str | None, take: int | None,
         d["take"] = take
     if members(ref.entry):
         d["members"], d["members_are"] = members(ref.entry), members_are(ref.entry)
+    if is_animal(ref.entry):
+        d["animal"] = True
     return d
 
 

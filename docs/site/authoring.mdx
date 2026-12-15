@@ -289,7 +289,8 @@ any other.
 
 - `style.look` opens every shot's description ("The target video is …"), so it sets the
   photography of the whole series. See **Writing the `look` line**.
-- `kind` is `character`, `prop` or `vehicle`. Only characters speak.
+- `kind` is `character`, `prop` or `vehicle`. Only characters speak. An animal is a
+  character with `"animal": true` (see **A group: the same extras every shot**).
 - A character's `sheet` is a **four-panel strip** (three-quarter body, side, back, face),
   and a shot gets one panel of it: the three-quarter body, or the face on a one-character
   close-up. A picture you supply that is **one image** of the character (a portrait, a
@@ -1958,7 +1959,13 @@ is what keeps H3 from drawing the same woman twice. Put where they are in the ac
   of four identical gowns is read as one person four times.
 - **A group that isn't people** says what its members are: `"members_are": "horses"` (a team of
   horses, a flock of geese). Every prompt calls them that instead of "people"; left out, a
-  pair of carriage horses is drawn with a driver beside them.
+  pair of carriage horses is drawn with a driver beside them. A group of animals also takes
+  `"animal": true`.
+- **An animal, alone or a group, is a character with `"animal": true`** (a horse, a lion cub,
+  a goat): it has a sheet, a slot and a voice like anyone, but its prompts never count it
+  among the people in frame or keep a face and clothes for it, only its coat, markings and
+  build. Counted as a person, a knight's warhorse had H3 add two more men to the shot. Cast a
+  rider's horse in `who:` with them, or the model invents one.
 - It works on every target. H3 Ref2VA defines it in the headcount. LTX-2, Wan and H3 from
   keyframes call it "N different people, each appearing once" in their prose, and their
   reference sheets carry its picture whole, never cut to one panel.
