@@ -353,10 +353,13 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(g[J.node_of(g, "UNETLoader")]["inputs"]["unet_name"], MODEL)
         lo = g[J.node_of(g, "LoraLoaderModelOnly")]["inputs"]
         self.assertEqual((lo["lora_name"], lo["strength_model"]), (LORA4, 1.0))
-        # the LoRA sits between the model and everything that read it
+        # the LoRA, then the sparse attention (last, as in Ref2VA's graph), sit between the
+        # model and everything that read it
         for ctype in ("BasicScheduler", "BasicGuider"):
             src = g[J.node_of(g, ctype)]["inputs"]["model"][0]
-            self.assertEqual(g[src]["class_type"], "LoraLoaderModelOnly")
+            self.assertEqual(g[src]["class_type"], "H3SLAAttention")
+            self.assertEqual(g[g[src]["inputs"]["model"][0]]["class_type"], "LoraLoaderModelOnly")
+        self.assertEqual(TG.load_target(FL, "video").binding.bypass, {"H3SLAAttention": "model"})
         self.assertEqual(g[J.node_of(g, "BasicScheduler")]["inputs"]["steps"], 4)
         self.assertEqual(g[J.node_of(g, "KSamplerSelect")]["inputs"]["sampler_name"], "euler")
         self.assertEqual(g[J.node_of(g, "RandomNoise")]["inputs"]["noise_seed"], job.seed)
