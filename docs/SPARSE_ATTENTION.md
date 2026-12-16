@@ -29,11 +29,23 @@ A wide of one man on a sea cliff, sky above (5.17 s):
 | **Spark 20%** | **10.5** | clean; close to full |
 | Spark 20%, the first 4 steps full | 12.8 | clean; nearly the same as full |
 | Spark 40% | not timed | clean; no visible gain on 20% |
+| Veda, 80% sparse (27% computed) | 12.5 | clean; pose, castle and coastline differ from full |
+| Veda as trained (32 tiles, 15% computed) | 9.1 | pale haze over the far meadow; composition far from full |
 | Full, comfy_kitchen | 19.9 | clean: the reference |
 
 A seated figure before a dark carved wall (5.88 s): SLA 9.3 min, a mesh over the whole
 wall; Spark 20% 12.5 min, the carving drawn. A dissolve to a closer view at about 1 s was
 in both, so it isn't the attention.
+
+Veda's predictor is for 1344x768 and the 8-step turbo LoRA; 2560x1440 at 20 steps is
+outside what it was trained on, and with 20% kept it is slower than Spark and further from full.
+
+## A workflow saved in ComfyUI
+
+A copy of a target's workflow saved in ComfyUI wins over the repo's, so one saved before this
+change still renders SLA: `seriesmith targets --install-workflow minimax_h3_ref2va --force`
+updates it, `--revert-workflow` removes it. Jobs already queued keep the graph they were
+queued with.
 
 ## An older ComfyUI
 
@@ -43,8 +55,8 @@ node isn't there at all.
 
 ## Open
 
-- [ ] Veda (learned, third-party), at 20% kept and as trained.
 - [ ] H3 Hybrid, Singularity, Pika H3 Flex, the H3 still and the location tours still use SLA.
-- [ ] Spark with the turbo LoRAs (the proxy pass): not compared with SLA yet.
+- [ ] Spark with the turbo LoRAs (the proxy pass): clean on one 832x480, 4-step
+      proxy, 26 to 32 s against SLA's 19.
 - [ ] `sla: off` runs PyTorch's attention (46.8 min for a 5.17 s shot); ComfyUI's
       `ModelAttentionBackend` (comfy kitchen) took 19.9.
