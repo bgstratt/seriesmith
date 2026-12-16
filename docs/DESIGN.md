@@ -124,7 +124,7 @@ to be confirmed.
 
 A node a target can do without (binding `bypass_if_missing`, e.g. H3's
 `H3SLAAttention` from a third-party pack) is spliced out by the local backend
-where ComfyUI hasn't it, the take noting it, and readiness calls the target
+where ComfyUI hasn't it (or has it without the method the graph names: Spark before 0.48), the take noting it, and readiness calls the target
 degraded rather than not ready: a render needs no pack beyond core ComfyUI and
 seriesmith's own.
 

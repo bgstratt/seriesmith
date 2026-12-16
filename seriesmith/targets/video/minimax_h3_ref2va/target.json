@@ -88,7 +88,7 @@
       "audio_vae": {"class_type": "VAELoader", "field": "vae_name", "feeds": ["VAEDecodeAudio", "vae"]}
     },
     "review_nodes": ["SaveVideo", "CreateVideo"],
-    "bypass_if_missing": {"H3SLAAttention": "model"}
+    "bypass_if_missing": {"BlockSparseAttention": "model"}
   },
 
   "models": {

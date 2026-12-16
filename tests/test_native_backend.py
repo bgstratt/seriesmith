@@ -266,12 +266,34 @@ class NativeBackendTest(unittest.TestCase):
         self.assertEqual(self.comfy.prompts[run.id]["5"]["inputs"]["model"], ["4", 0])
         self.assertEqual(run.notes, [])
 
+    def test_a_method_this_comfyui_is_too_old_for_is_spliced_out(self):
+        """ComfyUI before 0.48 has the node, without Spark: it would refuse the graph."""
+        self.comfy.finish = lambda g: ok_entry({})
+        self.comfy.nodes.add("BlockSparseAttention")
+        graph = {"3": {"class_type": "UNETLoader", "inputs": {}},
+                 "4": {"class_type": "BlockSparseAttention",
+                       "inputs": {"model": ["3", 0], "selection": "spark-attn",
+                                  "selection.keep_percent": 20}},
+                 "5": {"class_type": "KSampler", "inputs": {"model": ["4", 0]}}}
+
+        def offers(*keys):
+            self.backend.object_info = lambda: {"BlockSparseAttention": {"input": {"required": {
+                "selection": ["COMFY_DYNAMICCOMBO_V3", {"options": [{"key": k} for k in keys]}]}}}}
+        offers("sol-attn", "vsa")
+        run = self.backend.submit(graph)
+        self.assertEqual(self.comfy.prompts[run.id]["5"]["inputs"]["model"], ["3", 0])
+        self.assertIn("no spark-attn in this ComfyUI", run.notes[0])
+        offers("spark-attn", "vsa")
+        run = self.backend.submit(graph)
+        self.assertEqual(self.comfy.prompts[run.id]["5"]["inputs"]["model"], ["4", 0])
+        self.assertEqual(run.notes, [])
+
 
 class BypassTest(unittest.TestCase):
     def test_the_h3_targets_can_do_without_sparse_attention(self):
         self.assertEqual(TG.bypassable().get("H3SLAAttention"), "model")
         t = TG.load_target("minimax_h3_ref2va", "video")
-        self.assertEqual(E.target_nodes(t)["H3SLAAttention"]["tier"], "optional")
+        self.assertEqual(E.target_nodes(t)["BlockSparseAttention"]["tier"], "optional")
 
     def test_every_consumer_reads_the_passed_through_input(self):
         g = {"1": {"class_type": "A", "inputs": {}},

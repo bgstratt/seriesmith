@@ -947,6 +947,21 @@ def choices_in(object_info: dict, ctype: str, field_name: str,
     return []
 
 
+def choice_missing(object_info: dict, node: dict) -> str | None:
+    """The method a graph's node asks for that this ComfyUI's version of the node
+    doesn't offer (a dynamic combo, e.g. BlockSparseAttention's `selection:
+    spark-attn` before ComfyUI 0.48), or None: offered, or nothing to say."""
+    inputs = ((object_info or {}).get(node.get("class_type")) or {}).get("input") or {}
+    for name, spec in {**(inputs.get("optional") or {}), **(inputs.get("required") or {})}.items():
+        want = (node.get("inputs") or {}).get(name)
+        if not (isinstance(want, str) and len(spec) > 1 and spec[0] == "COMFY_DYNAMICCOMBO_V3"):
+            continue
+        keys = [o.get("key") for o in spec[1].get("options") or [] if isinstance(o, dict)]
+        if keys and want not in keys:
+            return want
+    return None
+
+
 def execution_error(entry: dict | None) -> str | None:
     """The exception message of a failed job's /history entry; None if it didn't fail."""
     st = (entry or {}).get("status") or {}

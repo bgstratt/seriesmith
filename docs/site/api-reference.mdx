@@ -4474,7 +4474,8 @@ nothing said so. That is the case Phase 11 exists to make visible.
 
 ## H3 reference cost, and `ref_image_size` per pass (measured 2026-09-22)
 
-What a shot costs on `minimax_h3_ref2va` is its **sequence length**, and the sparse-attention
+(Measured with `H3SLAAttention`; Ref2VA and FL2VA use Spark since 2026-12-16,
+docs/SPARSE_ATTENTION.md.) What a shot costs on `minimax_h3_ref2va` is its **sequence length**, and the sparse-attention
 node (`H3SLAAttention`) makes that worse than linear: reference and prompt tokens are
 **pinned** — kept dense while video tokens are sparsified — so a token of conditioning costs
 several times a token of video.

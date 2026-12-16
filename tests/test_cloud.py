@@ -155,10 +155,10 @@ class LowerTest(Episode):
         self.assertTrue(plan["loaded_refs"])
 
     def test_a_node_the_target_can_do_without_is_spliced_out(self):
-        _, _, g, lowered, plan = self.lower(lacking={"H3SLAAttention"})
-        self.assertIn("H3SLAAttention", {v["class_type"] for v in g.values()})
-        self.assertNotIn("H3SLAAttention", {v["class_type"] for v in lowered.values()})
-        self.assertIn("H3SLAAttention isn't on Comfy Cloud: rendered without it", plan["notes"])
+        _, _, g, lowered, plan = self.lower(lacking={"BlockSparseAttention"})
+        self.assertIn("BlockSparseAttention", {v["class_type"] for v in g.values()})
+        self.assertNotIn("BlockSparseAttention", {v["class_type"] for v in lowered.values()})
+        self.assertIn("BlockSparseAttention isn't on Comfy Cloud: rendered without it", plan["notes"])
 
     def test_a_node_cloud_hasnt_refuses_the_job(self):
         with self.assertRaises(J.NotPortable) as cm:

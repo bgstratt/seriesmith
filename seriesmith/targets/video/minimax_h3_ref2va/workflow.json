@@ -1602,14 +1602,14 @@
     },
     {
       "id": 4,
-      "type": "H3SLAAttention",
+      "type": "BlockSparseAttention",
       "pos": [
         -2600,
         743.3449999999999
       ],
       "size": [
         560,
-        240
+        230
       ],
       "flags": {},
       "order": 14,
@@ -1622,60 +1622,83 @@
           "link": 3
         },
         {
-          "localized_name": "sparsity_ratio",
-          "name": "sparsity_ratio",
+          "localized_name": "selection",
+          "name": "selection",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "selection"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "selection.keep_percent",
+          "name": "selection.keep_percent",
           "type": "FLOAT",
           "widget": {
-            "name": "sparsity_ratio"
+            "name": "selection.keep_percent"
           },
           "link": null
         },
         {
-          "localized_name": "block_size",
-          "name": "block_size",
+          "localized_name": "start_percent",
+          "name": "start_percent",
+          "type": "FLOAT",
+          "widget": {
+            "name": "start_percent"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "end_percent",
+          "name": "end_percent",
+          "type": "FLOAT",
+          "widget": {
+            "name": "end_percent"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "dense_blocks",
+          "name": "dense_blocks",
+          "type": "STRING",
+          "widget": {
+            "name": "dense_blocks"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "min_tokens",
+          "name": "min_tokens",
+          "type": "INT",
+          "widget": {
+            "name": "min_tokens"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "extra_tokens",
+          "name": "extra_tokens",
+          "type": "INT",
+          "widget": {
+            "name": "extra_tokens"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sink_conditioning",
+          "name": "sink_conditioning",
           "type": "COMBO",
           "widget": {
-            "name": "block_size"
+            "name": "sink_conditioning"
           },
           "link": null
         },
         {
-          "localized_name": "min_seq_len",
-          "name": "min_seq_len",
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "min_seq_len"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "dense_last_steps",
-          "name": "dense_last_steps",
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "dense_last_steps"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "protect_audio",
-          "name": "protect_audio",
-          "shape": 7,
+          "localized_name": "verbose",
+          "name": "verbose",
           "type": "BOOLEAN",
           "widget": {
-            "name": "protect_audio"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "enabled",
-          "name": "enabled",
-          "shape": 7,
-          "type": "BOOLEAN",
-          "widget": {
-            "name": "enabled"
+            "name": "verbose"
           },
           "link": null
         }
@@ -1691,27 +1714,32 @@
           ]
         }
       ],
-      "title": "H3 SLA Attention (LAST in chain)",
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)",
       "properties": {
         "cnr_id": "comfy-core",
-        "ver": "0.30.0",
-        "Node name for S&R": "H3SLAAttention"
+        "Node name for S&R": "BlockSparseAttention"
       },
       "widgets_values": [
-        0.85,
-        "64",
-        8192,
+        "spark-attn",
+        20,
         0,
-        true,
-        true
+        1,
+        "",
+        12288,
+        256,
+        "exact_kv_and_rows",
+        false
       ],
       "widgets_values_named": {
-        "sparsity_ratio": 0.85,
-        "block_size": "64",
-        "min_seq_len": 8192,
-        "dense_last_steps": 0,
-        "protect_audio": true,
-        "enabled": true
+        "selection": "spark-attn",
+        "selection.keep_percent": 20,
+        "start_percent": 0,
+        "end_percent": 1,
+        "dense_blocks": "",
+        "min_tokens": 12288,
+        "extra_tokens": 256,
+        "sink_conditioning": "exact_kv_and_rows",
+        "verbose": false
       }
     },
     {

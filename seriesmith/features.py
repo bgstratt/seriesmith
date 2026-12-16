@@ -522,8 +522,9 @@ def catalog() -> list[Feature]:
                        "A 4-step all-in-one edit checkpoint, up to three reference pictures (relights and "
                        "turns too)."),
         Feature("h3.sparse_attention", "h3", "H3 sparse attention",
-                "ComfyUI-PlagueKind-Nodes: the attention H3's turbo LoRAs were trained with. "
-                "Without it H3 renders without it (degraded). The location tours need it.",
+                "ComfyUI-PlagueKind-Nodes: the sparse attention of H3 Hybrid, Singularity and the H3 "
+                "still. They render without it (degraded). The location tours need it. H3 Ref2VA "
+                "and FL2VA use ComfyUI's own instead.",
                 [_pack("ComfyUI-PlagueKind-Nodes")], restart=True),
         Feature("h3.vae_mt", "h3", "H3 MT video VAE (int8)",
                 "Optional, for every H3 model: lovartai's fine-tune of H3's video decoder, in Kijai's "

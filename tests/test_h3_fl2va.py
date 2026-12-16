@@ -357,9 +357,9 @@ class RenderTest(unittest.TestCase):
         # model and everything that read it
         for ctype in ("BasicScheduler", "BasicGuider"):
             src = g[J.node_of(g, ctype)]["inputs"]["model"][0]
-            self.assertEqual(g[src]["class_type"], "H3SLAAttention")
+            self.assertEqual(g[src]["class_type"], "BlockSparseAttention")
             self.assertEqual(g[g[src]["inputs"]["model"][0]]["class_type"], "LoraLoaderModelOnly")
-        self.assertEqual(TG.load_target(FL, "video").binding.bypass, {"H3SLAAttention": "model"})
+        self.assertEqual(TG.load_target(FL, "video").binding.bypass, {"BlockSparseAttention": "model"})
         self.assertEqual(g[J.node_of(g, "BasicScheduler")]["inputs"]["steps"], 4)
         self.assertEqual(g[J.node_of(g, "KSamplerSelect")]["inputs"]["sampler_name"], "euler")
         self.assertEqual(g[J.node_of(g, "RandomNoise")]["inputs"]["noise_seed"], job.seed)

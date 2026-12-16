@@ -250,20 +250,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -766,20 +769,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -1324,20 +1330,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -1854,20 +1863,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -2379,20 +2391,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -2929,20 +2944,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -3471,20 +3489,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -4014,20 +4035,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -4539,20 +4563,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -5064,20 +5091,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -5580,20 +5610,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -6096,20 +6129,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -6658,20 +6694,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -7175,20 +7214,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -7728,20 +7770,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -8259,20 +8304,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -8804,20 +8852,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -9315,20 +9366,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -9845,20 +9899,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -10358,20 +10415,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -10878,20 +10938,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -11400,20 +11463,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -11914,20 +11980,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -12452,20 +12521,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -12972,20 +13044,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -13492,20 +13567,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -14003,20 +14081,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -14514,20 +14595,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -15037,20 +15121,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -15549,20 +15636,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -16085,20 +16175,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {
@@ -16599,20 +16692,23 @@
     },
     "4": {
      "_meta": {
-      "title": "H3 SLA Attention (LAST in chain)"
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
      },
-     "class_type": "H3SLAAttention",
+     "class_type": "BlockSparseAttention",
      "inputs": {
-      "block_size": "64",
-      "dense_last_steps": 0,
-      "enabled": true,
-      "min_seq_len": 8192,
+      "dense_blocks": "",
+      "end_percent": 1,
+      "extra_tokens": 256,
+      "min_tokens": 12288,
       "model": [
        "3",
        0
       ],
-      "protect_audio": true,
-      "sparsity_ratio": 0.85
+      "selection": "spark-attn",
+      "selection.keep_percent": 20,
+      "sink_conditioning": "exact_kv_and_rows",
+      "start_percent": 0,
+      "verbose": false
      }
     },
     "40": {

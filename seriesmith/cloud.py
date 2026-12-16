@@ -143,6 +143,10 @@ def lower(g: dict, job, take, info: dict, where: str = CLOUD) -> tuple[dict, dic
     present = {v.get("class_type") for v in g.values()}
     gone = {c: via for c, via in bypassable().items() if c in present and c not in info}
     notes += [f"{c} isn't on {where}: rendered without it" for c in J.bypass_nodes(g, gone)]
+    old = {v["class_type"]: w for v in g.values() if v.get("class_type") in bypassable()
+           and (w := J.choice_missing(info, v))}
+    notes += [f"{c} has no {old[c]} on {where}: rendered without it"
+              for c in J.bypass_nodes(g, {c: bypassable()[c] for c in old})]
 
     staging = tempfile.mkdtemp(prefix="seriesmith_cloud_")
     try:

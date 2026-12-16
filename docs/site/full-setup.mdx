@@ -122,10 +122,12 @@ their pictures and lip-syncs what they say.
 - **The two LoRAs** are accelerators. Without them a pass still renders, on the slower
   base preset, and the take says so.
 - **[ComfyUI-PlagueKind-Nodes](https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes)**
-  adds `H3SLAAttention`, the sparse attention the turbo LoRAs were trained with.
-  - Without it, H3 renders with the node left out, and the editor marks H3 as
-    **degraded**.
-  - With it, you get the quality and speed the LoRAs were made for.
+  adds `H3SLAAttention`, the sparse attention of H3 Hybrid, Singularity, the H3 still and
+  the location tours. Without it they render with the node left out, and the editor marks
+  them as **degraded** (the tours need it).
+- **H3 Ref2VA and FL2VA** use ComfyUI's own sparse attention (Spark), which needs no pack
+  but ComfyUI 0.48 or newer. An older ComfyUI renders without it, slower, and the take
+  says so.
 - **The MT video VAE** (optional, Features: H3 MT video VAE) is lovartai's fine-tune of H3's
   video decoder. Once it's in `models/vae/`, every H3 model's renders and upscales, and
   Refine faces, use it instead of the stock one. With several installed, the order is MT

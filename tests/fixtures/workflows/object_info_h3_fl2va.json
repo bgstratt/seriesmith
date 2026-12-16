@@ -106,6 +106,212 @@
    "SIGMAS"
   ]
  },
+ "BlockSparseAttention": {
+  "input": {
+   "required": {
+    "model": [
+     "MODEL",
+     {
+      "tooltip": "The model to patch."
+     }
+    ],
+    "selection": [
+     "COMFY_DYNAMICCOMBO_V3",
+     {
+      "display_name": "method",
+      "tooltip": "Method used to choose key blocks for full token-level attention. spark-attn: Spark-Attn (arXiv:2611.24256) is training-free; it regroups each head's tokens so every block holds similar keys, keeps a fixed percentage of key blocks exactly and summarizes the rest per query row. sol-attn: Sparsifying Online Attention uses a training-free adaptive threshold for each attention head and query block. sla: Sparse-Linear Attention keeps a fixed percentage of the highest-scoring key blocks; use only with model weights trained for this pattern. vsa: Video Sparse Attention (FastVideo) uses 3D video tiling and a learned coarse attention branch; requires model weights trained with VSA, such as FastH3.",
+      "options": [
+       {
+        "key": "spark-attn",
+        "inputs": {
+         "required": {
+          "keep_percent": [
+           "FLOAT",
+           {
+            "tooltip": "Percent of key blocks each query block keeps exactly; every other block reaches each query row as one weighted summary key. Higher is closer to dense.",
+            "default": 20.0,
+            "min": 0.5,
+            "max": 95.0,
+            "step": 0.5
+           }
+          ]
+         }
+        }
+       },
+       {
+        "key": "sol-attn",
+        "inputs": {
+         "required": {
+          "tau": [
+           "FLOAT",
+           {
+            "tooltip": "Threshold in score-distribution sigmas. Higher is sparser: 1.0 keeps ~16% of key blocks exact, 1.5 ~7%, 2.0 ~2.7%.",
+            "default": 1.3,
+            "min": 0.0,
+            "max": 4.0,
+            "step": 0.05
+           }
+          ]
+         }
+        }
+       },
+       {
+        "key": "sla",
+        "inputs": {
+         "required": {
+          "keep_percent": [
+           "FLOAT",
+           {
+            "tooltip": "Percent of key blocks each query block keeps exactly (sinks and the diagonal ride on top). The selection SLA-style LoRAs are distilled against; without such a LoRA higher is closer to dense.",
+            "default": 10.0,
+            "min": 0.5,
+            "max": 95.0,
+            "step": 0.5
+           }
+          ]
+         }
+        }
+       },
+       {
+        "key": "vsa",
+        "inputs": {
+         "required": {
+          "keep_percent": [
+           "FLOAT",
+           {
+            "tooltip": "Percent of video tiles each query tile keeps; VSA-trained checkpoints such as FastH3-VSA use 10. Uses the model's to_gate_compress layers for the coarse branch when present.",
+            "default": 10.0,
+            "min": 0.5,
+            "max": 95.0,
+            "step": 0.5
+           }
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "start_percent": [
+     "FLOAT",
+     {
+      "tooltip": "Percentage point when sparse attention begins. Before this point, attention stays dense.",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01
+     }
+    ],
+    "end_percent": [
+     "FLOAT",
+     {
+      "tooltip": "Percentage point when sparse attention ends. After this point, attention returns to dense.",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01
+     }
+    ],
+    "dense_blocks": [
+     "STRING",
+     {
+      "tooltip": "Transformer blocks that always run dense, e.g. '0, 1, 47-49'.",
+      "advanced": true,
+      "default": "",
+      "multiline": false
+     }
+    ],
+    "min_tokens": [
+     "INT",
+     {
+      "tooltip": "Sequences shorter than this stay dense.",
+      "advanced": true,
+      "default": 12288,
+      "min": 0,
+      "max": 1048576,
+      "step": 512
+     }
+    ],
+    "extra_tokens": [
+     "INT",
+     {
+      "tooltip": "Extra top-scoring tokens each query block attends beyond its selected blocks. Closer to dense for more attention time; 256 recommended, 0 disables. Used by sol-attn and sla; ignored by spark-attn and vsa.",
+      "advanced": true,
+      "default": 256,
+      "min": 0,
+      "max": 256,
+      "step": 64
+     }
+    ],
+    "sink_conditioning": [
+     "COMBO",
+     {
+      "tooltip": "MiniMax-H3 only. exact_kv: every query attends the packed text/audio/reference rows exactly (~3% cost). exact_kv_and_rows: additionally runs the target-audio query rows dense (keeps generated audio intact); with spark-attn, every conditioning row. text_and_audio: as exact_kv_and_rows for text and audio only; reference images/videos and guide frames go sparse with the target video (faster with large references). off: everything sparse.",
+      "advanced": true,
+      "default": "exact_kv_and_rows",
+      "multiselect": false,
+      "options": [
+       "exact_kv",
+       "exact_kv_and_rows",
+       "text_and_audio",
+       "off"
+      ]
+     }
+    ],
+    "verbose": [
+     "BOOLEAN",
+     {
+      "tooltip": "Logs whether each attention shape used sparse attention or why it stayed dense.",
+      "advanced": true,
+      "default": false
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "model",
+    "selection",
+    "start_percent",
+    "end_percent",
+    "dense_blocks",
+    "min_tokens",
+    "extra_tokens",
+    "sink_conditioning",
+    "verbose"
+   ]
+  },
+  "is_input_list": false,
+  "output": [
+   "MODEL"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "model"
+  ],
+  "output_tooltips": [
+   "The model with block-sparse attention applied."
+  ],
+  "output_matchtypes": null,
+  "name": "BlockSparseAttention",
+  "display_name": "Model Sparse Attention",
+  "description": "Applies block-sparse attention to eligible model attention layers, reducing compute for long sequences. The speed gain grows with sequence length since short sequences are usually faster dense. Outside the start/end_percent, dense_blocks and under min_tokens, the model uses the dense model attention backend. Use the node Model Attention Backend to select that fallback.",
+  "python_module": "comfy_extras.nodes_sparse_attention",
+  "category": "model/patch",
+  "output_node": false,
+  "deprecated": false,
+  "experimental": true,
+  "dev_only": false,
+  "api_node": false,
+  "price_badge": null,
+  "search_aliases": [
+   "Block Sparse Attention"
+  ],
+  "essentials_category": null,
+  "has_intermediate_output": false
+ },
  "CLIPLoader": {
   "input": {
    "optional": {
@@ -293,246 +499,6 @@
    "height",
    "batch_size"
   ]
- },
- "H3SLAAttention": {
-  "input": {
-   "required": {
-    "model": [
-     "MODEL",
-     {
-      "tooltip": "MODEL,"
-     }
-    ],
-    "sparsity_ratio": [
-     "FLOAT",
-     {
-      "tooltip": "Fraction of key blocks skipped. 0.85 is the shipped default and what the SLA turbo LoRA was distilled against; 0.90 is the value validated here and is ~15% faster. Sparsity did NOT turn out to drive the speech artefacts on H3 -- step count did, so use 6 steps rather than lowering this. Break-even is about 0.60 -- below that this kernel is SLOWER than dense attention,0.0 disables sparsity without removing the node.",
-      "default": 0.8,
-      "min": 0.0,
-      "max": 0.95,
-      "step": 0.05,
-      "round": false
-     }
-    ],
-    "block_size": [
-     "COMBO",
-     {
-      "tooltip": "How many sequence tokens share one key selection. Unrelated to the model's 128-wide heads. This matters far more for audio than video: H3 packs audio at 80 rows per second, so a 128-row block forces 1.6 s of audio down one attention pattern, while the same 128 rows are only 3% of a video frame. Speech came out robotic at 128 and clean at 64, for about 2% more time -- halving the block doubles the block count, so the attention work is identical and only the routing gets finer. Use 128 only if you generate without meaningful audio. Coming down to 32 has increased the quality even further for marginal slowdown ",
-      "default": "32",
-      "multiselect": false,
-      "options": [
-       "32",
-       "64",
-       "128"
-      ]
-     }
-    ]
-   },
-   "optional": {
-    "min_seq_len": [
-     "INT",
-     {
-      "tooltip": "Sequences shorter than this stay dense. Guards two things: the short text-refiner attention, which must never be sparsified, and low-resolution or short clips, where block selection would cost more than it saves. Lower it only if you know your sequence is long enough to benefit.",
-      "default": 12228,
-      "min": 0,
-      "max": 1000000,
-      "step": 1024
-     }
-    ],
-    "dense_last_steps": [
-     "INT",
-     {
-      "tooltip": "Run the last N sampling steps at full attention. 0 matches the turbo LoRA's original distillation setup exactly. 1 costs a little speed and can recover fine detail, since the final step's error is the one you actually see. Stacks with dense_steps below rather than replacing it.",
-      "default": 0,
-      "min": 0,
-      "max": 8
-     }
-    ],
-    "protect_audio": [
-     "BOOLEAN",
-     {
-      "tooltip": "Always attend blocks overlapping actual language tokens, target audio, and audio-reference segments. Visual-reference blocks are controlled separately. Disable only for turbo-style uniform sparsity; testing found partial or unprotected audio unstable for very little speed gain.",
-      "default": false,
-      "label_on": "protect",
-      "label_off": "uniform (turbo parity)"
-     }
-    ],
-    "enabled": [
-     "BOOLEAN",
-     {
-      "tooltip": "Turn off to pass the model straight through, for a like-for-like speed baseline without rewiring.",
-      "default": true,
-      "label_on": "sparse",
-      "label_off": "dense (bypass)"
-     }
-    ],
-    "dense_steps": [
-     "STRING",
-     {
-      "tooltip": "Explicit 0-based step indices to force dense, on top of dense_last_steps -- e.g. '0,1' or '0-2'. Early steps set global composition and prompt adherence, so keeping just those exact and sparsifying the rest can fix prompt-following regressions without paying for full attention on every step. Blank = none.",
-      "default": "1",
-      "multiline": false
-     }
-    ],
-    "dense_backend": [
-     "COMBO",
-     {
-      "tooltip": "Attention kernel used on every dense fall-through (short sequences, dense_last_steps, dense_steps). 'comfy_kitchen' (default, Comfy Kitchen int8) is fast enough on the handful of dense steps this node runs to be worth its precision tradeoff there. 'pytorch' pins the plain reference kernel instead if you want zero quantization anywhere in the dense path, at real cost to dense-step speed -- dense steps are the ones this node already decided must be exact, so that's the safest choice if you're chasing maximum quality over speed there. The 'sage:*' modes match an existing sage-attention kernel dropdown one-for-one -- 'sage:auto' lets the sageattention package pick; the rest pin a specific kernel + pv_accum_dtype: fp16_cuda uses fp32 accum (safest), fp8_cuda uses fp32+fp32 (safest of the fp8 pair), fp8_cuda++ uses fp32+fp16 (faster, more overflow-prone -- try this first if fp8_cuda works but you want more speed). Needs the sageattention package installed; falls back to whatever's already active with a logged warning if it isn't, or if a specific kernel is missing from your installed version. 'auto' restores the old behaviour of using whatever backend is already active globally. The sparse path is unaffected by this setting either way -- it never goes through backend selection at all.",
-      "default": "comfy_kitchen",
-      "multiselect": false,
-      "options": [
-       "pytorch",
-       "comfy_kitchen",
-       "sage:auto",
-       "sage:qk_int8_pv_fp16_cuda",
-       "sage:qk_int8_pv_fp16_triton",
-       "sage:qk_int8_pv_fp8_cuda",
-       "sage:qk_int8_pv_fp8_cuda++",
-       "auto"
-      ]
-     }
-    ],
-    "disable_fp16_accum": [
-     "BOOLEAN",
-     {
-      "tooltip": "Force off the fp16/bf16 reduced-precision matmul reduction path for this model's sampling run, regardless of the global --fast fp16_accumulation flag. Measured to cost quality on H3 with no throughput gain. Turn off only to A/B against the global flag.",
-      "default": true,
-      "label_on": "disabled (recommended)",
-      "label_off": "follow --fast"
-     }
-    ],
-    "stabilize_motion": [
-     "BOOLEAN",
-     {
-      "tooltip": "Bias each layer's block selection toward what it picked last step, so a near-tie between two blocks doesn't flip for no reason and show up as a faint double-exposure on fast motion. Only target-video query rows are stabilized; text and audio choices remain step-local. It is a fix for that one specific symptom, not a general quality dial. - Uses more Vram ",
-      "default": false,
-      "label_on": "on",
-      "label_off": "off"
-     }
-    ],
-    "reference_protection": [
-     "COMBO",
-     {
-      "display_name": "Protect Vid/Ref",
-      "tooltip": "Protect Image/Video Reference. Heavy Enforcement guarantees every Qwen vision-token, conditioning/image-reference, and video-reference block, matching the broad legacy prefix protection -- this is a reinforcement of those blocks, not a protection tuned for reference quality, and is most likely unusable with max ref size mode. Light uses fixed 0.85 reference sparsity and guarantees the best-scoring 15% of each visual-reference range. Off adds no special quota; references still participate in ordinary top-k. Default Off preserves the precise audio patch's fastest behaviour.",
-      "default": "Off",
-      "multiselect": false,
-      "options": [
-       "Heavy Enforcement",
-       "Light",
-       "Off"
-      ]
-     }
-    ],
-    "tail_correction": [
-     "BOOLEAN",
-     {
-      "tooltip": "Instead of a hard zero for every key block topk left out, fold in one pooled term standing in for all of them, so nothing leaves the softmax -- same idea as a widely-used block-sparse kernel's tail handling. Scored from the same pooled centroids selection already computes, so the only added cost is one more mean-pool of V plus a small reduction per call, not a second attention pass. Should help most at high sparsity, where the discarded tail is largest. Off by default: new, and its effect on H3 output quality specifically hasn't been validated the way sparsity_ratio's defaults have -- test before trusting it in a real render.",
-      "default": false,
-      "label_on": "on (experimental)",
-      "label_off": "off"
-     }
-    ],
-    "use_int8_qk": [
-     "BOOLEAN",
-     {
-      "tooltip": "Quantize Q and K to int8 (per-token, dynamic scale) before the QK dot product on the selected topk blocks -- PV stays full precision (the mirror use_int8_pv toggle was removed from this node: its hidden widget could still be converted to an input socket and connected, which broke the node -- PV quantization is no longer exposed here). This is SageAttention's qk_int8_pv_fp16 split, not full int8 attention, and it's a different lever from dense_backend above: that setting only affects dense fall-through steps, this affects the sparse compute itself, on every sparse step. Ignored entirely when engine is comfy_kitchen, which quantizes internally regardless. UNTESTED ON HARDWARE: the quantize/dequantize math checks out against exact fp32 scores in isolation, but real speed, launch stability, and output quality on H3 have not been measured on a GPU. Try it against a known-good render before trusting it, and expect to possibly hit a launch failure on some GPU/Triton combinations before it's been shaken out.",
-      "default": true,
-      "label_on": "on (experimental)",
-      "label_off": "off"
-     }
-    ],
-    "engine": [
-     "COMBO",
-     {
-      "tooltip": "Which attention implementation runs the sparse path. triton (default) is this node pack's own kernel -- every other widget above applies to it fully. comfy_kitchen instead calls comfy_kitchen's real compiled sol_attn kernel (Comfy-Org/ComfyUI PR #16072, needs comfy-kitchen>=0.2.32 installed): genuine CUDA int8 compute and a built-in pooled tail term, but it can only express ONE contiguous protected range, has no reference-quota tier, has no cross-step stabilize_motion, and pins block_size to the kernel's 64-token key blocks (that widget applies to the triton engine only) -- reference_protection, multi-span protect_ranges, and stabilize_motion are silently disabled (one-time log warning each) rather than approximated, and tail_correction/use_int8_qk above are ignored since the real kernel quantizes internally regardless, but now honours tail_correction's on/off setting rather than always applying it. Both fall back to dense the same as any other kernel failure if their kernel is unavailable or throws.",
-      "default": "comfy_kitchen",
-      "multiselect": false,
-      "options": [
-       "triton",
-       "comfy_kitchen"
-      ]
-     }
-    ],
-    "token_aug": [
-     "COMBO",
-     {
-      "display_name": "Aug Tokens (engine)",
-      "tooltip": "Up to this many individual tokens per query block -- the highest-scoring ones OUTSIDE the already-routed key blocks -- get attended to exactly, on top of the routed set (the kernel's own token-augmentation dial; needs a recent comfy-kitchen whose sol_attn exposes it). 0 (default) leaves the call bit-identical to before. 64-128 is a light precision recovery for high-sparsity runs; 256 is the kernel's maximum and its most expensive setting. A complement to tail_correction: the tail folds everything discarded into one pooled term, this rescues the best individual stragglers exactly. comfy_kitchen engine only, and ignored with a one-time log warning on comfy-kitchen wheels whose sol_attn predates the No effect on the triton engine.",
-      "default": "0",
-      "multiselect": false,
-      "options": [
-       "0",
-       "64",
-       "128",
-       "256"
-      ]
-     }
-    ],
-    "ref_bias": [
-     "FLOAT",
-     {
-      "display_name": "Ref Bias (engine)",
-      "tooltip": "Natural-log attention boost (an e^value weight multiplier) for the reference key blocks, on top of whatever reference protection is doing. Protection makes references computed exactly; this makes them WEIGHTED -- a floor on their attention mass that is independent of their raw scores. Matters most in the early steps, when video queries score reference tokens weakly and the routed video blocks drown them out, so identity drifts despite perfect protection. 0 (default) = off, bit-identical to before. 1.0 = references weigh ~2.7x their raw score; 2.0 ~ 7.4x; 3.0 ~ 20x. Practical range is ~0.5-1.5: A/B it in small steps on real renders -- well past 1.5 the references start starving the attention mass the audio/visual mix needs (the audio goes weird first), the classic over-anchoring failure (texture paste, identity bleed, stiff motion). Only the reference blocks actually in the protected set get it (under Light, the quota-kept subset; under Off there is nothing to bias, and prefix/audio sinks are never biased). Needs a recent comfy-kitchen whose sol_attn accepts key_bias. comfy_kitchen engine only; no effect on the triton engine.",
-      "default": 0.0,
-      "min": 0.0,
-      "max": 3.0,
-      "step": 0.05
-     }
-    ]
-   }
-  },
-  "input_order": {
-   "required": [
-    "model",
-    "sparsity_ratio",
-    "block_size"
-   ],
-   "optional": [
-    "min_seq_len",
-    "dense_last_steps",
-    "protect_audio",
-    "enabled",
-    "dense_steps",
-    "dense_backend",
-    "disable_fp16_accum",
-    "stabilize_motion",
-    "reference_protection",
-    "tail_correction",
-    "use_int8_qk",
-    "engine",
-    "token_aug",
-    "ref_bias"
-   ]
-  },
-  "is_input_list": false,
-  "output": [
-   "MODEL"
-  ],
-  "output_is_list": [
-   false
-  ],
-  "output_name": [
-   "MODEL"
-  ],
-  "output_tooltips": [
-   null
-  ],
-  "output_matchtypes": null,
-  "name": "H3SLAAttention",
-  "display_name": "H3 SLA Attention",
-  "description": "Block-sparse attention for MiniMax-H3, matching the inference sequences benefit most, so the gain grows with resolution and duration; short ones fall back to dense automatically.",
-  "python_module": "custom_nodes.ComfyUI-PlagueKind-Nodes",
-  "category": "PlagueKind/model_patches/minimax",
-  "output_node": false,
-  "deprecated": false,
-  "experimental": false,
-  "dev_only": false,
-  "api_node": false,
-  "price_badge": null,
-  "search_aliases": null,
-  "essentials_category": null,
-  "has_intermediate_output": false
  },
  "H3SaveShot": {
   "input": {
