@@ -55,7 +55,14 @@ one person, so multi-panel strips are no longer fed by default. `full`, `pair`,
 `face` and `body` force a crop (`render --panel-mode`), and the render writes the
 shot's prompt for it (`compile_panels`: "a character model sheet … in four views"
 for `full`), so the prompt names the panels the loader sends; the take's shotlist
-records `panel_mode`. The socket-to-prompt
+records `panel_mode`.
+
+A character with `views` (separate full, medium, close, side and back pictures:
+AUTHORING.md, CHARACTER_VIEWS.md) sends the one the shot's framing or its `view:`
+names, whole, however many subjects the shot has; the entry records it in
+`pictures`. `face` and `body` are then `close` and `full`.
+
+The socket-to-prompt
 mapping is fixed, so prompts are stable regardless of cast size:
 
 | Socket | 1 subject | 2 subjects | 3 subjects |

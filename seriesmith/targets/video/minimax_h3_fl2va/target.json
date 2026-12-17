@@ -63,7 +63,8 @@
       "video_vae": {"class_type": "VAELoader", "field": "vae_name", "feeds": ["VAEDecode", "vae"]},
       "audio_vae": {"class_type": "VAELoader", "field": "vae_name", "feeds": ["VAEDecodeAudio", "vae"]}
     },
-    "review_nodes": []
+    "review_nodes": [],
+    "bypass_if_missing": {"BlockSparseAttention": "model"}
   },
 
   "models": {

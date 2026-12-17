@@ -162,7 +162,7 @@
     "class_type": "BasicGuider",
     "inputs": {
       "model": [
-        "105:6",
+        "105:121",
         0
       ],
       "conditioning": [
@@ -275,6 +275,27 @@
     },
     "_meta": {
       "title": "Float (duration)"
+    }
+  },
+  "105:121": {
+    "class_type": "BlockSparseAttention",
+    "inputs": {
+      "model": [
+        "105:6",
+        0
+      ],
+      "selection": "spark-attn",
+      "selection.keep_percent": 20.0,
+      "start_percent": 0.0,
+      "end_percent": 1.0,
+      "dense_blocks": "",
+      "min_tokens": 12288,
+      "extra_tokens": 256,
+      "sink_conditioning": "exact_kv_and_rows",
+      "verbose": false
+    },
+    "_meta": {
+      "title": "Sparse attention (Spark, 20% kept; last in the chain)"
     }
   }
 }

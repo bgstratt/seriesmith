@@ -173,6 +173,30 @@ class PresetTest(unittest.TestCase):
         with self.assertRaises(TG.TargetError):
             t.preset("draft", {"series": {}})
 
+    def test_reference_size_is_the_shows_to_set(self):
+        t = TG.load_target(H3)
+        size = lambda pass_, cfg: t.preset(pass_, cfg).extra["ref_image_size"]
+        self.assertEqual((size("final", {"series": {}}), size("proxy", {"series": {}})),
+                         ("max", "match"))
+        cfg = {"series": {"ref_image_size": "match"}, "proxy": {"ref_image_size": "max"}}
+        self.assertEqual((size("final", cfg), size("proxy", cfg)), ("match", "max"))
+        self.assertEqual(size("final", {"series": {}}), "max")          # the preset's own is unchanged
+        # a shot on another model of the family reads the show's pictures too
+        hybrid = TG.load_target("h3_hybrid")
+        self.assertEqual(hybrid.preset("final", {"series": {"target": H3, "ref_image_size": "match"}})
+                         .extra["ref_image_size"], "match")
+        with self.assertRaisesRegex(ValueError, "match or max"):
+            t.preset("final", {"series": {"ref_image_size": "small"}})
+
+    def test_reference_size_in_pixels(self):
+        t = TG.load_target(H3)
+        e = t.preset("final", {"series": {"ref_image_size": 1024}}).extra
+        self.assertEqual((e["ref_image_size"], e["ref_image_short"]), ("match", 1024))
+        self.assertNotIn("ref_image_short", t.preset("final", {"series": {}}).extra)
+        for bad in (64, 4096, True):
+            with self.assertRaisesRegex(ValueError, "pixels"):
+                t.preset("final", {"series": {"ref_image_size": bad}})
+
 
 class ProfileTest(unittest.TestCase):
     def test_validation(self):

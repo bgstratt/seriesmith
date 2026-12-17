@@ -602,6 +602,52 @@ class Runner:
         self._submit(qjob)
         return n, qjob.id
 
+    def enqueue_hold_upscale(self, s, ref, take: int, backend_name: str = "local") -> tuple[object, str]:
+        """A tour's hold upscaled on H3 (tour.plan_hold_upscale): a ref job whose picture is a
+        new hold beside it. Returns (the new hold, the queue's job id)."""
+        from seriesmith import refs as R
+        from seriesmith import tour as TR
+        backend = self.backend_for(backend_name)
+        self.reserve(backend, s.ep, "ref")
+        new, g = TR.plan_hold_upscale(s, ref, take)
+        ep = s.ep
+        res = {"kind": "ref", "ep": ep, "ref": ref.id, "view": R.TOUR_VIEW, "take": new.take,
+               "want": "image", "savers": ["hold_save"], "asked": asked()}
+
+        def ended(status: str) -> None:
+            self._emit("seriesmith.ref", {"ep": ep, "ref": ref.id, "view": R.TOUR_VIEW,
+                                          "take": new.take, "status": status})
+
+        def work(qjob: QJob, report) -> str:
+            try:
+                run = backend.submit(g)
+                self.started(qjob, run, backend, report)
+                T.update_sidecar(new.paths.sidecar, backend_job=run.id)
+                status = run.watch(on_progress=progress_to(report))
+                result = collect_ref(new, run, status, res, backend.name)
+                if result == "ok":
+                    picture(qjob, ep, new.paths.image)
+            except Exception as e:                       # noqa: BLE001  the upscale fails
+                R.mark_failed(new, stopped(qjob) if qjob.cancel_asked else str(e)[:800])
+                qjob.error = str(e)[:800]
+                result = "failed"
+            ended(result)
+            return ending(qjob, result == "ok")
+
+        def cancelled(qjob: QJob) -> None:
+            R.mark_failed(new, "canceled before it ran")
+            ended("failed")
+
+        qjob = QJob(kind="ref", lane=backend.name,
+                    title=f"{_ep_name(ep)} {ref.id} hold t{take:02d} upscale", work=work,
+                    info={"ep": ep, "ref": ref.id, "view": R.TOUR_VIEW, "take": new.take,
+                          "backend": backend.name},
+                    on_cancel=cancelled, limit=LIMITS["ref"], record=new.paths.sidecar, resume=res)
+        R.mark_queued(new, qjob.id)
+        T.update_sidecar(new.paths.sidecar, backend=backend.name, queue=self.queue.name)
+        self._submit(qjob)
+        return new, qjob.id
+
     def enqueue_line(self, ep: str, line: dict, target, backend_name: str, local: dict | None = None,
                      retry=None, tried: list | None = None) -> tuple[int, str]:
         """One take of a line of dialogue (lines.py) queued: on a provider, its words alone, in its

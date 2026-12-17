@@ -269,6 +269,26 @@ class PostTest(ApiTest):
         self.assertNotEqual(g["pf0_track"]["inputs"]["images"], ["pp_video", 0])
         self.assertEqual(g["pp_blur"]["inputs"]["images"], ["pf1_stitch", 0])
 
+    def test_faces_from_the_sheets_face_panel(self):
+        from PIL import Image
+        t = self.faced()
+        Image.new("RGB", (400, 100)).save(os.path.join(self.ep, "refs", "ada.png"))
+        job = P.plan_post(self.ep, t, faces=True)
+        self.assertEqual(job.face_passes[0]["crop"], {"x": 300, "y": 0, "width": 100, "height": 100})
+        self.assertIn("a single head-and-shoulders close-up of ONE character", job.face_passes[0]["prompt"])
+        g = P.post_graph(job)
+        self.assertEqual(g["pf0_face"], {"class_type": "ImageCrop", "inputs": {
+            "image": ["pf0_sheet", 0], "x": 300, "y": 0, "width": 100, "height": 100}})
+        self.assertEqual(g["pf0_cond"]["inputs"]["ref_images.ref_image_0"], ["pf0_face", 0])
+        # a single picture goes whole
+        doc = T.read_json(t.paths.shotlist)
+        doc["subjects"]["ada"]["sheet_panels"] = 1
+        T.write_json(t.paths.shotlist, doc)
+        job = P.plan_post(self.ep, t, faces=True)
+        self.assertNotIn("crop", job.face_passes[0])
+        self.assertIn("a single reference image of ONE character", job.face_passes[0]["prompt"])
+        self.assertNotIn("pf0_face", P.post_graph(job))
+
     def test_faces_portable(self):
         from seriesmith import finishing as F
         from seriesmith.backends import File
@@ -547,6 +567,32 @@ class PostNodesTest(unittest.TestCase):
         self.assertGreater(int((row > 0.01).sum()), int((sharp > 0.01).sum()))   # wider
         self.assertAlmostEqual(float(row.sum()), float(sharp.sum()), delta=0.5)   # same light
         self.assertEqual(tuple(out.shape), tuple(x.shape))
+
+    def test_blur_with_a_raft_that_takes_one_pair_and_its_buffers(self):
+        # ComfyUI's RAFT since November 2026: forward(image1, image2, state), one pair
+        # a call, the flow itself returned, its buffers kept in `state`
+        x = self.frames(5)
+
+        class Raft:
+            calls = 0
+
+            def forward(self, a, b, state):
+                assert a.shape[0] == b.shape[0] == 1
+                f = state.setdefault("flow", torch.zeros(1, 2, *a.shape[2:]))
+                # which way the bar moved: a later frame's bar is further right
+                at = lambda i: float(i[0, 0, 32].argmax())
+                f[:, 0] = at(b) - at(a)
+                Raft.calls += 1
+                return f                        # the reused buffer itself
+
+            __call__ = forward
+
+        out, = self.N.SeriesmithMotionBlur().blur(x, types.SimpleNamespace(model=Raft()), amount=1.0,
+                                          samples=9, flow_width=128, max_motion=0.5)
+        self.assertEqual(Raft.calls, 8)                                 # 4 pairs, both ways
+        row, sharp = out[2, 32, :, 0], x[2, 32, :, 0]
+        self.assertGreater(int((row > 0.01).sum()), int((sharp > 0.01).sum()))
+        self.assertAlmostEqual(float(row.sum()), float(sharp.sum()), delta=0.5)
 
 
 if __name__ == "__main__":

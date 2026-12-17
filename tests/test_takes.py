@@ -126,6 +126,32 @@ class TakesTest(unittest.TestCase):
         finally:
             T.MANAGED, T.QUEUE = saved
 
+    def test_a_take_that_finished_while_the_sweep_asked_is_left_ok(self):
+        # the sweep read the take as queued; before it asked the queue, the job
+        # closed the take (ok) and left: the take stays ok, not failed
+        t = T.reserve_take(self.root, "final", "sh010",
+                           {"status": "queued", "queue": "seriesmith", "backend": "local",
+                            "comfy_prompt_id": "j1"})
+        read = T.list_takes(self.root, "final", "sh010")
+        self.assertEqual(read[0].status, "queued")
+
+        def finished_meanwhile():
+            T.update_sidecar(t.paths.sidecar, status="ok")
+            return set()
+        saved = T.MANAGED, T.QUEUE
+        try:
+            T.MANAGED, T.QUEUE = finished_meanwhile, "seriesmith"
+            self.assertEqual(T.sweep_queued(read, set()), [])
+            self.assertEqual(T.read_json(t.paths.sidecar)["status"], "ok")
+            # the same for an upscale's record
+            T.write_json(t.paths.up_sidecar, {"status": "queued", "queue": "seriesmith",
+                                              "comfy_prompt_id": "j2"})
+            data = T.read_json(t.paths.up_sidecar)
+            T.MANAGED = lambda: (T.write_json(t.paths.up_sidecar, dict(data, status="ok")), set())[1]
+            self.assertEqual(T.lost_job(t.paths.up_sidecar, data)["status"], "ok")
+        finally:
+            T.MANAGED, T.QUEUE = saved
+
     def test_claimed_but_empty_sidecar_reads_as_queued(self):
         touch(T.take_paths(self.root, "final", "sh010", 1).sidecar)
         (t,) = T.list_takes(self.root, "final", "sh010")

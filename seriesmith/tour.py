@@ -15,7 +15,8 @@ copied into the location or an angle of it as a plate candidate
         [--seconds 6] [--count 1] [--backend NAME]
 
 The graph (workflows/h3_tour.json) is h3sets' H3 FL2VA image-to-video graph:
-the fl2va model, the 4-step turbo LoRA, the first frame only, SaveVideo.
+the fl2va model, the 8-step turbo LoRA (the FL2VA target final's, res_multistep), the
+first frame only, SaveVideo.
 Frames soften as a clip runs, so keep the move early and short and the hold
 right after it.
 
@@ -36,6 +37,7 @@ import zlib
 from seriesmith import proc as PROC
 from seriesmith import refs as R
 from seriesmith import takes as T
+from seriesmith import targets as TG
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WORKFLOW = os.path.join(ROOT, "workflows", "h3_tour.json")
@@ -43,6 +45,7 @@ HELPER = os.path.join(ROOT, "helpers", "stills.py")
 TOURS = "_tours"                    # refs/_takes/<key>/_tours/tour_tNN.{json,mp4}, holds/
 SECONDS = (2.0, 10.0)
 DEFAULT_SECONDS = 6.0
+TURBO_STEPS = 8                     # the turbo LoRA the workflow carries
 # what every tour adds to the move: nothing moves but the camera, and it holds still
 TAIL = (" Nothing in the place moves except the camera: no people, no animals, no traffic. "
         "While it holds, the camera is completely motionless, locked off on a tripod, the image "
@@ -78,10 +81,42 @@ def _next_number(ref: R.Ref) -> int:
 
 
 def tour_graph(base: dict, prompt: str, image: str, seconds: float, seed: int,
-               prefix: str) -> dict:
+               prefix: str, size: tuple[int, int] | None = None,
+               steps: int | None = None) -> dict:
     """The tour graph with this tour's frame, prompt, length and seed, found by
-    node class (the graph's ids are a flattened subgraph's)."""
+    node class (the graph's ids are a flattened subgraph's). `size` (the series
+    config's refs.tour_size) renders it at exactly that size, the frame scaled
+    and centre-cropped to it, so its holds come out as large as a plate; None,
+    the graph's own (the frame scaled to a megapixel). `steps` (refs.tour_steps)
+    other than the turbo LoRA's TURBO_STEPS renders the full model: the LoRA
+    taken out, res_multistep, no CFG (H3's i2v template's full branch, as the
+    FL2VA target's `base` preset)."""
     g = copy.deepcopy(base)
+    if steps and steps != TURBO_STEPS:
+        lora = [k for k, n in g.items() if n.get("class_type") == "LoraLoaderModelOnly"]
+        for k in lora:
+            src = g[k]["inputs"]["model"]
+            for n in g.values():
+                for name, val in n["inputs"].items():
+                    if val == [k, 0]:
+                        n["inputs"][name] = src
+            del g[k]
+        for n in g.values():
+            if n.get("class_type") == "KSamplerSelect":
+                n["inputs"]["sampler_name"] = "res_multistep"
+    if steps:
+        for n in g.values():
+            if n.get("class_type") == "BasicScheduler":
+                n["inputs"]["steps"] = int(steps)
+    if size:
+        scale = [n for n in g.values() if n.get("class_type") == "ImageScaleToTotalPixels"]
+        if len(scale) != 1:
+            raise TourError(f"{os.path.basename(WORKFLOW)} has no one ImageScaleToTotalPixels to size it by")
+        w, h = size
+        scale[0]["class_type"] = "ImageScale"
+        scale[0]["inputs"] = {"image": scale[0]["inputs"]["image"], "upscale_method": "lanczos",
+                              # H3 draws in 16-pixel cells: round down onto them
+                              "width": w // 16 * 16, "height": h // 16 * 16, "crop": "center"}
     want = {"LoadImage": ("image", image), "MiniMaxH3ImageToVideo": ("prompt", prompt),
             "PrimitiveFloat": ("value", float(seconds)), "RandomNoise": ("noise_seed", seed),
             "SaveVideo": ("filename_prefix", prefix)}
@@ -144,19 +179,119 @@ def plan_tours(s: R.Series, ref: R.Ref, move: str, image, seconds: float = DEFAU
     with open(WORKFLOW, encoding="utf-8") as fh:
         base = json.load(fh)
     prompt = move.strip().rstrip(".") + "." + TAIL
+    size = TG.refs_size(s.series_cfg, "tour_size")
+    steps = TG.tour_steps(s.series_cfg)
     os.makedirs(tours_dir(ref), exist_ok=True)
     out = []
     for c in range(count):
         n = _next_number(ref)
         sd = int(seed) if (c == 0 and seed is not None) else zlib.crc32(f"{ref.id}:tour:{n}".encode())
         side = {"tour": n, "ref": ref.id, "status": "queued", "queued": T.now(), "move": move.strip(),
+                **({"size": list(size)} if size else {}), **({"steps": steps} if steps else {}),
                 "prompt": prompt, "seconds": float(seconds), "seed": sd,
                 "frame": R.ep_rel(s.ep, source), "frame_sha1": T.file_sha1(source),
                 "comfy_prompt_id": None, "holds": [], "error": ""}
         T.write_json(_tour_file(ref, n, ".json"), side)
-        g = tour_graph(base, prompt, image, seconds, sd, f"seriesmith/tours/{ref.key}_t{n:02d}")
+        g = tour_graph(base, prompt, image, seconds, sd, f"seriesmith/tours/{ref.key}_t{n:02d}", size, steps)
         out.append((side, g))
     return out
+
+
+# ---- a hold upscaled --------------------------------------------------------------------
+#
+# A tour renders at H3's own size (1344x768: a whole tour at 2688x1536 doesn't fit a 32 GB
+# card), and a plate is larger. A hold is taken there as a take is: H3's 2x latent upscaler,
+# then the last steps of the model's schedule at the larger size (upscale.py's re-sample).
+# Only the hold: one picture, as a short still clip, so it costs a minute and fits.
+
+HOLD_SCALE = 2
+HOLD_STEPS = 20                     # the full model's schedule (no turbo LoRA) ...
+HOLD_START = 18                     # ... from this step: the last two draw the detail
+HOLD_FRAMES = 22                    # the still clip's length, on H3's 17n+5 grid
+HOLD_MAX = 2048                     # a hold this tall or taller is plate-sized already
+LATENT_UPSCALER = "minimax_h3_latent_upscaler_3d_fp16.safetensors"
+
+
+def hold_size(width: int, height: int) -> tuple[int, int]:
+    """What a width x height hold is upscaled to, on H3's 32-pixel grid."""
+    return width // 32 * 32 * HOLD_SCALE, height // 32 * 32 * HOLD_SCALE
+
+
+def hold_graph(base: dict, prompt: str, image, width: int, height: int, seed: int,
+               start: int = HOLD_START) -> dict:
+    """The tour's graph made into the upscale of one of its holds (`image`, width x height)."""
+    g = tour_graph(base, prompt, image, DEFAULT_SECONDS, seed, "", steps=HOLD_STEPS)
+
+    def node(cls: str) -> str:
+        found = [k for k, n in g.items() if n["class_type"] == cls]
+        if len(found) != 1:
+            raise TourError(f"{os.path.basename(WORKFLOW)} has no one {cls} to upscale a hold with")
+        return found[0]
+    load, i2v, sampler, decode = (node(c) for c in (
+        "LoadImage", "MiniMaxH3ImageToVideo", "SamplerCustomAdvanced", "VAEDecode"))
+    w, h = hold_size(width, height)
+    vae, si = g[i2v]["inputs"]["vae"], g[sampler]["inputs"]
+    g[i2v]["inputs"].update(width=w, height=h, length=HOLD_FRAMES)
+    g[i2v]["inputs"].pop("first_frame")             # the latent is the picture: nothing to start from
+    g.update({
+        "hold_fit": {"class_type": "ImageScale", "inputs": {
+            "image": [load, 0], "upscale_method": "lanczos", "width": w // HOLD_SCALE,
+            "height": h // HOLD_SCALE, "crop": "center"}},
+        "hold_clip": {"class_type": "RepeatImageBatch", "inputs": {
+            "image": ["hold_fit", 0], "amount": HOLD_FRAMES}},
+        "hold_encode": {"class_type": "VAEEncode", "inputs": {"pixels": ["hold_clip", 0], "vae": vae}},
+        "hold_split": {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": [i2v, 1]}},
+        "hold_model": {"class_type": "LatentUpscaleModelLoader", "inputs": {"model_name": LATENT_UPSCALER}},
+        "hold_up": {"class_type": "MiniMaxH3LatentUpscaleWithModel", "inputs": {
+            "model": ["hold_model", 0], "samples": ["hold_encode", 0], "width": w, "height": h}},
+        "hold_join": {"class_type": "LTXVConcatAVLatent", "inputs": {
+            "video_latent": ["hold_up", 0], "audio_latent": ["hold_split", 1]}},
+        "hold_audio": {"class_type": "SeriesmithHoldAudio", "inputs": {"latent": ["hold_join", 0]}},
+        "hold_sigmas": {"class_type": "SplitSigmas", "inputs": {"sigmas": si["sigmas"], "step": start}},
+        "hold_frame": {"class_type": "ImageFromBatch", "inputs": {
+            "image": [decode, 0], "batch_index": HOLD_FRAMES // 2, "length": 1}},
+        "hold_save": {"class_type": "SaveImage", "inputs": {
+            "images": ["hold_frame", 0], "filename_prefix": "seriesmith/tours/hold"}}})
+    si.update(latent_image=["hold_audio", 0], sigmas=["hold_sigmas", 1])
+    # what the picture needs, and no more: the tour's sound and video go
+    keep, todo = set(), ["hold_save"]
+    while todo:
+        k = todo.pop()
+        if k not in keep:
+            keep.add(k)
+            todo += [v[0] for v in g[k]["inputs"].values() if isinstance(v, list) and v and v[0] in g]
+    return {k: n for k, n in g.items() if k in keep}
+
+
+def plan_hold_upscale(s: R.Series, ref: R.Ref, take: int) -> tuple[R.RefTake, dict]:
+    """Hold `take` of location `ref` upscaled: a new hold reserved beside it, and its graph
+    (the picture as a backends.File, uploaded as it's queued)."""
+    from seriesmith.backends import File
+    t = R.get_take(ref, R.TOUR_VIEW, take)
+    if not t.usable:
+        raise TourError(f"{ref.id} hold t{take:02d} is {t.status}")
+    size = R.image_size(t.paths.image)
+    if not size or min(size) < 64:
+        raise TourError(f"{ref.id} hold t{take:02d}: its picture can't be read")
+    sc = t.sidecar or {}
+    if sc.get("upscaled_from"):
+        raise TourError(f"{ref.id} hold t{take:02d} is an upscale already: upscale t{sc['upscaled_from']:02d} again")
+    if hold_size(*size)[1] > HOLD_MAX:
+        raise TourError(f"{ref.id} hold t{take:02d} is {size[0]}x{size[1]} already: too large to upscale")
+    with open(WORKFLOW, encoding="utf-8") as fh:
+        base = json.load(fh)
+    prompt = sc.get("prompt") or TAIL.strip()
+    # a second upscale of the same hold is another try at it
+    again = sum((x.sidecar or {}).get("upscaled_from") == take for x in R.list_takes(ref, R.TOUR_VIEW))
+    seed = zlib.crc32(f"{ref.id}:hold:{take}:{again}".encode())
+    g = hold_graph(base, prompt, File(t.paths.image), *size, seed)
+    new = R.reserve_take(ref, R.TOUR_VIEW, {
+        "status": "queued", "queued": T.now(), "ep": s.ep, "source": "tour",
+        **{k: sc.get(k) for k in ("tour", "hold", "start", "end", "frame")},
+        "prompt": prompt, "seed": seed, "upscaled_from": take,
+        "upscale": {"method": "latent", "scale": HOLD_SCALE, "steps": HOLD_STEPS, "start_step": HOLD_START},
+        "note": f"hold t{take:02d} upscaled {HOLD_SCALE}x on H3"})
+    return new, g
 
 
 def save_side(ref: R.Ref, side: dict) -> None:

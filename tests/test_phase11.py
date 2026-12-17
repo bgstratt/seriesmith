@@ -141,7 +141,7 @@ class GraphSourceTest(unittest.TestCase):
 
     def test_removed_node_differs(self):
         saved = repo_graph(H3)
-        saved["nodes"] = [n for n in saved["nodes"] if n["type"] != "H3SLAAttention"]
+        saved["nodes"] = [n for n in saved["nodes"] if n["type"] != "BlockSparseAttention"]
         self.fake.userdata[f"workflows/{self.t.binding.workflow_name}"] = saved
         self.assertTrue(self.source()["differs"])
 
@@ -305,7 +305,7 @@ class RoutesTest(ApiTest):
         self.assertNotIn("SomeNodePackNobodyHas", h3["readiness"]["nodes_missing"])
         # edit it, as saving on the canvas would, under the same name
         saved = repo_graph(H3)
-        node = copy.deepcopy(next(n for n in saved["nodes"] if n["type"] == "H3SLAAttention"))
+        node = copy.deepcopy(next(n for n in saved["nodes"] if n["type"] == "BlockSparseAttention"))
         node.update(id=9999, type="SomeNodePackNobodyHas", inputs=[], outputs=[])
         saved["nodes"].append(node)
         self.comfy.userdata[name] = saved
@@ -319,7 +319,7 @@ class RoutesTest(ApiTest):
         """A saved graph with a node this ComfyUI doesn't have is what readiness
         reports on — not the repo's copy."""
         saved = repo_graph(H3)
-        node = copy.deepcopy(next(n for n in saved["nodes"] if n["type"] == "H3SLAAttention"))
+        node = copy.deepcopy(next(n for n in saved["nodes"] if n["type"] == "BlockSparseAttention"))
         node["id"] = 9999
         node["type"] = "SomeNodePackNobodyHas"
         node["inputs"] = []

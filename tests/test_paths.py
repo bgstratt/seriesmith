@@ -42,6 +42,34 @@ class PathsTest(unittest.TestCase):
         own = self.touch(self.ep, "series.json")
         self.assertEqual(P.series_config_path(self.ep), own)
 
+    def test_a_relative_episode_finds_its_parents_config(self):
+        # `seriesmith build ep01` from the show, or `build .` from the episode: the
+        # parent was dirname("ep01") == "", found and then read as nothing
+        shared = self.touch(self.show, "series.json")
+        self.touch(self.ep, "ep01.md")
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(self.show)
+        for rel in ("ep01", os.path.join(".", "ep01")):
+            self.assertTrue(os.path.samefile(P.series_config_path(rel), shared), rel)
+            self.assertEqual(os.path.basename(P.episode_files(rel)[1]), "ep01.md")
+        os.chdir(self.ep)
+        self.assertTrue(os.path.samefile(P.series_config_path("."), shared))
+        from seriesmith import commands as C
+        os.chdir(self.show)
+        eps = [p for p in C.episode_folders(".") if P.series_config_path(p)]
+        self.assertEqual([os.path.basename(p) for p in eps], ["ep01"])   # build . --each
+
+    def test_each_with_no_episodes_says_so(self):
+        from seriesmith import commands as C
+        import contextlib
+        import io
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = C.on_episodes("build", [self.show, "--each"])
+        self.assertEqual(rc, 1)
+        self.assertIn("no episode folders under", err.getvalue())
+
     def test_the_script(self):
         self.assertIsNone(P.episode_script(self.ep))
         self.touch(self.ep, "refs_todo.md")

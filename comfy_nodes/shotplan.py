@@ -77,6 +77,15 @@ def crop_box(width: int, panels: int, keep: list[int]) -> list[tuple[int, int]]:
     return [(i * pw, (i + 1) * pw) for i in sorted(keep)]
 
 
+def fit_short(width: int, height: int, short: int | None) -> tuple[int, int]:
+    """The size a subject's picture goes at: its short side brought down to
+    `short` pixels (`defaults.ref_image_short`), never enlarged."""
+    side = min(width, height)
+    if not short or side <= short:
+        return width, height
+    return max(1, round(width * short / side)), max(1, round(height * short / side))
+
+
 def plan_shot(doc: dict, index: int, panel_mode: str, fps: float,
               resolution_override: str, resolve) -> dict:
     """One shot of a shotlist (`doc`, parsed) planned: everything the loader
@@ -85,7 +94,7 @@ def plan_shot(doc: dict, index: int, panel_mode: str, fps: float,
     `resolve(path)` is where a path the shotlist names is on this machine
     ("" when it isn't there). Each of `refs` (three, the subject slots) and
     `bg` is {"path", "panels", "keep", "label", "how"} (a picture to read and
-    cut: crop_box) or {"neutral": [h, w], "note"} (flat grey); each of `audio`
+    cut: crop_box; a subject's has "short" too when the show sets one: fit_short) or {"neutral": [h, w], "note"} (flat grey); each of `audio`
     (three) is {"path", "start", "end"} (start/end None: the whole file) or
     None. Raises as the loader does for a shot that can't render."""
     shots = doc.get("shots", [])
@@ -184,7 +193,9 @@ def plan_shot(doc: dict, index: int, panel_mode: str, fps: float,
     for sid in subject_ids[:MOST_SUBJECTS]:
         entry = book.get(sid, {})
         kind = entry.get("kind", "character")
-        path = resolve(entry.get("sheet", ""))
+        # one of the character's `views`, the whole picture (docs/CHARACTER_VIEWS.md)
+        view = (shot.get("pictures") or {}).get(sid)
+        path = resolve(view["path"] if view else entry.get("sheet", ""))
         if not path or not os.path.isfile(path):
             if not render_anyway:
                 raise FileNotFoundError(
@@ -196,7 +207,10 @@ def plan_shot(doc: dict, index: int, panel_mode: str, fps: float,
             blanked.append(f"Picture {len(refs) if len(refs) <= n_slots else len(refs) + 1}")
             continue
         label = f"{sid} ({kind}) {os.path.basename(path)}"
-        if kind == "character":
+        if view:
+            refs.append({"path": path, "panels": 1, "keep": [], "label": label,
+                         "how": f"{view['view']} view, whole"})
+        elif kind == "character":
             # `sheet_panels: 1` in the series config: a single picture, sent whole
             n_panels = int(entry.get("sheet_panels") or panels_total)
             how = "whole" if n_panels <= 1 else f"{mode_used} of {n_panels} panels"
@@ -204,6 +218,12 @@ def plan_shot(doc: dict, index: int, panel_mode: str, fps: float,
                          "label": label, "how": how})
         else:
             refs.append({"path": path, "panels": 1, "keep": [], "label": label, "how": "whole"})
+
+    short = int(defaults.get("ref_image_short") or 0)
+    if short:                       # the subjects' pictures only: the plate keeps its own size
+        for r in refs:
+            if "path" in r:
+                r["short"] = short
 
     if len(subject_ids) > MOST_SUBJECTS:
         raise ValueError(

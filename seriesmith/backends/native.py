@@ -315,15 +315,28 @@ class ComfyUIBackend(Backend):
         return C.without_pack(self, graph, job, take) or (graph, None)
 
     def without_missing(self, g: dict) -> list[str]:
-        """The nodes in `g` a target can do without that this ComfyUI hasn't,
+        """The nodes in `g` a target can do without that this ComfyUI hasn't, or
+        has in a version without the method the graph names (Spark needs 0.48),
         spliced out (jobs.bypass_nodes); a note for each class."""
-        from seriesmith.jobs import bypass_nodes
+        from seriesmith.jobs import bypass_nodes, choice_missing
         from seriesmith.targets import bypassable
         can = bypassable()
         present = {v.get("class_type") for v in g.values() if isinstance(v, dict)}
         gone = {c: via for c, via in can.items() if c in present and not self.has_node(c)}
-        return [f"{c} isn't in this ComfyUI: rendered without it (INSTALL.md, optional node packs)"
-                for c in bypass_nodes(g, gone)] if gone else []
+        notes = [f"{c} isn't in this ComfyUI: rendered without it (INSTALL.md, optional node packs)"
+                 for c in bypass_nodes(g, gone)] if gone else []
+        old = {}
+        for v in g.values():
+            c = v.get("class_type") if isinstance(v, dict) else None
+            if c in can and any("." in k for k in v.get("inputs") or {}):     # a dynamic combo
+                try:
+                    want = choice_missing(self.object_info(), v)
+                except (RuntimeError, OSError, ValueError):
+                    break                        # can't be asked: the job says for itself
+                if want:
+                    old[c] = want
+        return notes + [f"{c} has no {old[c]} in this ComfyUI (update ComfyUI): rendered without it"
+                        for c in bypass_nodes(g, {c: can[c] for c in old})]
 
     def __repr__(self) -> str:
         return f"<ComfyUIBackend {self.name} {self.base_url}>"

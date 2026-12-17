@@ -1,6 +1,31 @@
 # Wardrobe, groups and vehicles
 
-A reference for SKILL.md: a wardrobe change as a variant and how to cut round it, the same background people in several shots as a group, a blurred plate for a close-up, vehicles in motion. Read it when a character changes clothes, the same background people are seen twice, a vehicle moves, or a close-up needs nothing but blur behind the face.
+A reference for SKILL.md: a picture for each distance (`views`), a wardrobe change as a variant and how to cut round it, the same background people in several shots as a group, a blurred plate for a close-up, vehicles in motion. Read it when a character has (or needs) separate pictures by shot size, changes clothes, the same background people are seen twice, a vehicle moves, or a close-up needs nothing but blur behind the face.
+
+### A picture for each distance: `views`
+
+On H3 Ref2VA a character can have up to five separate pictures, and the shot's `size:`
+picks the one it sends, whole:
+
+```json
+"views": {
+  "full": "../refs/ada/ada_full.png",
+  "medium": "../refs/ada/ada_medium.png",
+  "close": "../refs/ada/ada_close.png",
+  "side": "../refs/ada/ada_side.png",
+  "back": "../refs/ada/ada_back.png"
+}
+```
+
+`full` (head to toe, three-quarter) goes to wides and the angles `low`, `high` and `pov`; `medium` (the
+waist up) to `ms`, `mws`, `cowboy` and `ots`; `close` (head and shoulders) to `mcu`, `cu`
+and `ecu`. A strip's medium shots get the full-length panel, where the face is small and
+the model fills it in, so `medium` and `close` are the two worth making first. A
+shot's `view:` names one instead, any of the five at any size, for everyone in it or by name
+(`view: ada back, bo close`): `view: close` for a wide that pushes in to a face. `side` and
+`back` are sent only when a shot asks. A view that
+isn't there gives way to the nearest one. `views` may stand beside a `sheet` (which other models still read) or replace it. A
+wardrobe variant has `views` of its own, never its base's. Props and vehicles have none.
 
 ### A wardrobe change is a new subject
 
@@ -186,7 +211,13 @@ is what keeps H3 from drawing the same woman twice. Put where they are in the ac
   of four identical gowns is read as one person four times.
 - **A group that isn't people** says what its members are: `"members_are": "horses"` (a team of
   horses, a flock of geese). Every prompt calls them that instead of "people"; left out, a
-  pair of carriage horses is drawn with a driver beside them.
+  pair of carriage horses is drawn with a driver beside them. A group of animals also takes
+  `"animal": true`.
+- **An animal, alone or a group, is a character with `"animal": true`** (a horse, a lion cub,
+  a goat): it has a sheet, a slot and a voice like anyone, but its prompts never count it
+  among the people in frame or keep a face and clothes for it, only its coat, markings and
+  build. Counted as a person, a knight's warhorse had H3 add two more men to the shot. Cast a
+  rider's horse in `who:` with them, or the model invents one.
 - It works on every target. H3 Ref2VA defines it in the headcount. LTX-2, Wan and H3 from
   keyframes call it "N different people, each appearing once" in their prose, and their
   reference sheets carry its picture whole, never cut to one panel.

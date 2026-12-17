@@ -74,7 +74,7 @@ also serves the editor inside ComfyUI, the same app as `seriesmith serve`
 (INSTALL.md, "The editor inside ComfyUI"): it finds the seriesmith package in
 the repo it is linked from (or installed in ComfyUI's Python, if it is). No
 other pack is needed to render. A node a target can do without (binding
-`bypass_if_missing`: H3's `H3SLAAttention`, from ComfyUI-PlagueKind-Nodes) is
+`bypass_if_missing`: H3's sparse attention) is
 spliced out of the graph where ComfyUI hasn't it, and the take notes it.
 `seriesmith render --dry-run` writes the graph a shot would run.
 

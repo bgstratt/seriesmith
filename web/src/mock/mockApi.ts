@@ -2234,6 +2234,11 @@ export function createMockApi(emit: Emit, opts: MockOptions = {}): Api & { outsi
       need(req.ep);
       throw new Error(`the mock has no tour video for ${req.ref}`);
     },
+    async refsTourUpscale(req) {
+      await wait();
+      need(req.ep);
+      throw new Error(`the mock can't upscale ${req.ref} hold t${req.take}`);
+    },
     async refsCopyTake(req) {
       await wait();
       need(req.ep);

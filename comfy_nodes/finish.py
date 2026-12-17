@@ -379,6 +379,20 @@ def _sample(img, pix, h: int, w: int):
     return F.grid_sample(img, norm, mode="bilinear", padding_mode="border", align_corners=True)
 
 
+def _flow(raft, a, b, state):
+    """The flow a -> b of a batch of frame pairs from OpticalFlowLoader's RAFT.
+    ComfyUI's since November 2026 takes one pair at a time and a `state` dict, the
+    buffers it fills and reuses, and returns the flow; before, it took a batch
+    and returned every iteration's, the last the best."""
+    import inspect
+    import torch
+    forward = getattr(raft, "forward", None)
+    if callable(forward) and "state" in inspect.signature(forward).parameters:
+        # cloned: nothing promises the result isn't one of the reused buffers
+        return torch.cat([raft(a[i:i + 1], b[i:i + 1], state).clone() for i in range(a.shape[0])])
+    return raft(a, b)[-1]
+
+
 class SeriesmithMotionBlur:
     """Shutter blur along each pixel's motion: optical flow (RAFT, ComfyUI's
     OpticalFlowLoader) between neighbouring frames gives a velocity per pixel,
@@ -432,12 +446,13 @@ class SeriesmithMotionBlur:
         # flow i -> i+1 for every i < n-1, at fh x fw, on the CPU between uses
         fwd = torch.empty((n - 1, 2, fh, fw), dtype=torch.float16)
         bwd = torch.empty((n - 1, 2, fh, fw), dtype=torch.float16)   # i+1 -> i
+        state = {}
         with torch.no_grad():
             for i in range(0, n - 1, step):
                 j = min(n - 1, i + step)
                 a, b = small(i, j), small(i + 1, j + 1)
-                fwd[i:j] = raft(a, b)[-1].to("cpu", torch.float16)
-                bwd[i:j] = raft(b, a)[-1].to("cpu", torch.float16)
+                fwd[i:j] = _flow(raft, a, b, state).to("cpu", torch.float16)
+                bwd[i:j] = _flow(raft, b, a, state).to("cpu", torch.float16)
 
             out = torch.empty_like(images[..., :3])
             base_s = _grid(fh, fw, device)

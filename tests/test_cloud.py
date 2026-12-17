@@ -155,10 +155,10 @@ class LowerTest(Episode):
         self.assertTrue(plan["loaded_refs"])
 
     def test_a_node_the_target_can_do_without_is_spliced_out(self):
-        _, _, g, lowered, plan = self.lower(lacking={"H3SLAAttention"})
-        self.assertIn("H3SLAAttention", {v["class_type"] for v in g.values()})
-        self.assertNotIn("H3SLAAttention", {v["class_type"] for v in lowered.values()})
-        self.assertIn("H3SLAAttention isn't on Comfy Cloud: rendered without it", plan["notes"])
+        _, _, g, lowered, plan = self.lower(lacking={"BlockSparseAttention"})
+        self.assertIn("BlockSparseAttention", {v["class_type"] for v in g.values()})
+        self.assertNotIn("BlockSparseAttention", {v["class_type"] for v in lowered.values()})
+        self.assertIn("BlockSparseAttention isn't on Comfy Cloud: rendered without it", plan["notes"])
 
     def test_a_node_cloud_hasnt_refuses_the_job(self):
         with self.assertRaises(J.NotPortable) as cm:
@@ -203,6 +203,18 @@ class PictureAndSoundTest(unittest.TestCase):
         write_png(sheet)
         self.assertEqual(C.picture(self.sp, {"path": sheet, "panels": 1, "keep": []},
                                    os.path.join(self.d, "x.png")), (sheet, (512, 128)))
+
+    def test_a_show_can_send_its_subjects_smaller(self):
+        from PIL import Image
+        sheet, out = os.path.join(self.d, "sheet.png"), os.path.join(self.d, "small.png")
+        write_png(sheet)
+        for keep, want in (([0, 3], (128, 64)), ([], (256, 64))):
+            path, size = C.picture(self.sp, {"path": sheet, "panels": 4, "keep": keep, "short": 64}, out)
+            self.assertEqual((path, size), (out, want))
+            with Image.open(out) as img:
+                self.assertEqual(img.size, want)
+        self.assertEqual(C.picture(self.sp, {"path": sheet, "panels": 1, "keep": [], "short": 1024},
+                                   out), (sheet, (512, 128)))           # never enlarged
 
     def test_grey_is_grey(self):
         from PIL import Image

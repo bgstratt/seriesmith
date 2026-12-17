@@ -51,7 +51,7 @@ section and search for the path for its later additions.
 | `GET /seriesmith/info`, `GET /seriesmith/jobs`, `POST /seriesmith/jobs/{action}`, `GET /seriesmith/backends`, `GET` / `PUT /seriesmith/settings` | The queue |
 | `GET /seriesmith/browse` | Round 2 additions |
 | `GET /seriesmith/refs`, `POST /seriesmith/refs/generate`, `PUT /seriesmith/refs/pick`, `POST /seriesmith/refs/import`, `PUT` / `DELETE /seriesmith/refs/override` | References (Phase 5) |
-| `POST /seriesmith/refs/tour`, `/refs/tour-frame`, `/refs/copy-take`, `/refs/relight`, `/refs/upscale-crop`, `/refs/from-frame`, `/refs/video`, `GET /seriesmith/refs/videos`, `GET /seriesmith/refs/owner-takes`, `GET /seriesmith/refs/shared-takes` | References (Phase 5) |
+| `POST /seriesmith/refs/tour`, `/refs/tour-frame`, `/refs/tour-upscale`, `/refs/copy-take`, `/refs/relight`, `/refs/upscale-crop`, `/refs/from-frame`, `/refs/video`, `GET /seriesmith/refs/videos`, `GET /seriesmith/refs/owner-takes`, `GET /seriesmith/refs/shared-takes` | References (Phase 5) |
 | `GET /seriesmith/ambience`, `GET /seriesmith/refs/one` | Ambience beds |
 | `GET /seriesmith/fx`, `GET /seriesmith/fx/shots`, `POST /seriesmith/fx/render`, `POST /seriesmith/fx/pick` | Effects |
 | `GET /seriesmith/drafts` | References (Phase 5): Seedance drafts |
@@ -1935,7 +1935,11 @@ you supply. Refs are the same thing whatever model consumes them. Each has a `sc
   first finished one (the sweep, `refs.auto_pick`). A server lists first and sweeps after, on
   a thread, sending ref events the page reloads on; `fresh=1` (2026-10-27) sweeps first there
   too, for a caller with no events (`seriesmith mcp`).
-- Characters have `views`; every other ref has `takes` and `picked` at top level.
+- Characters have `views`; every other ref has `takes` and `picked` at top level. They are the
+  sheet's four and `05_medium`, the waist up (2026-12-15), which is in no sheet: `view: null`
+  doesn't generate it. Each has `file`: `{as, path, exists, sha1}`, the series config's separate
+  picture of it (`views`; `as` its name there), or null. Picking a view writes that file; the
+  answer's `series_changed` is true when the series config gained it (docs/CHARACTER_VIEWS.md).
 - `exists` means the file renders read is on disk.
 - A `voice` ref lists `takes` for imported audio only; nothing generates voices yet.
 
@@ -1946,7 +1950,7 @@ Queues one candidate per call. It returns without waiting, like `/render`.
  "seed_mode": "auto" | "new" | "same", "seed": null, "prompt": null, "model": null,
  "loras": null, "steps": null, "note": ""}
 ```
-- A character with `view: null` queues all four views, sharing one seed (as
+- A character with `view: null` queues the sheet's four views, sharing one seed (as
   `kreagen` does).
 - `count` greater than 1 queues that many candidates, each with a new seed.
 - The workflow is `krea2_refs_t2i.json`, found through `resolve_workflow`. (Phase 7: the
@@ -2026,8 +2030,10 @@ turning the camera round the figure:
 ### `POST /seriesmith/refs/tour` (P5)
 Body `{"ep", "ref", "move", "seconds"?: 2–10 (6), "count"?: 1–4, "seed"?}`. A camera tour of
 a location on MiniMax H3 (`seriesmith/tour.py`, ported from h3sets):
-- **The video:** `seriesmith/workflows/h3_tour.json` (H3 FL2VA image-to-video, the 4-step turbo LoRA)
-  starts from the live plate. The `move` says where the camera goes and where it holds,
+- **The video:** `seriesmith/workflows/h3_tour.json` (H3 FL2VA image-to-video, the 8-step turbo LoRA at 8 steps, `res_multistep`, as the FL2VA target's final)
+  starts from the live plate, at the series config's `refs.tour_size` when it has one (the
+  frame scaled and centre-cropped to it), else at about a megapixel; with `refs.tour_steps`
+  other than 8, on the full model (no turbo LoRA, res_multistep) at that many steps. The `move` says where the camera goes and where it holds,
   and `tour.TAIL` (only the camera moves, and it holds still) is added to it.
 - **The answer:** sent as soon as the videos are queued: `{"queued": [{"tour",   "comfy_prompt_id"}]}`.
 - **After that:** a background thread waits for each video and keeps it in
@@ -2050,6 +2056,15 @@ hold (`tour.grab_frame`). The frame is cut exactly, by index, with ffmpeg; the t
 `source: "tour"` with `hold: null`, and it is added to the run's `holds`. The answer is
 the new take. The editor's Tour section has a player for each recent tour, with **Grab
 frame**.
+
+### `POST /seriesmith/refs/tour-upscale`
+Body `{"ep", "ref", "take", "backend"?}`. A hold redrawn at twice its size on H3
+(`tour.plan_hold_upscale`): the hold as a 22-frame still clip through H3's 2x latent upscaler,
+then the last 2 of the full model's 20 steps at the new size. A `ref` job; the answer is the new
+hold, `queued`, its sidecar's `upscaled_from` the hold it came from. 400 for a hold that is an
+upscale already, or one as large as a plate (over 2048 tall once doubled). Needs the latent
+upscaler (`models/latent_upscale_models/minimax_h3_latent_upscaler_3d_fp16.safetensors`) and
+ComfyUI 0.44 or later.
 
 ### `POST /seriesmith/refs/copy-take` (P5)
 Body `{"ep", "ref", "view"?, "take", "to"}`. Copies a finished picture take (a tour's hold,
@@ -4353,7 +4368,7 @@ workflows, `$COMFYUI_PATH/user/default/workflows`, then the repo's copy — and
   once rendered an episode looks edited because it still holds that episode's
   `project_root` — which is exactly what the first run on this machine reported.
   Node ids and canvas layout never count; adding or removing a node, or changing a widget
-  no param covers (`UNETLoader.weight_dtype`, `H3SLAAttention.sparsity_ratio`) does.
+  no param covers (`UNETLoader.weight_dtype`, `BlockSparseAttention.min_tokens`) does.
 - `error` collects a candidate that couldn't be read; the rest of the answer still applies.
 - At most one request to ComfyUI: the walk stops once the answer can't change. For a caller
   asking about every target (`edit.target_graphs`, the route, `seriesmith targets`), ComfyUI's
@@ -4459,7 +4474,8 @@ nothing said so. That is the case Phase 11 exists to make visible.
 
 ## H3 reference cost, and `ref_image_size` per pass (measured 2026-09-22)
 
-What a shot costs on `minimax_h3_ref2va` is its **sequence length**, and the sparse-attention
+(Measured with `H3SLAAttention`; every H3 model uses Spark since 2026-12-16,
+docs/SPARSE_ATTENTION.md.) What a shot costs on `minimax_h3_ref2va` is its **sequence length**, and the sparse-attention
 node (`H3SLAAttention`) makes that worse than linear: reference and prompt tokens are
 **pinned** — kept dense while video tokens are sparsified — so a token of conditioning costs
 several times a token of video.

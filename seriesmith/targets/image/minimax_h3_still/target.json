@@ -41,7 +41,7 @@
       }
     },
     "prune": true,
-    "bypass_if_missing": {"H3SLAAttention": "model"},
+    "bypass_if_missing": {"BlockSparseAttention": "model"},
     "params": {
       "model": {
         "class_type": "UNETLoader",

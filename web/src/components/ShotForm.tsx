@@ -404,6 +404,14 @@ function ShotFormBody({ ep, shot, after, before = null, file = null, dur = null,
                     </select>
                   </span>
                   <span className="h3-row" style={{ gap: 6 }}>
+                    <Tip label="Picture" help="Which of a character's separate pictures this shot sends, for everyone in it. Automatic goes by the framing: three-quarter for a wide, waist up for a medium, face for a close shot. Side and back are only ever sent when a shot asks. For one person of several, write it in the script: view: ada back, bo close." htmlFor="sm-sf-view" />
+                    <select id="sm-sf-view" className="h3-in" value={form.keys.view ?? ""} onChange={(e) => set("view", e.target.value)}>
+                      <option value="">— (by framing)</option>
+                      {PICTURES.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+                      {form.keys.view && !PICTURES.some((v) => v.value === form.keys.view) && <option value={form.keys.view}>{form.keys.view}</option>}
+                    </select>
+                  </span>
+                  <span className="h3-row" style={{ gap: 6 }}>
                     <Tip label="Lens" help="The lens this shot is shot on: one sentence the action opens with. It changes only this shot's prompt, never the pictures. With a plate as the reference, the plate keeps its own focus and framing, so a lens shows most on models that draw the place from words (LTX-2, Wan)." htmlFor="sm-sf-lens" />
                     <select id="sm-sf-lens" className="h3-in" value={form.keys.lens ?? ""} onChange={(e) => set("lens", e.target.value)}>
                       <option value="">— (the look's)</option>
@@ -560,6 +568,15 @@ function ShotFormBody({ ep, shot, after, before = null, file = null, dur = null,
 }
 
 let structuresAsked: Promise<{ id: string; name: string; beats: string[] }[]> | null = null;
+
+/** What the script's `view:` takes for the whole shot (core/framing.py VIEWS). */
+const PICTURES = [
+  { value: "full", label: "three-quarter (full)" },
+  { value: "medium", label: "waist up" },
+  { value: "close", label: "face" },
+  { value: "side", label: "side" },
+  { value: "back", label: "back" },
+];
 
 /** The score's marks for this shot: the beat it starts (the episode's structure's beats offered:
  * its // structure: line), a theme marked on it, and a hit on its first frame (in the mix). */

@@ -1129,6 +1129,12 @@ script call for is listed here.
   side, rather than four views drawn apart.
 - **Make 360** (a place's row, under its plate) outpaints the plate into a 360 panorama.
   Open it to look around and save a view as a new angle of the place.
+- **Waist up** (a character's second column) is the picture for medium shots, where the whole
+  figure's face is too small for a model to read. **⊕ Closer** draws it from the three-quarter
+  view, the face taken from the face view. Once the three-quarter, the waist up and the face are
+  all picked, the series config names the pictures separately and each shot sends the one its
+  size asks for: three-quarter for a wide, waist up for a medium, the face for a close shot. **Picture**
+  in the shot form (the script's `view:`) sends another one, the side and the back included.
 - **A crop** (a place that is one part of another's plate, closer: its row says "↳ left of
   vending_alcove_night, 1.6×") gets its picture by itself, the part cut and stretched. **Upscale**
   on its row queues that part through an upscale model (4x-UltraSharp, else RealESRGAN) on this
@@ -1158,7 +1164,10 @@ A location (or one of its angles) with a plate has a **Tour**: pick a move (or w
 set how long it runs, and **Run tour**. H3 moves the camera through the place from its plate
 and holds; each held frame lands as one of the place's tour holds, and **Grab frame** in
 the viewer keeps another. **Use** copies a hold in as a plate candidate of the location or
-an angle; **Use and sharpen** queues a sharpening edit on it too.
+an angle; **Use and sharpen** queues a sharpening edit on it too. **Upscale 2x** redraws a
+hold at twice its size on H3 (a 1344x768 hold comes back at 2688x1536), as a new hold to use
+instead: do it before you use a hold as a plate, since close shots are cut from the plate. It
+needs H3's latent upscaler, the one a take's upscale uses.
 
 ### References you already have
 

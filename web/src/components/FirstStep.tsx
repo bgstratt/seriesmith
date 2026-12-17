@@ -11,7 +11,7 @@ import { api, host } from "../host";
 import { refIdOf, type CardKind } from "../lib/seriesForm";
 import { useApp } from "../store";
 import { PANO_ENGINE_TITLE, PANO_SIZES } from "./PanoViewer";
-import { PICTURE_SIZES } from "./RefsTab";
+import { SizePick } from "./RefsTab";
 import { TourMoveFields } from "./TourSection";
 
 export type FirstKind = "none" | "generate" | "import" | "tour" | "pano";
@@ -103,10 +103,7 @@ export function useFirstStep({ ep, kind, of, pic, browse, clearPic }: {
           <select className="h3-in" value={count} onChange={(e) => setCount(Number(e.target.value))} title="How many candidates (each with its own seed)">
             {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}×</option>)}
           </select>
-          <select className="h3-in" value={size} onChange={(e) => setSize(e.target.value)} title="The picture's size (the model snaps it to its own grid)">
-            <option value="">its own size</option>
-            {PICTURE_SIZES.map((x) => <option key={x} value={x}>{x.replace("x", "×")}</option>)}
-          </select>
+          <SizePick value={size} set={setSize} />
           <span className="h3-small h3-muted">{kind === "character" ? "All four views, from the design."
             : canStart && placePlate ? `From the description, drawn from ${of}'s plate on an edit model (the same place, seen as it says).`
             : "From the description."}</span>

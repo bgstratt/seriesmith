@@ -54,7 +54,7 @@ class TurboOffTest(unittest.TestCase):
         self.assertTrue(any("turbo off (lora: none)" in n for n in job.notes), job.notes)
         g = self.graph(job)
         kinds = [v["class_type"] for v in g.values()]
-        self.assertIn("H3SLAAttention", kinds)              # the sparse attention stays
+        self.assertIn("BlockSparseAttention", kinds)              # the sparse attention stays
         self.assertNotIn("LoraLoaderModelOnly", kinds)
         self.assertEqual([v["inputs"]["sampler_name"] for v in g.values() if v["class_type"] == "KSamplerSelect"],
                          ["res_multistep"])
@@ -68,7 +68,7 @@ class TurboOffTest(unittest.TestCase):
         job = self.job()
         self.assertFalse(job.based)
         g = self.graph(job)
-        self.assertIn("H3SLAAttention", [v["class_type"] for v in g.values()])
+        self.assertIn("BlockSparseAttention", [v["class_type"] for v in g.values()])
         self.assertFalse(any("turbo off" in n for n in job.notes))
 
 
@@ -82,15 +82,15 @@ class SlaTest(TurboOffTest):
     def test_sla_off_leaves_the_sparse_attention_out(self):
         self.series(sla="off")
         job = self.job()
-        self.assertTrue(any("H3SLAAttention left out (sla: off)" in n for n in job.notes), job.notes)
+        self.assertTrue(any("BlockSparseAttention left out (sla: off)" in n for n in job.notes), job.notes)
         kinds = [v["class_type"] for v in self.graph(job).values()]
-        self.assertNotIn("H3SLAAttention", kinds)
+        self.assertNotIn("BlockSparseAttention", kinds)
         self.assertIn("LoraLoaderModelOnly", kinds)          # the turbo stays: they're separate
 
     def test_on_is_the_default(self):
         self.series()
         self.assertEqual(J.shot_sla(self.job()), None)
-        self.assertIn("H3SLAAttention", [v["class_type"] for v in self.graph(self.job()).values()])
+        self.assertIn("BlockSparseAttention", [v["class_type"] for v in self.graph(self.job()).values()])
 
     def test_the_script_says_it(self):
         text = """= ep01  T

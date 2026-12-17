@@ -1589,8 +1589,11 @@ export interface RelightResult {
 }
 
 export interface RefView {
-  /** 01_threequarter | 02_side | 03_back | 04_face */
+  /** 01_threequarter | 02_side | 03_back | 04_face | 05_medium (the waist up) */
   view: string;
+  /** the series config's separate picture of it (`views`): `as` its name there (full, medium,
+   * close, side, back); null when it names none */
+  file?: { as: string; path: string; exists: boolean; sha1: string | null } | null;
   picked: number | null;
   /** Clear (DELETE /seriesmith/refs/pick) removed its pick; auto-pick leaves it alone */
   cleared?: boolean;
@@ -1729,7 +1732,7 @@ export interface Ref {
   can_generate?: boolean;
   why_not?: string | null;
   override: RefOverrideInfo;
-  /** a character's four views; `[]` for every other ref */
+  /** a character's views; `[]` for every other ref */
   views?: RefView[];
   /**
    * The ref's own takes. For a character (P8) these are supplied whole sheets

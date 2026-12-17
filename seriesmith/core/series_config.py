@@ -27,6 +27,8 @@ What a variant inherits, and what it must not:
                                 stated by the variant. Inheriting it would
                                 render the base's clothes.
 
+    `views`                     NEVER inherited, as `sheet`: they show the base's clothes
+
 `of` is kept on the resolved entry: `variant_of()` reads it, the parser uses it
 to bind a base's dialogue to the variant on screen (core.story), and the refs
 listing uses it to give a variant its own sheet but no voice of its own
@@ -38,6 +40,12 @@ every scene, instead of extras who change from shot to shot. It is cast like
 any character (`who:`/`with:`) and costs one reference slot however many people
 it holds. Its picture is one whole image, never a model sheet, so loading gives
 it `sheet_panels: 1` (`members()` reads the count).
+
+A character with `animal: true` is an **animal**: a horse, a lion cub, a goat, or a
+group of them (`members`). It is cast, pictured and voiced as a character is, but
+prompts never count it among the people in frame nor give it a face and clothes to
+keep: counted as a person, a rider's horse had H3 add two men to a one-man shot
+(`is_animal()` reads it; a variant inherits it).
 
 A location with `of: <another location>` is an **angle** of it: the same place
 from another camera (the bay from the drive, from inside the SUV). Nothing is
@@ -90,11 +98,13 @@ def series_config_from(series_cfg: dict) -> dict:
                           if not k.startswith("_") and isinstance(v, dict)}
     if not has_subjects:
         raise ValueError("series.json has no `subjects` block")
+    _read_views(series_cfg["subjects"])
     series_cfg["subjects"] = _resolve_variants(series_cfg["subjects"])
     _check_angles(series_cfg["locations"])
     _crop_defaults(series_cfg["locations"])     # a crop's description, before it's required
     _check_required(series_cfg)
     _check_groups(series_cfg["subjects"])
+    _check_animals(series_cfg["subjects"])
     _check_ambience(series_cfg["locations"])
     profile_styles(series_cfg)                 # a profile's look and lens, checked
     _check_continuous(series_cfg)
@@ -335,9 +345,65 @@ def members(entry: dict) -> int:
 
 def members_are(entry: dict) -> str:
     """What a group's members are, as a plural noun (`members_are`: "horses", "geese"): what
-    every prompt calls them. "people" when left out."""
+    every prompt calls them. "people" when left out ("animals" for a group of animals)."""
     v = entry.get("members_are") if isinstance(entry, dict) else None
-    return " ".join(v.split()) if isinstance(v, str) and v.strip() else "people"
+    if isinstance(v, str) and v.strip():
+        return " ".join(v.split())
+    return "animals" if is_animal(entry) else "people"
+
+
+def is_animal(entry: dict) -> bool:
+    """A character that is an animal (`animal: true`): cast and pictured as a character,
+    never counted or kept as a person. Safe on an entry that hasn't been through the loader."""
+    return (isinstance(entry, dict) and entry.get("animal") is True
+            and entry.get("kind", "character") == "character")
+
+
+def is_person(entry: dict) -> bool:
+    """A character that is a person: what the prompts count in frame and keep a face and
+    clothes for. Neither a prop, a vehicle nor an animal."""
+    return (isinstance(entry, dict) and entry.get("kind", "character") == "character"
+            and not is_animal(entry))
+
+
+def _read_views(subjects: dict) -> None:
+    """A character's `views` ({"full" | "medium" | "close" | "side" | "back": a picture}, each one whole
+    picture, the shot's framing choosing between them: docs/CHARACTER_VIEWS.md), checked. With
+    no `sheet` beside them the widest stands in for it, whole, for what reads one picture."""
+    from . import framing
+    for sid, e in subjects.items():
+        if "views" not in e:
+            continue
+        views = e["views"]
+        if not isinstance(views, dict) or not views:
+            raise ValueError(f"subject '{sid}' has `views`: it is an object naming a picture for "
+                             f"any of {', '.join(framing.VIEWS)}")
+        for k, path in views.items():
+            if k not in framing.VIEWS:
+                raise ValueError(f"subject '{sid}' has a view '{k}': the views are "
+                                 f"{', '.join(framing.VIEWS)}")
+            if not isinstance(path, str) or not path.strip():
+                raise ValueError(f"subject '{sid}', view '{k}': it names a picture's path")
+        if e.get("kind", "character") != "character":
+            raise ValueError(f"subject '{sid}' is a {e['kind']} with `views`: only a character "
+                             f"has them")
+        if not str(e.get("sheet") or "").strip():
+            e["sheet"] = views[next(v for v in framing.VIEW_ELSE["full"] if v in views)]
+            e["sheet_panels"] = 1
+
+
+def _check_animals(subjects: dict) -> None:
+    """`animal` is true or false, and only on a character: a prop or a vehicle is
+    never counted as a person anyway."""
+    for sid, e in subjects.items():
+        if "animal" not in e:
+            continue
+        if not isinstance(e["animal"], bool):
+            raise ValueError(f"subject '{sid}' has `animal: {e['animal']!r}`: it is true or false")
+        if e["animal"] and e.get("kind", "character") != "character":
+            raise ValueError(f"subject '{sid}' is a {e['kind']} with `animal: true`: an animal "
+                             f"is a character (its sheet and voice are a character's), only "
+                             f"never counted as a person")
 
 
 def _check_groups(subjects: dict) -> None:
@@ -357,7 +423,8 @@ def _check_groups(subjects: dict) -> None:
                              f"belongs in `extras:` or in the plate")
         if e.get("kind", "character") != "character":
             raise ValueError(f"subject '{sid}' is a {e['kind']} with `members`: only a "
-                             f"character can be a group of people")
+                             f"character can be a group (of people, or of animals with "
+                             f"`animal: true`)")
         if int(e.get("sheet_panels") or 1) != 1:
             raise ValueError(f"subject '{sid}' is a group (`members: {n}`) with "
                              f"`sheet_panels: {e['sheet_panels']}`: a group's picture is one "
@@ -451,6 +518,8 @@ def _resolve_variants(subjects: dict) -> dict:
                              f"is the same thing in a different state")
         merged = dict(base)
         merged.pop("sheet", None)           # never inherited: see the module docstring
+        if merged.pop("views", None) and entry.get("sheet"):
+            merged.pop("sheet_panels", None)    # the base's was about its own pictures
         merged.update(entry)
         merged["kind"] = kind
         if not str(merged.get("sheet") or "").strip():

@@ -89,6 +89,15 @@ grid. The four setups, and the master each delivers:
 "proxy":  { "width": 864, "height": 480 }
 ```
 
+**How large H3 reads the reference pictures** is `ref_image_size`, in `series` for finals and
+in `proxy` for proxies (H3 Ref2VA and its family). `match` shrinks each picture to about the
+render's own size; `max` sends it at full size, up to 2048 on the short side. Left out, finals
+use `max` and proxies `match`. With pictures much larger than the render (2048 pixel sheets on
+a 1344×768 shot), `"ref_image_size": "match"` in `series` renders faster. A number is the
+short side in pixels for the characters' and props' pictures, such as `"ref_image_size": 1024`:
+the files stay as they are and the shot is sent smaller ones, while the place's picture goes as
+with `match`. It frees memory for a longer shot at 2560×1440.
+
 ### The master recipe: `upscale.master`
 
 A **master** is the locked cut delivered at one size, every shot upscaled the same way.
@@ -242,6 +251,21 @@ voices are made from their descriptions (seriesmith's commands guide, `render --
 continue it: `drama3` and `qwen3_tts` on your GPU, `fishaudio_drama3` hosted and paid; each
 is sent the words alone, and without a sample makes the voice from the `voice` line.)
 
+How large the pictures are made is the image model's own (1024x1024 for a character's view or
+a prop, 1344x768 for a place or a group, on most), or the show's:
+
+```json
+"refs": {"view_size": "2048x2048", "plate_size": "2688x1536", "group_size": "1344x768", "object_size": "2048x2048", "tour_size": "2688x1536"}
+```
+
+(`view_size` is each view of a character, `plate_size` a location, `group_size` a group,
+`object_size` a prop or vehicle, `tour_size` a camera tour of a place, whose held frames become
+its angles (`"tour_steps": 20` beside it renders the tour on H3's full model rather than its
+8-step turbo LoRA: sharper at a large size, several times as long); each size WIDTHxHEIGHT, 256 to 4096 a side, each optional. A ref's
+own size in the editor beats it. Larger pictures hold more detail and take longer to make. A
+group doesn't follow `plate_size`: a model may draw more people than asked for in a larger
+picture.)
+
 The picture models, and what each needs installed, are in seriesmith's full setup guide
 (**Pictures**). Two things matter when writing:
 
@@ -369,6 +393,17 @@ windows, candles and lamps go in each location's description, where the shots th
 read them. `seriesmith check` warns when a look (the series' or a profile's) names a light
 source. (`style.look_parts` is the editor's look builder's own record; only `style.look`
 reaches a prompt.)
+
+**Leave named colours out of it: they go on whatever is in the picture.** A look with
+"rich saturated jewel-toned color with deep greens, sky blues, heraldic reds and burnished
+golds" turned the show's character pictures green, blue and red, a white shield with them.
+In shots (H3 Ref2VA, one scene), all five takes put someone in a red and gold robe or vest
+their picture doesn't have; without that clause, on three of the same seeds, none did, and
+the place was as colourful. Colour belongs to the thing that has it: each costume, coat and
+prop in its `design`, each place (its stone, its heather, its light) in its location's
+`description`. Where colour is the style itself (neo-noir, Technicolor), say it as light or as
+a grade ("magenta and cyan light at night", "muted desaturated color") and name every
+costume's colours in its `design`.
 
 **A series with day exteriors keeps the light's level out of the look too.** "Low-key" and
 "pools of light" ask every shot for night. Under a look of "low-key light motivated by the

@@ -74,7 +74,7 @@ class GraphTest(unittest.TestCase):
     def test_the_model_chain_is_the_video_targets(self):
         """Same nodes, so this is the stack the pipeline already renders with."""
         video = {v["class_type"] for v in api_graph(VIDEO_WORKFLOW).values()}
-        chain = {"UNETLoader", "LoraLoaderModelOnly", "MiniMaxH3SigmaShift", "H3SLAAttention",
+        chain = {"UNETLoader", "LoraLoaderModelOnly", "MiniMaxH3SigmaShift",
                  "CLIPLoader", "VAELoader", "MiniMaxH3ReferenceToVideo", "RandomNoise",
                  "BasicGuider", "KSamplerSelect", "BasicScheduler", "SamplerCustomAdvanced",
                  "VAEDecode"}

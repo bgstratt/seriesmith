@@ -181,12 +181,13 @@ shot 93. So:
 
 - `style.look` opens every shot's description ("The target video is …"), so it sets the
   photography of the whole series. See **Writing the `look` line**.
-- `kind` is `character`, `prop` or `vehicle`. Only characters speak.
+- `kind` is `character`, `prop` or `vehicle`. Only characters speak. An animal is a
+  character with `"animal": true` (see **A group: the same extras every shot**).
 - A character's `sheet` is a **four-panel strip** (three-quarter body, side, back, face),
   and a shot gets one panel of it: the three-quarter body, or the face on a one-character
-  close-up. A picture you supply that is **one image** of the character (a portrait, a
-  full-length shot on white) needs `"sheet_panels": 1`, or it is cut into quarters and the
-  model gets a strip from its left edge. With it the picture is sent whole on H3 Ref2VA.
+  close-up. A picture you supply that is **one image** of the character needs
+  `"sheet_panels": 1`, or it is cut into quarters.
+- `views`: a character's picture per shot size. See **A picture for each distance: `views`**.
 - **No picture yet.** A location with a `description` and no `plate`, or a subject with a
   `design` and no `sheet`, is described **in words** on H3 Ref2VA: it takes no Picture slot
   and nothing waits for a picture. That's fine for a one-off clip or a first try, but a
@@ -447,7 +448,7 @@ is left alone, though on-screen lettering has its own field, `text:`.
 "takes off his hat" or "pulls on her coat" can't be written as action: a character who
 changes is a second subject (a variant), and the change itself is cut round.
 
-> **Read `references/people.md`** when a character changes clothes, the same background people are seen twice, a vehicle moves, or a close-up needs nothing but blur behind the face. It holds **A wardrobe change is a new subject**, **Never show the change itself**, **Vehicles in motion**, **A group: the same extras every shot**.
+> **Read `references/people.md`** when a character has (or needs) separate pictures by shot size, changes clothes, the same background people are seen twice, a vehicle moves, or a close-up needs nothing but blur behind the face. It holds **A picture for each distance: `views`**, **A wardrobe change is a new subject**, **Never show the change itself**, **Vehicles in motion**, **A group: the same extras every shot**.
 
 ## The script: epNN.md
 
@@ -501,8 +502,9 @@ sound: running footsteps on grass, fabric movement
 | `policy: generate` | this shot's audio: `generate` (the model makes all of it), `dub` (lip sync to the recording's `audio:` window, which becomes the soundtrack), `dub_keep_foley` (the same, keeping the model's sound effects under it) or `clone` (spoken in each speaker's `voice_sample`). Without it, dialogue shots follow `audio.mode` and silent ones generate |
 | `retention: partially_copy` | how closely a dubbed shot copies the recording: `fully_copy`, `partially_copy` or `reference` (H3 Ref2VA; dub shots only) |
 | `model:`, `lora:`, `steps:` | per-shot render overrides; also valid under a `#` header. `lora:` takes one LoRA (`soft_light.safetensors`, `soft_light.safetensors:0.6` for a strength) or a chain of them separated by commas, applied in that order (`lora: turbo_8step.safetensors, soft_light.safetensors:0.6`); `lora: none` for none: where the pass's LoRA is a turbo (H3's), that renders the full model, the pass's base preset (20 steps, `res_multistep` on H3); a shot's own `steps:` still wins |
-| `sla: off` | H3's sparse attention (PlagueKind's `H3SLAAttention`) left out: about 40% slower, a little smoother frame to frame. Also under a `#` header, in a profile (`"sla": "off"`) or for the series (`"sla": "off"` in its `series` block); `on` is the default |
-| `lens: shallow` | the lens the shot is shot on: `spherical`, `anamorphic`, `vintage`, `wide`, `long`, `shallow`, `tilt_shift` or `deep` (the look builder's Lens row). The action opens with its words ("Shallow depth of field: the subject sharp, the background falling into soft bokeh."), so every model reads it. Also under a `#` header, for its shots. Shallow focus shows the most; with a plate as the reference, the plate keeps its own geometry and the rest show less |
+| `sla: off` | H3's sparse attention left out: much slower, most at large sizes. Also under a `#` header, in a profile (`"sla": "off"`) or for the series (`"sla": "off"` in its `series` block); `on` is the default |
+| `view: back` | which of a character's `views` is sent, instead of the size's: `full`, `medium`, `close`, `side` or `back` |
+| `lens: shallow` | the lens the shot is shot on: `spherical`, `anamorphic`, `vintage`, `wide`, `long`, `shallow`, `tilt_shift` or `deep` (the look builder's Lens row). The action opens with its words ("Shallow depth of field: the subject sharp, the background falling into soft bokeh."), so every model reads it. Also under a `#` header, for its shots. Shallow focus shows the most |
 | `profile: dialogue_close` | a render profile from the series config; also valid under a `#` header |
 | `target: ltx2` | the video model for this shot or sequence (`minimax_h3_ref2va`, `fasth3_omni`, `h3_singularity`, `h3_hybrid`, `ltx2`, `ltx2_ingredients`, `ltx2_msr`, `minimax_h3_fl2va`, `wan22_i2v`, `wan22_ti2v`, `wan22_vace`, a hosted model such as `seedance_2_5`, `hold` for a picture held still, or a show's own); see **Choosing a video target** |
 | `first: generate` / `last: refs/x.png` | how this shot's first / last keyframe is made: `generate`, `import`, `none`, or a path to an image; also valid under a `#` header (the default of its shots); see **Keyframes** |

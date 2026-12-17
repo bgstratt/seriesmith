@@ -339,7 +339,7 @@ class Binding:
     inputs), so a stock workflow ending in CreateVideo/SaveVideo can feed
     H3SaveShot. `prune` drops every node the saver doesn't depend on.
     `bypass_if_missing` maps a node class a job can do without to the input
-    its output passes through ({"H3SLAAttention": "model"}): a ComfyUI that
+    its output passes through ({"BlockSparseAttention": "model"}): a ComfyUI that
     hasn't the class runs the graph with the node spliced out
     (jobs.bypass_nodes) and the target is degraded, not not-ready."""
     workflow: str                       # the repo copy (absolute path), or ""
@@ -1063,6 +1063,21 @@ class Target:
         base = self.presets[pass_]
         final = self.presets.get("final", base)
         block = s if pass_ == "final" else (series_cfg or {}).get(pass_, {})
+        extra = dict(base.extra)
+        # the show's pictures, whichever model of the family a shot renders on
+        if self.kind == "video" and "ref_image_size" in extra and "ref_image_size" in block:
+            size = block["ref_image_size"]
+            if isinstance(size, int) and not isinstance(size, bool) \
+                    and REF_IMAGE_SHORT[0] <= size <= REF_IMAGE_SHORT[1]:
+                # pixels: the loader brings each subject's picture down to it
+                extra["ref_image_short"] = size
+                size = "match"
+            if size not in REF_IMAGE_SIZES:
+                raise ValueError(f"series.json `{'series' if pass_ == 'final' else pass_}."
+                                 f"ref_image_size` is {size!r}: match or max, or the "
+                                 f"short side in pixels, {REF_IMAGE_SHORT[0]} to "
+                                 f"{REF_IMAGE_SHORT[1]}")
+            extra["ref_image_size"] = size
         if (s.get("target") or machine_default("video")) != self.id and self.kind == "video":
             # Not the series target (a shot or profile picked this one): the
             # pass block's model / LoRA / steps were written for another model,
@@ -1078,7 +1093,7 @@ class Target:
         else:
             model = block.get("model", s.get("model", base.model or final.model))
         return Preset(pass_, model=model, lora=lora, steps=steps, width=width, height=height,
-                      extra=dict(base.extra), base=copy.deepcopy(base.base))
+                      extra=extra, base=copy.deepcopy(base.base))
 
     # -- description (GET /seriesmith/targets) ----------------------------------
 
@@ -1575,10 +1590,17 @@ def shadowed_custom(root: str) -> list[str]:
     return [f for k, n, f in custom_folders(root) if (k, n) in repo_ids]
 
 
+# what a shipped graph once held and can do without, still in a workflow saved in ComfyUI or
+# a job queued before the target changed: H3's sparse attention before Spark
+# (docs/SPARSE_ATTENTION.md)
+RETIRED_BYPASS = {"H3SLAAttention": "model"}
+
+
 def bypassable() -> dict[str, str]:
     """Every node class some target can do without, and the input its output
-    passes through when it's spliced out (bindings' `bypass_if_missing`)."""
-    out: dict[str, str] = {}
+    passes through when it's spliced out (bindings' `bypass_if_missing`, and
+    RETIRED_BYPASS)."""
+    out: dict[str, str] = dict(RETIRED_BYPASS)
     for t in list_targets():
         for ctype, via in t.binding.bypass.items():
             out.setdefault(ctype, via)
@@ -1687,12 +1709,32 @@ def voice_kind(tid: str) -> str | None:
     return None
 
 
+REFS_SIZES = ("view_size", "plate_size", "group_size", "object_size", "tour_size")
+REFS_SIZE_RANGE = (256, 4096)
+
+
+def refs_size(series_cfg: dict | None, key: str) -> tuple[int, int] | None:
+    """The series config's `refs.<key>` (one of REFS_SIZES, "2048x2048") as
+    (w, h), None when it says none. ValueError when it isn't a size."""
+    raw = (series_cfg or {}).get("refs") or {}
+    v = raw.get(key) if isinstance(raw, dict) else None
+    if v in (None, ""):
+        return None
+    m = re.fullmatch(r"\s*(\d+)\s*[xX\u00d7]\s*(\d+)\s*", v) if isinstance(v, str) else None
+    lo, hi = REFS_SIZE_RANGE
+    if not m or not all(lo <= int(n) <= hi for n in m.groups()):
+        raise ValueError(f"series.json refs.{key}: {v!r} is not a size: WIDTHxHEIGHT, {lo} to {hi} "
+                         f"pixels a side, e.g. 2048x2048")
+    return int(m.group(1)), int(m.group(2))
+
+
 def refs_block(series_cfg: dict | None) -> dict:
     """The series config's `refs` block ({"target", "keyframe_target",
     "edit_target", "voice_target", "ambience_target"}), validated: the first
     two must name an image target, `edit_target` an image target that can edit
     a picture (can_edit), `voice_target` an audio one, `ambience_target` an
-    ambience one (a place's bed). ValueError otherwise."""
+    ambience one (a place's bed). Its sizes (REFS_SIZES) are checked here and
+    read by refs_size. ValueError otherwise."""
     raw = (series_cfg or {}).get("refs") or {}
     if not isinstance(raw, dict):
         raise ValueError("series.json `refs` must be an object: {\"target\": \"<image target>\", "
@@ -1716,7 +1758,27 @@ def refs_block(series_cfg: dict | None) -> dict:
             raise ValueError(f"series.json refs.{k}: {v!r} is not {what} "
                              f"(known: {', '.join(known)})")
         out[k] = v
+    for k in REFS_SIZES:
+        refs_size(series_cfg, k)
+    tour_steps(series_cfg)
     return out
+
+
+TOUR_STEPS = (1, 50)
+
+
+def tour_steps(series_cfg: dict | None) -> int | None:
+    """The series config's `refs.tour_steps`: a tour's steps (seriesmith/tour.py;
+    8 is the turbo LoRA the tour workflow carries, any other count renders the
+    full model). None when it says none. ValueError when it isn't a count."""
+    raw = (series_cfg or {}).get("refs") or {}
+    v = raw.get("tour_steps") if isinstance(raw, dict) else None
+    if v in (None, ""):
+        return None
+    lo, hi = TOUR_STEPS
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise ValueError(f"series.json refs.tour_steps: {v!r} is not a count of steps, {lo} to {hi}")
+    return v
 
 
 def image_target(series_cfg: dict | None = None) -> Target:
@@ -1783,6 +1845,9 @@ def target_for_workflow(name: str) -> Target | None:
 # ---------------------------------------------------------------------------
 # profiles and target selection
 # ---------------------------------------------------------------------------
+
+REF_IMAGE_SHORT = (256, 2048)           # or the short side of a subject's picture, in pixels
+REF_IMAGE_SIZES = ("match", "max")      # how large H3 reads each picture (Target.preset)
 
 PROFILE_KEYS = ("target", "model", "loras", "steps", "sla", "look", "lens")
 
@@ -2207,8 +2272,10 @@ def check_model(target: Target, param: str, filename: str, resolve=None,
       name         the name matches the family's patterns (nothing is read)
       fingerprint  it doesn't, but the header says it is that family (or a
                    parent family the header can't narrow; `message` says so)
-      mismatch     the header says another family: `block` is true (queueing
-                   stops unless the request allows a model mismatch)
+      mismatch     the header says another family, or with no header to read
+                   the name matches only other families' patterns: `block` is
+                   true (queueing stops unless the request allows a model
+                   mismatch)
       unknown      the header says nothing h3pipe can compare, or the file
                    isn't found
       unchecked    no models folder to read, and the name alone didn't match
@@ -2224,12 +2291,24 @@ def check_model(target: Target, param: str, filename: str, resolve=None,
     if modelid.name_matches(filename, pats):
         return out
     who = f"{param} {model_stem(filename)}"
+    path = resolve(spec["folder"], filename) if resolve is not None and spec["folder"] else None
+    if not path:
+        # no header to read (the standalone server has no models folder to look in): a
+        # name that is plainly another family's is enough to refuse it (percival: an
+        # Ideogram 4.6 file saved on a Krea 2 ref crashed its sampler on a shape mismatch)
+        named = [f for f in modelid.name_family(filename, family_names(extra)) if f != fam]
+        rels = {modelid.relation(f, fam) for f in named}
+        if named and rels == {"different"}:
+            other = modelid.family_label(named[0])
+            out.update(match="mismatch", block=True, message=(
+                f"{model_stem(filename)} is named like {other}, but this {target.short} "
+                f"target's {param} must be {label}"))
+            return out
     if resolve is None:
         out.update(match="unchecked", message=(
             f"{who} isn't named like {label} and wasn't fingerprinted (no ComfyUI models "
             f"folder to read: set COMFYUI_PATH)"))
         return out
-    path = resolve(spec["folder"], filename) if spec["folder"] else None
     if not path:
         out.update(match="unknown", message=(
             f"{who} isn't named like {label} and isn't in ComfyUI's "

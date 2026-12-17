@@ -106,6 +106,43 @@ class TourTest(Base):
         self.assertEqual((side["status"], side["comfy_prompt_id"]), ("queued", None))
         self.assertEqual([d["tour"] for d in TOUR.list_tours(ref)], [1])
 
+    def test_the_series_tour_size_sets_the_graphs_size(self):
+        ref = R.find_ref(self.s, "location:kitchen")
+        ((side, g),) = TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)
+        self.assertIn("ImageScaleToTotalPixels", {v["class_type"] for v in g.values()})
+        self.assertNotIn("size", side)
+        self.s.series_cfg.setdefault("refs", {})["tour_size"] = "2690x1536"
+        ((side, g),) = TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)
+        by = {v["class_type"]: v["inputs"] for v in g.values()}
+        self.assertNotIn("ImageScaleToTotalPixels", by)
+        # onto H3's 16-pixel cells, the frame cropped to the shape
+        self.assertEqual((by["ImageScale"]["width"], by["ImageScale"]["height"], by["ImageScale"]["crop"]),
+                         (2688, 1536, "center"))
+        self.assertEqual(side["size"], [2690, 1536])
+        # the size node still feeds the video's width and height
+        scale_id = next(k for k, v in g.items() if v["class_type"] == "ImageScale")
+        size_node = next(v for v in g.values() if v["class_type"] == "GetImageSize")
+        self.assertEqual(size_node["inputs"]["image"], [scale_id, 0])
+
+    def test_tour_steps_other_than_the_turbos_render_the_full_model(self):
+        ref = R.find_ref(self.s, "location:kitchen")
+        self.s.series_cfg.setdefault("refs", {})["tour_steps"] = 20
+        ((side, g),) = TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)
+        by = {v["class_type"]: v["inputs"] for v in g.values()}
+        self.assertNotIn("LoraLoaderModelOnly", by)
+        self.assertEqual((by["BasicScheduler"]["steps"], by["KSamplerSelect"]["sampler_name"]),
+                         (20, "res_multistep"))
+        unet = next(k for k, v in g.items() if v["class_type"] == "UNETLoader")
+        self.assertEqual(by["BlockSparseAttention"]["model"], [unet, 0])     # rewired past the LoRA
+        self.assertEqual(side["steps"], 20)
+        self.s.series_cfg["refs"]["tour_steps"] = 8                    # the turbo's own: kept
+        ((side, g),) = TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)
+        self.assertIn("LoraLoaderModelOnly", {v["class_type"] for v in g.values()})
+        for bad in (0, 99, "20", True):
+            self.s.series_cfg["refs"]["tour_steps"] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "tour_steps"):
+                TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)
+
     def test_what_is_refused(self):
         ref = R.find_ref(self.s, "location:kitchen")
         for args, why in ((("", 6, 1), "needs a move"), (("go", 30, 1), "seconds"),
@@ -264,6 +301,17 @@ class TurnTest(Base):
         (job,) = R.plan_generate(self.s, req, rng=random.Random(0), ready=ready)
         return job
 
+    def test_the_waist_up_is_a_step_closer_with_the_face_beside_it(self):
+        req = R.GenRequest("subject:ada", R.MEDIUM_VIEW, target="qwen_image_21",
+                           edit={"take": None, "from_view": "01_threequarter", "turn": True})
+        (job,) = R.plan_generate(self.s, req, rng=random.Random(0))
+        self.assertIsNone(job.loras)
+        self.assertTrue(job.prompt.startswith(R.VIEW_TURNS_PROSE[R.MEDIUM_VIEW]))
+        face = R.picked_view_file(self.s, "ada", "04_face")
+        self.assertEqual([r["view"] for r in job.references],
+                         ["01_threequarter", "04_face"] if face else ["01_threequarter"])
+        self.assertEqual("second picture" in job.prompt, bool(face))
+
     def test_any_edit_model_turns_in_words(self):
         job = self.turn("flux2_klein_edit")
         self.assertEqual(job.target.id, "flux2_klein_edit")
@@ -272,7 +320,7 @@ class TurnTest(Base):
         self.assertEqual(job.edit["view"], "01_threequarter")
         self.assertTrue(job.edit["turn"])
         self.assertNotIn("<mva>", " ".join(R.VIEW_TURNS_PROSE.values()))
-        self.assertEqual(set(R.VIEW_TURNS_PROSE), set(R.VIEW_TURNS))
+        self.assertEqual(set(R.VIEW_TURNS_PROSE), {*R.VIEW_TURNS, R.MEDIUM_VIEW})
         # Qwen 2.1 named: the angles LoRA and its phrase, as before
         job = self.turn(R.TURN_TARGET)
         self.assertEqual(job.prompt, R.VIEW_TURNS["03_back"])
@@ -357,6 +405,66 @@ class TurningPointTest(unittest.TestCase):
 
 
 @unittest.skipUnless(FF.have("ffmpeg") and FF.have("ffprobe"), "needs ffmpeg")
+class HoldUpscaleTest(Base):
+    """A hold taken to a plate's size on H3 (tour.plan_hold_upscale, Runner.enqueue_hold_upscale)."""
+
+    def hold(self, w=1344, h=768):
+        ref = R.find_ref(self.s, "location:kitchen")
+        t = R.reserve_take(ref, R.TOUR_VIEW, {"status": "queued", "source": "tour", "tour": 1, "hold": 2,
+                                              "prompt": "The camera turns left."})
+        R.close_take(t, png_bytes(w, h))
+        return ref, t.take
+
+    def test_the_graph_redraws_the_hold_at_twice_its_size(self):
+        ref, n = self.hold()
+        new, g = TOUR.plan_hold_upscale(self.s, ref, n)
+        by = {v["class_type"]: v["inputs"] for v in g.values()}
+        self.assertEqual({k: by["MiniMaxH3ImageToVideo"][k] for k in ("width", "height", "length")},
+                         {"width": 2688, "height": 1536, "length": 22})
+        self.assertNotIn("first_frame", by["MiniMaxH3ImageToVideo"])
+        self.assertEqual(by["SplitSigmas"]["step"], 18)
+        self.assertEqual(by["BasicScheduler"]["steps"], 20)
+        # the full model, its picture only: no turbo, no video or sound saved
+        self.assertFalse({"LoraLoaderModelOnly", "SaveVideo", "CreateVideo", "VAEDecodeAudio"} & set(by))
+        # every link leads to a node that's there
+        for v in g.values():
+            for x in v["inputs"].values():
+                if isinstance(x, list):
+                    self.assertIn(x[0], g)
+        self.assertEqual((new.sidecar["upscaled_from"], new.sidecar["tour"], new.sidecar["hold"]), (n, 1, 2))
+
+    def test_an_upscale_and_a_plate_sized_hold_are_refused(self):
+        ref, n = self.hold()
+        new, _g = TOUR.plan_hold_upscale(self.s, ref, n)
+        R.close_take(new, png_bytes(2688, 1536))
+        with self.assertRaisesRegex(TOUR.TourError, "an upscale already"):
+            TOUR.plan_hold_upscale(self.s, ref, new.take)
+        ref, big = self.hold(2688, 1536)
+        with self.assertRaisesRegex(TOUR.TourError, "too large"):
+            TOUR.plan_hold_upscale(self.s, ref, big)
+
+    def test_the_picture_comes_back_as_a_new_hold(self):
+        import time
+        from seriesmith.backends import File
+        from seriesmith.backends.fake import FakeBackend
+        from seriesmith.queue import Queue
+        from seriesmith.runner import Runner
+        fb = FakeBackend("local", "local", outputs=lambda g: {
+            "hold_save": [("hold_00001.png", "image", png_bytes(2688, 1536))]})
+        runner = Runner(Queue(), {"local": fb}, emit=lambda e, d: None)
+        self.addCleanup(setattr, TOUR.T, "MANAGED", None)
+        ref, n = self.hold()
+        new, qid = runner.enqueue_hold_upscale(self.s, ref, n)
+        end = time.time() + 15
+        while runner.queue.jobs[qid].status not in ("succeeded", "failed") and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual(runner.queue.jobs[qid].status, "succeeded", runner.queue.jobs[qid].error)
+        t = R.get_take(ref, R.TOUR_VIEW, new.take)
+        self.assertEqual((t.status, t.sidecar["width"], t.sidecar["height"]), ("ok", 2688, 1536))
+        self.assertIsInstance(next(v for v in fb.submitted[0].values()
+                                   if v["class_type"] == "LoadImage")["inputs"]["image"], File)
+
+
 class GrabFrameTest(Base):
     def test_any_moment_becomes_a_hold(self):
         import subprocess

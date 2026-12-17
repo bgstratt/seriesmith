@@ -289,12 +289,13 @@ any other.
 
 - `style.look` opens every shot's description ("The target video is …"), so it sets the
   photography of the whole series. See **Writing the `look` line**.
-- `kind` is `character`, `prop` or `vehicle`. Only characters speak.
+- `kind` is `character`, `prop` or `vehicle`. Only characters speak. An animal is a
+  character with `"animal": true` (see **A group: the same extras every shot**).
 - A character's `sheet` is a **four-panel strip** (three-quarter body, side, back, face),
   and a shot gets one panel of it: the three-quarter body, or the face on a one-character
-  close-up. A picture you supply that is **one image** of the character (a portrait, a
-  full-length shot on white) needs `"sheet_panels": 1`, or it is cut into quarters and the
-  model gets a strip from its left edge. With it the picture is sent whole on H3 Ref2VA.
+  close-up. A picture you supply that is **one image** of the character needs
+  `"sheet_panels": 1`, or it is cut into quarters.
+- `views`: a character's picture per shot size. See **A picture for each distance: `views`**.
 - **No picture yet.** A location with a `description` and no `plate`, or a subject with a
   `design` and no `sheet`, is described **in words** on H3 Ref2VA: it takes no Picture slot
   and nothing waits for a picture. That's fine for a one-off clip or a first try, but a
@@ -370,6 +371,15 @@ grid. The four setups, and the master each delivers:
 "series": { "id": "porchlight", "title": "Porchlight", "fps": 24, "width": 960, "height": 544 },
 "proxy":  { "width": 864, "height": 480 }
 ```
+
+**How large H3 reads the reference pictures** is `ref_image_size`, in `series` for finals and
+in `proxy` for proxies (H3 Ref2VA and its family). `match` shrinks each picture to about the
+render's own size; `max` sends it at full size, up to 2048 on the short side. Left out, finals
+use `max` and proxies `match`. With pictures much larger than the render (2048 pixel sheets on
+a 1344×768 shot), `"ref_image_size": "match"` in `series` renders faster. A number is the
+short side in pixels for the characters' and props' pictures, such as `"ref_image_size": 1024`:
+the files stay as they are and the shot is sent smaller ones, while the place's picture goes as
+with `match`. It frees memory for a longer shot at 2560×1440.
 
 ### The master recipe: `upscale.master`
 
@@ -539,6 +549,21 @@ voices are made from their descriptions (COMMANDS.md, `render --dub-track --dub-
 continue it: `drama3` and `qwen3_tts` on your GPU, `fishaudio_drama3` hosted and paid; each
 is sent the words alone, and without a sample makes the voice from the `voice` line.)
 
+How large the pictures are made is the image model's own (1024x1024 for a character's view or
+a prop, 1344x768 for a place or a group, on most), or the show's:
+
+```json
+"refs": {"view_size": "2048x2048", "plate_size": "2688x1536", "group_size": "1344x768", "object_size": "2048x2048", "tour_size": "2688x1536"}
+```
+
+(`view_size` is each view of a character, `plate_size` a location, `group_size` a group,
+`object_size` a prop or vehicle, `tour_size` a camera tour of a place, whose held frames become
+its angles (`"tour_steps": 20` beside it renders the tour on H3's full model rather than its
+8-step turbo LoRA: sharper at a large size, several times as long); each size WIDTHxHEIGHT, 256 to 4096 a side, each optional. A ref's
+own size in the editor beats it. Larger pictures hold more detail and take longer to make. A
+group doesn't follow `plate_size`: a model may draw more people than asked for in a larger
+picture.)
+
 The picture models, and what each needs installed, are in [FULL_SETUP.md](/full-setup)
 (**Pictures**). Two things matter when writing:
 
@@ -692,6 +717,17 @@ windows, candles and lamps go in each location's description, where the shots th
 read them. `seriesmith check` warns when a look (the series' or a profile's) names a light
 source. (`style.look_parts` is the editor's look builder's own record; only `style.look`
 reaches a prompt.)
+
+**Leave named colours out of it: they go on whatever is in the picture.** A look with
+"rich saturated jewel-toned color with deep greens, sky blues, heraldic reds and burnished
+golds" turned the show's character pictures green, blue and red, a white shield with them.
+In shots (H3 Ref2VA, one scene), all five takes put someone in a red and gold robe or vest
+their picture doesn't have; without that clause, on three of the same seeds, none did, and
+the place was as colourful. Colour belongs to the thing that has it: each costume, coat and
+prop in its `design`, each place (its stone, its heather, its light) in its location's
+`description`. Where colour is the style itself (neo-noir, Technicolor), say it as light or as
+a grade ("magenta and cyan light at night", "muted desaturated color") and name every
+costume's colours in its `design`.
 
 **A series with day exteriors keeps the light's level out of the look too.** "Low-key" and
 "pools of light" ask every shot for night. Under a look of "low-key light motivated by the
@@ -944,6 +980,31 @@ is left alone, though on-screen lettering has its own field, `text:`.
 "takes off his hat" or "pulls on her coat" can't be written as action: a character who
 changes is a second subject (a variant), and the change itself is cut round.
 
+### A picture for each distance: `views`
+
+On H3 Ref2VA a character can have up to five separate pictures, and the shot's `size:`
+picks the one it sends, whole:
+
+```json
+"views": {
+  "full": "../refs/ada/ada_full.png",
+  "medium": "../refs/ada/ada_medium.png",
+  "close": "../refs/ada/ada_close.png",
+  "side": "../refs/ada/ada_side.png",
+  "back": "../refs/ada/ada_back.png"
+}
+```
+
+`full` (head to toe, three-quarter) goes to wides and the angles `low`, `high` and `pov`; `medium` (the
+waist up) to `ms`, `mws`, `cowboy` and `ots`; `close` (head and shoulders) to `mcu`, `cu`
+and `ecu`. A strip's medium shots get the full-length panel, where the face is small and
+the model fills it in, so `medium` and `close` are the two worth making first. A
+shot's `view:` names one instead, any of the five at any size, for everyone in it or by name
+(`view: ada back, bo close`): `view: close` for a wide that pushes in to a face. `side` and
+`back` are sent only when a shot asks. A view that
+isn't there gives way to the nearest one. `views` may stand beside a `sheet` (which other models still read) or replace it. A
+wardrobe variant has `views` of its own, never its base's. Props and vehicles have none.
+
 ### A wardrobe change is a new subject
 
 A character's clothes live in their `design` sentence and in their
@@ -1100,8 +1161,9 @@ sound: running footsteps on grass, fabric movement
 | `policy: generate` | this shot's audio: `generate` (the model makes all of it), `dub` (lip sync to the recording's `audio:` window, which becomes the soundtrack), `dub_keep_foley` (the same, keeping the model's sound effects under it) or `clone` (spoken in each speaker's `voice_sample`). Without it, dialogue shots follow `audio.mode` and silent ones generate |
 | `retention: partially_copy` | how closely a dubbed shot copies the recording: `fully_copy`, `partially_copy` or `reference` (H3 Ref2VA; dub shots only) |
 | `model:`, `lora:`, `steps:` | per-shot render overrides; also valid under a `#` header. `lora:` takes one LoRA (`soft_light.safetensors`, `soft_light.safetensors:0.6` for a strength) or a chain of them separated by commas, applied in that order (`lora: turbo_8step.safetensors, soft_light.safetensors:0.6`); `lora: none` for none: where the pass's LoRA is a turbo (H3's), that renders the full model, the pass's base preset (20 steps, `res_multistep` on H3); a shot's own `steps:` still wins |
-| `sla: off` | H3's sparse attention (PlagueKind's `H3SLAAttention`) left out: about 40% slower, a little smoother frame to frame. Also under a `#` header, in a profile (`"sla": "off"`) or for the series (`"sla": "off"` in its `series` block); `on` is the default |
-| `lens: shallow` | the lens the shot is shot on: `spherical`, `anamorphic`, `vintage`, `wide`, `long`, `shallow`, `tilt_shift` or `deep` (the look builder's Lens row). The action opens with its words ("Shallow depth of field: the subject sharp, the background falling into soft bokeh."), so every model reads it. Also under a `#` header, for its shots. Shallow focus shows the most; with a plate as the reference, the plate keeps its own geometry and the rest show less |
+| `sla: off` | H3's sparse attention left out: much slower, most at large sizes. Also under a `#` header, in a profile (`"sla": "off"`) or for the series (`"sla": "off"` in its `series` block); `on` is the default |
+| `view: back` | which of a character's `views` is sent, instead of the size's: `full`, `medium`, `close`, `side` or `back` |
+| `lens: shallow` | the lens the shot is shot on: `spherical`, `anamorphic`, `vintage`, `wide`, `long`, `shallow`, `tilt_shift` or `deep` (the look builder's Lens row). The action opens with its words ("Shallow depth of field: the subject sharp, the background falling into soft bokeh."), so every model reads it. Also under a `#` header, for its shots. Shallow focus shows the most |
 | `profile: dialogue_close` | a render profile from the series config; also valid under a `#` header |
 | `target: ltx2` | the video model for this shot or sequence (`minimax_h3_ref2va`, `fasth3_omni`, `h3_singularity`, `h3_hybrid`, `ltx2`, `ltx2_ingredients`, `ltx2_msr`, `minimax_h3_fl2va`, `wan22_i2v`, `wan22_ti2v`, `wan22_vace`, a hosted model such as `seedance_2_5`, `hold` for a picture held still, or a show's own); see **Choosing a video target** |
 | `first: generate` / `last: refs/x.png` | how this shot's first / last keyframe is made: `generate`, `import`, `none`, or a path to an image; also valid under a `#` header (the default of its shots); see **Keyframes** |
@@ -1926,7 +1988,13 @@ is what keeps H3 from drawing the same woman twice. Put where they are in the ac
   of four identical gowns is read as one person four times.
 - **A group that isn't people** says what its members are: `"members_are": "horses"` (a team of
   horses, a flock of geese). Every prompt calls them that instead of "people"; left out, a
-  pair of carriage horses is drawn with a driver beside them.
+  pair of carriage horses is drawn with a driver beside them. A group of animals also takes
+  `"animal": true`.
+- **An animal, alone or a group, is a character with `"animal": true`** (a horse, a lion cub,
+  a goat): it has a sheet, a slot and a voice like anyone, but its prompts never count it
+  among the people in frame or keep a face and clothes for it, only its coat, markings and
+  build. Counted as a person, a knight's warhorse had H3 add two more men to the shot. Cast a
+  rider's horse in `who:` with them, or the model invents one.
 - It works on every target. H3 Ref2VA defines it in the headcount. LTX-2, Wan and H3 from
   keyframes call it "N different people, each appearing once" in their prose, and their
   reference sheets carry its picture whole, never cut to one panel.

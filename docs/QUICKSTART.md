@@ -140,7 +140,6 @@ With just this, you can do all of the following on the models you have:
 - export it.
 
 Some things need extra node packs, model files or software:
-- MiniMax H3 at full quality (its sparse-attention node);
 - generated voice samples;
 - upscaling;
 - post-processing (enhancement, motion blur);

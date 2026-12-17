@@ -160,6 +160,29 @@ def lens_sentence(name: str) -> str:
     return c[0].upper() + c[1:] + "."
 
 
+# The pictures a character may have (`views`, docs/CHARACTER_VIEWS.md), and where each looks
+# when it isn't there.
+VIEWS = ("full", "medium", "close", "side", "back")
+VIEW_ELSE = {"full": ("full", "medium", "close", "side", "back"),
+             "medium": ("medium", "close", "full", "side", "back"),
+             "close": ("close", "medium", "full", "side", "back"),
+             "side": ("side", "full", "medium", "close", "back"),
+             "back": ("back", "full", "medium", "close", "side")}
+TURNED = ("side", "back")        # never chosen by the framing: only a shot's `view:` asks for one
+# what else a script's `view:` may call them
+VIEW_NAMES = {**{v: v for v in VIEWS}, "front": "full", "body": "full", "3/4": "full",
+              "three-quarter": "full", "threequarter": "full", "waist": "medium", "waist-up": "medium",
+              "face": "close", "close-up": "close", "closeup": "close", "profile": "side"}
+
+
+def view(size: str | None) -> str:
+    """The view of a character a shot of this size shows: the waist up for a medium, head
+    to feet for a wide and the angles, which don't say how much they hold."""
+    if canonical(size) in ("low", "high", "pov"):
+        return "full"
+    return {"close": "close", "medium": "medium", "wide": "full"}[family(size)]
+
+
 def orbit(camera: str, who: str) -> str:
     """A camera line that arcs around nothing in particular, given what it arcs around:
     "arcs around with small amplitude" → "arcs around Dean and Pip with small amplitude".

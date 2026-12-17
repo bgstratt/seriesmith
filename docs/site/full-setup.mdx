@@ -80,10 +80,10 @@ cloning them into `custom_nodes/`, then restart ComfyUI.
 
 | For | Node packs | Model files | Other |
 |---|---|---|---|
-| MiniMax H3 at full quality and speed | ComfyUI-PlagueKind-Nodes | H3's 4 files, 2 turbo LoRAs | |
+| MiniMax H3 at full quality and speed | | H3's 4 files, 2 turbo LoRAs | |
 | Shots that carry on from the one before | | H3 FL2VA's model, 2 turbo LoRAs | |
 | Reference pictures and keyframes | | Krea 2's 3 files; Qwen-Image 2.1's, or FLUX.2 Klein's 3 | |
-| Location tours | ComfyUI-PlagueKind-Nodes | H3 FL2VA's | |
+| Location tours | | H3 FL2VA's | |
 | Generated voice samples | ComfyUI-LTXVideo | LTX-2.5's transformer, text encoder, audio VAE | |
 | Recorded dialogue | | | faster-whisper; demucs for `dub_keep_foley`; seriesmith's node pack for the vocal stem (optional) |
 | Music cues and songs | | Stable Audio 3 Medium's 2 (score); YuE2's checkpoint (songs), SheetSage2's for a theme from a recording; ACE-Step 1.5's 4 | |
@@ -121,11 +121,9 @@ their pictures and lip-syncs what they say.
 
 - **The two LoRAs** are accelerators. Without them a pass still renders, on the slower
   base preset, and the take says so.
-- **[ComfyUI-PlagueKind-Nodes](https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes)**
-  adds `H3SLAAttention`, the sparse attention the turbo LoRAs were trained with.
-  - Without it, H3 renders with the node left out, and the editor marks H3 as
-    **degraded**.
-  - With it, you get the quality and speed the LoRAs were made for.
+- **Sparse attention** makes H3 much faster at large sizes. Every H3 model, the H3 still and
+  the location tours use ComfyUI's own (Spark), which needs ComfyUI 0.48 or newer and no
+  pack. An older ComfyUI renders without it, slower, and the take says so.
 - **The MT video VAE** (optional, Features: H3 MT video VAE) is lovartai's fine-tune of H3's
   video decoder. Once it's in `models/vae/`, every H3 model's renders and upscales, and
   Refine faces, use it instead of the stock one. With several installed, the order is MT
@@ -145,8 +143,7 @@ their pictures and lip-syncs what they say.
 | `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors` | `loras` | [lightx2v/Minimax-h3-Turbo](https://huggingface.co/lightx2v/Minimax-h3-Turbo/resolve/main/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors) |
 | `minimax_h3_fl2v_lightx2v_turbo_4step_v0.1_comfy.safetensors` | `loras` | [Kijai/MiniMax-H3_comfy](https://huggingface.co/Kijai/MiniMax-H3_comfy/resolve/main/loras/minimax_h3_fl2v_lightx2v_turbo_4step_v0.1_comfy.safetensors) |
 
-FL2VA also runs the editor's **location tours**. Tours still need
-ComfyUI-PlagueKind-Nodes.
+FL2VA also runs the editor's **location tours**.
 
 **Other models.** FastH3 Omni, H3 Singularity (a community fine-tune of H3 Ref2VA), H3 Hybrid (a merge
 of H3's two checkpoints, for Ref2VA's lattice on thin things), LTX-2.5

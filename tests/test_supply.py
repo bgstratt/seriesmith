@@ -114,7 +114,7 @@ class TestSheetView(SupplyCase):
         self.assertEqual(j["picked"], 1)
         self.assertEqual(j["live_from"], R.SHEET_VIEW)
         # the four views are untouched by a supplied sheet
-        self.assertEqual([len(v["takes"]) for v in j["views"]], [0, 0, 0, 0])
+        self.assertEqual([len(v["takes"]) for v in j["views"]], [0] * 5)
 
     def test_another_episode_lists_the_candidates_behind_a_shared_sheet(self):
         """ep01 supplies ada's sheet into the show's shared refs/; ep02 reads the

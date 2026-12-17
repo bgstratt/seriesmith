@@ -27,7 +27,7 @@ Stdlib only.
 from __future__ import annotations
 
 from seriesmith.core import framing
-from seriesmith.core.series_config import members, members_are
+from seriesmith.core.series_config import is_animal, is_person, members, members_are
 from seriesmith.targets.prose import clause, join_and as _and  # noqa: F401
 
 
@@ -85,12 +85,22 @@ class Speakers:
         return f"The same off-screen voice {spk[who]}"
 
 
+# what each of a character's `views` shows (docs/CHARACTER_VIEWS.md)
+VIEW_WORDS = {"full": "a three-quarter view of the whole body",
+              "medium": "a view from the waist up",
+              "close": "a head-and-shoulders facial close-up",
+              "side": "a side view of the whole body, in profile",
+              "back": "a view of the whole body from behind"}
+
+
 def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: list[str],
-                 extras: str, panels: int, panel_view: str, scope: str = "shot") -> list[str]:
+                 extras: str, panels: int, panel_view: str, scope: str = "shot",
+                 view_of: dict | None = None) -> list[str]:
     """subject_definitions' lines for the subjects (after its header line):
     each one's picture and styling, those with no picture in words, then who
     is in frame, counted once. `scope` is what the count is about: "shot", or
-    "video" for a multishot group (docs/MULTISHOT.md)."""
+    "video" for a multishot group (docs/MULTISHOT.md). `view_of` is {subject: which of
+    their `views` is sent}."""
     # A reference image containing more than one figure gets drawn as more than
     # one person. One panel = one figure = one character on screen.
     #
@@ -157,6 +167,14 @@ def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: 
             # on a gurney grew a second pair of legs in the jeans and bracelet the
             # design named), and leaving it out lost nothing the sheet shows.
             picture = whole if int(e.get("sheet_panels") or 0) == 1 else ref_clause
+            if (view_of or {}).get(s):
+                picture = (f"a single reference image of ONE character, {VIEW_WORDS[view_of[s]]}. "
+                           f"Exactly one character appears in that image.")
+            if is_animal(e):
+                # an animal's picture is one animal, never a character with a face and clothes
+                # to keep: counted as one, a rider's horse grew two men into the shot
+                picture = (picture.replace("a character model sheet", "an animal model sheet")
+                           .replace("character", "animal"))
             defs.append(f"{subj[s]} is {e['name']}, defined by {pic[s]} — {picture}"
                         f"{identity(s)}{scale(s)}")
         else:
@@ -183,20 +201,22 @@ def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: 
     # `extras:` drops the count — a crowd has no number — and keeps the part
     # that matters, that the named people appear once each and the rest look
     # nothing like them.
-    people = [subj[s] for s in subjects
-              if book[s].get("kind", "character") == "character"]
-    people += [book[s].get("name", s) for s in unref
-               if book[s].get("kind", "character") == "character"]
+    people = [subj[s] for s in subjects if is_person(book[s])]
+    people += [book[s].get("name", s) for s in unref if is_person(book[s])]
+    # Animals are counted apart from the people (`animal: true`): "exactly two characters,
+    # each with their own face and clothes" for Percival and his warhorse had H3 add two
+    # riders to a one-man shot (The First Oath ep02 sh3390).
+    beasts = [s for s in subjects if is_animal(book[s])]
+    beasts_unref = [s for s in unref if is_animal(book[s])]
+    group = {s: n for s, n in group.items() if not is_animal(book[s])}
     if group:
         # each group counted as its members, so the total is the number of
         # people actually in frame (extras aside)
         parts = [f"the {_count(group[s])} members of {subj[s]}" if s in group else subj[s]
-                 for s in subjects if book[s].get("kind", "character") == "character"]
-        parts += [book[s].get("name", s) for s in unref
-                  if book[s].get("kind", "character") == "character"]
-        total = sum(group.get(s, 1) for s in subjects
-                    if book[s].get("kind", "character") == "character")
-        total += sum(1 for s in unref if book[s].get("kind", "character") == "character")
+                 for s in subjects if is_person(book[s])]
+        parts += [book[s].get("name", s) for s in unref if is_person(book[s])]
+        total = sum(group.get(s, 1) for s in subjects if is_person(book[s]))
+        total += sum(1 for s in unref if is_person(book[s]))
         if extras:
             defs.append(f"{_and(parts)} each appear exactly once in this {scope}. The other "
                         f"people in frame are {extras}: unnamed background figures, strangers "
@@ -220,6 +240,15 @@ def subject_defs(book: dict, subjects: list[str], subj: dict, pic: dict, unref: 
         # no one named, only props or vehicles: the extras are the only people,
         # and with no count to replace they were left out altogether
         defs.append(f"The people in frame are {extras}: unnamed background figures.")
+    if beasts or beasts_unref:
+        herd = {s: members(book[s]) for s in beasts if members(book[s])}
+        parts = [f"the {_count(herd[s])} {members_are(book[s])} of {subj[s]}" if s in herd
+                 else subj[s] for s in beasts]
+        parts += [book[s].get("name", s) for s in beasts_unref]
+        n = sum(herd.get(s, 1) for s in beasts) + len(beasts_unref)
+        defs.append(f"{'Exactly one animal appears' if n == 1 else f'Exactly {_count(n)} animals appear'}"
+                    f" in this {scope}: {_and(parts)}."
+                    f"{'' if n == 1 else ' Each appears exactly once.'}")
     return defs
 
 
@@ -299,6 +328,19 @@ def object_moves(e: dict, people: bool) -> str:
     return "while it is handled and moved naturally" if people else "while it moves as the action describes"
 
 
+def animal_retention(subject: str, e: dict, pic: str, where: str) -> str:
+    """An animal's retention line (`animal: true`): its coat, markings and build kept, and
+    nothing a person keeps (facial identity, hairstyle, wardrobe), which drew riders onto a horse."""
+    n = members(e)
+    if n:
+        return (f"{subject} (appears in {where}): fully_preserved - each of the {_count(n)} "
+                f"{members_are(e)} keeps the coat, markings, build and colors it has in {pic}, "
+                f"and the group stays exactly {_count(n)} {members_are(e)}, while allowing "
+                f"natural movement and positions.")
+    return (f"{subject} (appears in {where}): fully_preserved - the animal's coat, markings, "
+            f"build, colors and any tack are retained from {pic} while allowing natural movement.")
+
+
 def subject_pictures(subjects: list[str], plate_slot: str) -> dict[str, str]:
     """Each subject's <Picture N>, in order, past the plate's number: with the
     plate <Picture 4>, the fourth subject is <Picture 5>."""
@@ -307,7 +349,8 @@ def subject_pictures(subjects: list[str], plate_slot: str) -> dict[str, str]:
 
 
 def build_prompt(shot: dict, seq: dict, series_cfg: dict, panels: int,
-                 panel_view: str = "body", plate_slot: str = "Picture 4") -> list[str]:
+                 panel_view: str = "body", plate_slot: str = "Picture 4",
+                 view_of: dict | None = None) -> list[str]:
     """Ref2VA six-section prompt.
 
     The subject slots (1-3 and 5-9) carry the shot's subjects -- characters
@@ -336,7 +379,7 @@ def build_prompt(shot: dict, seq: dict, series_cfg: dict, panels: int,
     extras = (shot.get("extras") or "").strip()
     group = {s: members(book[s]) for s in subjects if members(book[s])}
     defs = ["subject_definitions:"] + subject_defs(book, subjects, subj, pic, unref, extras,
-                                                     panels, panel_view)
+                                                     panels, panel_view, view_of=view_of)
     if not no_plate and framing.canonical(shot["size"]) in ("ecu", "cu"):
         # A close-up's background is the plate out of focus: the location's
         # description (its fireplace, its stairs) and "the layout ... of the
@@ -391,10 +434,12 @@ def build_prompt(shot: dict, seq: dict, series_cfg: dict, panels: int,
 
     # ---- retention_analysis -------------------------------------------------
     ret = ["retention_analysis:"]
-    people = any(book[s].get("kind", "character") == "character" for s in subjects) or bool(unref)
+    people = any(is_person(book[s]) for s in subjects) or any(is_person(book[s]) for s in unref)
     for s in subjects:
         e = book[s]
-        if s in group:
+        if is_animal(e):
+            ret.append(animal_retention(subj[s], e, pic[s], "[Shot 1]"))
+        elif s in group:
             ret.append(
                 f"{subj[s]} (appears in [Shot 1]): fully_preserved - each of the "
                 f"{_count(group[s])} {members_are(e)} keeps the facial identity, hairstyle, body "
@@ -573,7 +618,8 @@ def build_multishot_prompt(group: dict, shots: list[dict], seq: dict, series_cfg
     extras = "; ".join(dict.fromkeys((sh.get("extras") or "").strip() for sh in shots
                                      if (sh.get("extras") or "").strip()))
     defs = ["subject_definitions:"] + subject_defs(book, subjects, subj, pic, unref, extras,
-                                                     panels, "body", scope="video")
+                                                     panels, "body", scope="video",
+                                                     view_of=group.get("_views"))
     if not no_plate:
         defs.append(
             f"{bg_subj} is the location, defined by <{plate_slot}> — a background plate of {env}. "
@@ -592,7 +638,9 @@ def build_multishot_prompt(group: dict, shots: list[dict], seq: dict, series_cfg
         e = book[s]
         # anyone in a shot it's in, to handle it
         people = any(sh["cast"] for sh in shots if s in sh["props"])
-        if e.get("kind", "character") == "character":
+        if is_animal(e):
+            ret.append(animal_retention(subj[s], e, pic[s], where_in(s)))
+        elif e.get("kind", "character") == "character":
             ret.append(f"{subj[s]} (appears in {where_in(s)}): fully_preserved - facial identity, "
                        f"hairstyle, body proportions, wardrobe and colors are retained from "
                        f"{pic[s]} while allowing natural poses and expressions.")

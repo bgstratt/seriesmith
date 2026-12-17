@@ -33,14 +33,14 @@ import { formFromDetail, isDirty, overrideFields, type OverrideForm, type Overri
 import { pickWarning, readinessBadge, targetOptionText } from "../lib/readiness";
 import { ownsLive, sharedNote } from "../lib/shared";
 import {
-  SHEET_VIEW, VIEWS, blockedShots, canGenerate, groupRefs, hasViews, missingPlan, isAudioRef, pickedOf, pickedTake, refCounts, takeFile, takeUsable, takesOf,
+  MEDIUM_VIEW, SHEET_VIEW, VIEWS, blockedShots, canGenerate, groupRefs, hasSeparateViews, hasViews, viewMade, missingPlan, isAudioRef, pickedOf, pickedTake, refCounts, takeFile, takeUsable, takesOf,
   unpickedViews, usedBy, viewLabel, viewOf, type RefFilter,
 } from "../lib/refs";
 import type { GalleryGroup } from "../lib/gallery";
 import { findTarget, isHosted, targetLabel, targetShort } from "../lib/targets";
 import { store, useApp } from "../store";
 import { TUNABLE_PARAMS, type OverrideFields as OverrideFieldValues, type Ref, type RefEffective, type RefParams, type OwnerTake, type RefTake, type SeedMode, type Target } from "../types";
-import { sizeRule } from "../lib/size";
+import { sizeCheck, sizeRule } from "../lib/size";
 import { knobFields, knobsOf, takeSettings, type Knobs } from "../lib/refSettings";
 import { useRefDefaults, useStatus } from "./hooks";
 import { ModelOptions, ModelsButton, useTargets } from "./Targets";
@@ -196,6 +196,15 @@ export function ImageModelBar({ open0 = false }: { open0?: boolean }) {
  * which is a perfectly good way to supply one and is left alone.
  */
 function SheetLine({ r, ep }: { r: Ref; ep: string }) {
+  if (hasSeparateViews(r)) {
+    const none = VIEWS.filter((v) => v.sent && !v.sent.startsWith("only") && !viewOf(r, v.view)?.file?.exists).map((v) => v.label);
+    return (
+      <div className="h3-small h3-muted">
+        Separate pictures: each shot sends the one its size asks for, or the one its <code>view:</code> line names.
+        {none.length > 0 && ` No ${none.join(" or ")} yet: the nearest one is sent instead.`}
+      </div>
+    );
+  }
   if (!r.exists) return null;
   if (r.live_from === SHEET_VIEW) {
     const t = r.picked;
@@ -303,17 +312,17 @@ function KeyframeActions({ r }: { r: Ref }) {
 function faceOf(ep: string, r: Ref): { style: CSSProperties; what: string } | null {
   if (!hasViews(r)) return null;
   // one whole picture of them (`sheet_panels: 1`): that, not a crop of it
-  if (r.panels === 1 && !r.panels_conflict && r.exists && r.path) {
+  if (r.panels === 1 && !r.panels_conflict && r.exists && r.path && !viewMade(r, "04_face")) {
     return { what: "its picture", style: {
-      backgroundImage: `url("${api().thumbUrl(ep, r.path, 512, r.sha1)}")`, backgroundSize: "cover", backgroundPosition: "center 15%",
+      backgroundImage: `url("${api().thumbUrl(ep, r.path, 512, r.sha1)}")`, backgroundSize: "cover", backgroundPosition: "center top",
     } };
   }
   for (const [tag, what] of [["04_face", "its face"], ["01_threequarter", "its three-quarter view"]] as const) {
     const v = r.views!.find((x) => x.view === tag);
     const t = v?.picked != null ? v.takes.find((x) => x.take === v.picked) : undefined;
-    const file = t ? takeFile(t) : null;
+    const file = (t ? takeFile(t) : null) ?? (v?.file?.exists ? v.file.path : null);
     if (file) {
-      return { what, style: { backgroundImage: `url("${api().thumbUrl(ep, file, 512)}")`, backgroundSize: "cover", backgroundPosition: "center 20%" } };
+      return { what, style: { backgroundImage: `url("${api().thumbUrl(ep, file, 512)}")`, backgroundSize: "cover", backgroundPosition: "center top" } };
     }
   }
   if (r.exists && r.path) {
@@ -616,7 +625,27 @@ function Selection({ r }: { r: Ref }) {
 }
 
 /** Sizes a picture can be generated at (the model snaps them to its grid). */
-export const PICTURE_SIZES = ["1344x768", "1536x864", "1920x1088", "2048x1152", "1024x1024", "768x1344"];
+export const PICTURE_SIZES = ["1344x768", "1536x864", "1920x1088", "2048x1152", "2688x1536", "1024x1024", "1536x1536", "2048x2048", "768x1344"];
+
+/** A picture's size: its own (""), one of PICTURE_SIZES, or one typed ("custom…"). */
+export function SizePick({ value, set, own }: { value: string; set: (v: string) => void; own?: string | null }) {
+  const [custom, setCustom] = useState(false);
+  const bad = custom && value ? sizeCheck(value, { multiple: 1, snap: false }) : null;
+  return (
+    <>
+      <select className="h3-in" value={custom ? "custom" : value} title="The picture's size (the model snaps it to its own grid). The show's own sizes are in Series settings, Models."
+        onChange={(e) => { const c = e.target.value === "custom"; setCustom(c); set(c ? value || own || "" : e.target.value); }}>
+        <option value="">{own ? `${own.replace("x", "×")} (its own)` : "its own size"}</option>
+        {PICTURE_SIZES.filter((x) => x !== own).map((x) => <option key={x} value={x}>{x.replace("x", "×")}</option>)}
+        <option value="custom">custom…</option>
+      </select>
+      {custom && (
+        <input className="h3-in" style={{ width: 96, ...(bad?.level === "err" ? { borderColor: "#e5534b" } : {}) }} value={value} placeholder="2048x2048"
+          title={bad?.text ?? "Width x height, 256 to 4096 pixels a side"} onChange={(e) => set(e.target.value)} />
+      )}
+    </>
+  );
+}
 
 function GenerateBar({ r }: { r: Ref }) {
   const busy = useApp((s) => !!s.busy[`refgen|${r.id}`] || !!s.busy[`refimport|${r.id}`]);
@@ -635,7 +664,7 @@ function GenerateBar({ r }: { r: Ref }) {
   // the live picture: a character's picked views (the form picks which;
   // the view chosen here first), else the ref's file (one dropped in by hand
   // has no take to select, and this is how it gets edited)
-  const pickedViews = isChar ? VIEWS.map((v) => v.view).filter((v) => pickedOf(r, v) != null) : [];
+  const pickedViews = isChar ? VIEWS.map((v) => v.view).filter((v) => viewMade(r, v)) : [];
   const live = isChar ? pickedViews.length > 0 : r.exists;
   const editView = isChar ? (view && pickedViews.includes(view) ? view : pickedViews[0] ?? null) : null;
   return (
@@ -643,7 +672,7 @@ function GenerateBar({ r }: { r: Ref }) {
     <div className="h3-row h3-wrap h3-genbar">
       {isChar && (
         <select className="h3-in" value={view} onChange={(e) => setView(e.target.value)} title="Which view to generate or import into">
-          <option value="">all four views</option>
+          <option value="">the sheet's four views</option>
           {VIEWS.map((v) => <option key={v.view} value={v.view}>{v.label}</option>)}
         </select>
       )}
@@ -653,10 +682,7 @@ function GenerateBar({ r }: { r: Ref }) {
             {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}×</option>)}
           </select>
           {!isAudioRef(r) && (
-            <select className="h3-in" value={size} onChange={(e) => setSize(e.target.value)} title="The picture's size (the model snaps it to its own grid)">
-              <option value="">{ownSize ? `${ownSize.replace("x", "×")} (its own)` : "its own size"}</option>
-              {PICTURE_SIZES.filter((x) => x !== ownSize).map((x) => <option key={x} value={x}>{x.replace("x", "×")}</option>)}
-            </select>
+            <SizePick value={size} set={setSize} own={ownSize} />
           )}
           <span className="h3-seg" title="Seed: auto (the ref's pinned or stable seed for a first candidate, new after), new, or same as the last">
             {(["auto", "new", "same"] as SeedMode[]).map((m) => (
@@ -969,7 +995,7 @@ export function TurnButton({ r, view, label }: { r: Ref; view: string; label: st
   const busy = useApp((s) => !!s.busy[`refgen|${r.id}`]);
   const { list } = useTargets();
   const defaults = useRefDefaults();
-  const picked = VIEWS.map((v) => v.view).filter((v) => v !== view && pickedOf(r, v) != null);
+  const picked = VIEWS.map((v) => v.view).filter((v) => v !== view && viewMade(r, v));
   const from = picked.includes("01_threequarter") ? "01_threequarter" : picked[0];
   const plan = turnPlan(list, defaults.turns, defaults.edits);
   return (
@@ -977,7 +1003,7 @@ export function TurnButton({ r, view, label }: { r: Ref; view: string; label: st
       className={`h3-btn${plan.warn ? plan.warn.severity === "err" ? " h3-err" : " h3-warn" : ""}`}
       disabled={!from || busy}
       title={from
-        ? `Turn: draw ${label} from the ${viewLabel(from)} view by turning the camera round ${r.name}, on ${plan.uses}: a new candidate. The model is Made with's Turns with (above).${plan.warn ? `
+        ? `${view === MEDIUM_VIEW ? `Closer: draw ${r.name} from the waist up from the ${viewLabel(from)} view, their face from the face view when there is one` : `Turn: draw ${label} from the ${viewLabel(from)} view by turning the camera round ${r.name}`}, on ${plan.uses}: a new candidate. The model is Made with's Turns with (above).${plan.warn ? `
 ${plan.warn.text}` : ""}`
         : "Pick another view first: this one is drawn from it"}
       onClick={() => from && void generateRef({
@@ -986,7 +1012,7 @@ ${plan.warn.text}` : ""}`
         edit: { take: null, from_view: from, turn: true },
       })}
     >
-      ↻ Turn
+      {view === MEDIUM_VIEW ? "⊕ Closer" : "↻ Turn"}
     </button>
   );
 }
@@ -1019,6 +1045,9 @@ export function TurnModelPick() {
 }
 
 /** The kind a group's + adds. */
+/** The last "Refs this shot uses" ask the tab has scrolled to (RefsTab). */
+let focusDone: unknown = null;
+
 /** + Add at the top of the tab: a new character, group, prop, vehicle, location
  * or voice, on its card (the same as a group's +, without finding the group). */
 function AddRefButton({ disabled }: { disabled: boolean }) {
@@ -1151,9 +1180,9 @@ export function RefDetail({ ep, r }: { ep: string; r: Ref }) {
               const live = rv ? pickedTake(rv) : undefined;
               return (
                 <DropSlot key={v.view} refId={r.id} view={v.view} kind="image" className="h3-view-col" title={`Drop an image on ${v.label}: it becomes a new candidate and goes live`}>
-                  <div className="h3-view-head" title={v.view}>
+                  <div className="h3-view-head" title={`${v.view}: sent for ${v.sent}${rv?.file ? ` (${rv.file.path})` : ""}`}>
                     {v.label}
-                    <span className={live ? "h3-muted" : "h3-err"}>{live ? ` ${tn(live.take)}` : rv?.cleared ? " cleared" : " —"}</span>
+                    <span className={live || rv?.file?.exists || v.view === MEDIUM_VIEW ? "h3-muted" : "h3-err"}>{live ? ` ${tn(live.take)}` : rv?.file?.exists ? " its file" : rv?.cleared ? " cleared" : " —"}</span>
                     <span className="h3-grow" />
                     <TurnButton r={r} view={v.view} label={v.label} />
                     <UploadButton refId={r.id} view={v.view} kind="image" label="" title={`Upload an image from this computer as ${r.name}'s ${v.label} view, live at once (or drop one on this column)`} />
@@ -1200,7 +1229,7 @@ function RefRow({ ep, r }: { ep: string; r: Ref }) {
   const all = hasViews(r) ? r.views!.flatMap((v) => v.takes) : r.takes;
   const queued = all.filter((t) => t.status === "queued").length;
   const live = hasViews(r) ? null : r.picked;
-  const picks = hasViews(r) ? r.views!.filter((v) => v.picked != null).length : null;
+  const picks = hasViews(r) ? VIEWS.filter((v) => viewMade(r, v.view)).length : null;
   const kf = isKeyframeRef(r) ? keyframeOf(r) : null;
   const { list } = useTargets();
   const need = needLabel(r.need);
@@ -1287,7 +1316,7 @@ function RefRow({ ep, r }: { ep: string; r: Ref }) {
             <div className="h3-row h3-small h3-muted">
               <span title={used.join(", ")}>used by {used.length} shot{used.length === 1 ? "" : "s"}</span>
               <span>· {all.length} take{all.length === 1 ? "" : "s"}</span>
-              {picks != null && <span>· {picks}/4 views</span>}
+              {picks != null && <span>· {picks}/{VIEWS.length} views</span>}
               {live != null && <span>· live {tn(live)}</span>}
             </div>
           )}
@@ -1342,7 +1371,7 @@ function RefTile({ ep, r, wide, onOpen }: { ep: string; r: Ref; wide: boolean; o
   const used = usedBy(r, pass);
   const all = hasViews(r) ? r.views!.flatMap((v) => v.takes) : r.takes;
   const queued = all.filter((t) => t.status === "queued").length;
-  const picks = hasViews(r) ? r.views!.filter((v) => v.picked != null).length : null;
+  const picks = hasViews(r) ? VIEWS.filter((v) => viewMade(r, v.view)).length : null;
   const kf = isKeyframeRef(r) ? keyframeOf(r) : null;
   const missing = !r.exists && !!r.path && r.method !== "none";
   return (
@@ -1354,7 +1383,7 @@ function RefTile({ ep, r, wide, onOpen }: { ep: string; r: Ref; wide: boolean; o
       <span className="h3-small h3-muted h3-ell">
         {[
           kf ? kf.shot : `${used.length} shot${used.length === 1 ? "" : "s"}`,
-          picks != null ? `${picks}/4 views` : "",
+          picks != null ? `${picks}/${VIEWS.length} views` : "",
           queued ? `${queued} on the way` : "",
         ].filter(Boolean).join(" · ")}
       </span>
@@ -1462,9 +1491,12 @@ export function RefsTab() {
   const [bulkOver, setBulkOver] = useState(false);
   const bulkDepth = useRef(0);
 
-  // the inspector's "Refs this shot uses": scroll to the ref (its group opened)
+  // the inspector's "Refs this shot uses": scroll to the ref (its group opened), once per
+  // ask: the refs reload as each render finishes, and scrolling again on each pulled the
+  // list back to that ref while the person browsed elsewhere (kept outside the component:
+  // coming back to the tab is no new ask either)
   useEffect(() => {
-    if (!focus || !refs) return;
+    if (!focus || !refs || focusDone === focus) return;
     const r = refs.find((x) => x.id === focus.id);
     if (r) {
       const gid = isKeyframeRef(r) ? "keyframes" : groupRefs([r], "all", pass).find((g) => g.refs.length)?.id;
@@ -1474,6 +1506,7 @@ export function RefsTab() {
       const box = scrollRef.current;
       const el = box?.querySelector<HTMLElement>(`[data-ref="${CSS.escape(focus.id)}"]`);
       if (box && el) {
+        focusDone = focus;
         // below the sticky group header
         const head = el.closest(".h3-seq")?.querySelector<HTMLElement>(".h3-seq-head")?.offsetHeight ?? 0;
         box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - head - 4;
