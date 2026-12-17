@@ -176,7 +176,7 @@ Everything else is optional, and **Settings → Features…** lists it (download
 model files and ffmpeg itself; a node pack from ComfyUI-Manager, a Python package by the
 pip command it gives):
 - more models;
-- H3's sparse attention (ComfyUI 0.48 or newer for Ref2VA and FL2VA: H3 renders without it, slower);
+- H3's sparse attention (ComfyUI 0.48 or newer for Ref2VA, FL2VA and Hybrid: H3 renders without it, slower);
 - voices;
 - upscalers;
 - post-processing;

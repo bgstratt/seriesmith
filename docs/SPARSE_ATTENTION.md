@@ -6,7 +6,7 @@ about 143,000 tokens and full attention is too slow for an episode.
 
 ## Decision
 
-H3 Ref2VA and FL2VA use ComfyUI's own node, `BlockSparseAttention`, with `selection:
+H3 Ref2VA, FL2VA and Hybrid use ComfyUI's own node, `BlockSparseAttention`, with `selection:
 spark-attn`, 20% kept, every step, conditioning rows exact (`exact_kv_and_rows`). Every
 option is written out in the workflow, so a ComfyUI update can't change them.
 
@@ -55,7 +55,7 @@ node isn't there at all.
 
 ## Open
 
-- [ ] H3 Hybrid, Singularity, Pika H3 Flex, the H3 still and the location tours still use SLA.
+- [ ] Singularity, Pika H3 Flex, the H3 still and the location tours still use SLA.
 - [ ] Spark with the turbo LoRAs (the proxy pass): clean on one 832x480, 4-step
       proxy, 26 to 32 s against SLA's 19.
 - [ ] `sla: off` runs PyTorch's attention (46.8 min for a 5.17 s shot); ComfyUI's

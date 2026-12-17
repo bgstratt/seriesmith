@@ -186,7 +186,7 @@
       "CreateVideo"
     ],
     "bypass_if_missing": {
-      "H3SLAAttention": "model"
+      "BlockSparseAttention": "model"
     }
   },
   "models": {
