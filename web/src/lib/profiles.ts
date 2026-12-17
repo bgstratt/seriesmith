@@ -1,10 +1,22 @@
 // The series config's render profiles (`profiles`, named by `profile:` in the
-// script): model settings (target, model, loras, steps, sla) and what they add to
+// script): model settings (target, model, loras, steps, attention) and what they add to
 // a shot's prompt (look words, a lens). targets/__init__.py series_profiles and
 // core/series_config.py profile_styles read them; core/story.py opens a shot's
 // action with the look words, then the lens sentence, as styledPrompt does here.
 
 import { getPath, type Raw } from "./seriesForm";
+
+/** How H3 attends (core/ir.py ATTENTIONS). */
+export type Attention = "spark" | "full" | "full_fast" | "sla";
+export const ATTENTIONS: { id: Attention; label: string }[] = [
+  { id: "spark", label: "Spark" }, { id: "full", label: "full" },
+  { id: "full_fast", label: "full, fast" }, { id: "sla", label: "SLA" },
+];
+
+/** A profile's attention, or the one its older `sla: on | off` means. */
+export function attentionOf(p: Pick<Profile, "attention" | "sla">): Attention | undefined {
+  return p.attention ?? (p.sla === "off" ? "full" : p.sla === "on" ? "spark" : undefined);
+}
 
 export interface Profile {
   target?: string;
@@ -12,6 +24,8 @@ export interface Profile {
   /** LoRA names ("name" or "name:0.6"), or ["none"] for none */
   loras?: unknown;
   steps?: number;
+  attention?: Attention;
+  /** what `attention` was: on | off */
   sla?: "on" | "off";
   /** words added to the series look for this profile's shots */
   look?: string;
@@ -119,13 +133,13 @@ export function profileRunPatch(p: Profile, prompt: string, lockPrompt: boolean,
   return out;
 }
 
-/** The shot form's keys a profile can carry (with `sla:`, which the form keeps
+/** The shot form's keys a profile can carry (with `attention:`, which the form keeps
  * among its other lines). */
 const SHOT_PROFILE_KEYS = ["lens", "target", "model", "lora", "steps"] as const;
-const SLA_LINE = /^sla\s*:\s*(on|off)\s*$/i;
+const ATTENTION_LINE = /^(attention|sla)\s*:\s*(spark|full|full_fast|sla|on|off)\s*$/i;
 
 /** A profile made from a shot's own settings (the shot form's "Save as profile…"):
- * its lens, video model, model file, LoRAs, steps and `sla:`. Empty when it sets none. */
+ * its lens, video model, model file, LoRAs, steps and `attention:`. Empty when it sets none. */
 export function profileFromShot(keys: Record<string, string>, other: string[] = []): Profile {
   const p: Profile = {};
   const v = (k: string) => (keys[k] ?? "").trim();
@@ -135,8 +149,11 @@ export function profileFromShot(keys: Record<string, string>, other: string[] = 
   if (v("lora")) p.loras = lorasValue(v("lora"));
   const steps = parseInt(v("steps"), 10);
   if (Number.isFinite(steps) && steps > 0) p.steps = steps;
-  const sla = other.map((l) => l.trim().match(SLA_LINE)).find(Boolean);
-  if (sla) p.sla = sla[1].toLowerCase() as "on" | "off";
+  const line = other.map((l) => l.trim().match(ATTENTION_LINE)).find(Boolean);
+  if (line) {
+    const a = attentionOf({ [line[1].toLowerCase()]: line[2].toLowerCase() });
+    if (a) p.attention = a;
+  }
   return p;
 }
 
@@ -145,5 +162,5 @@ export function profileFromShot(keys: Record<string, string>, other: string[] = 
 export function shotOnProfile<F extends { keys: Record<string, string>; other: string[] }>(form: F, name: string): F {
   const keys: Record<string, string> = { ...form.keys, profile: name };
   for (const k of SHOT_PROFILE_KEYS) delete keys[k];
-  return { ...form, keys, other: form.other.filter((l) => !SLA_LINE.test(l.trim())) };
+  return { ...form, keys, other: form.other.filter((l) => !ATTENTION_LINE.test(l.trim())) };
 }

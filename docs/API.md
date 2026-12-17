@@ -2094,8 +2094,8 @@ Queues one candidate per call. It returns without waiting, like `/render`.
  "seed_mode": "auto" | "new" | "same", "seed": null, "prompt": null, "model": null,
  "loras": null, "steps": null, "note": ""}
 ```
-- A character with `view: null` queues the sheet's four views, sharing one seed (as
-  `kreagen` does).
+- A character with `view: null` queues all five of its views (the sheet's four and the waist up), sharing one
+  seed (as `kreagen` does).
 - `count` greater than 1 queues that many candidates, each with a new seed.
 - The workflow is `krea2_refs_t2i.json`, found through `resolve_workflow`. (Phase 7: the
   `krea2` image target's binding; the repo copy is `seriesmith/targets/image/krea2/workflow.json`.)
@@ -3437,8 +3437,8 @@ left it open). Nothing here changes a field the contract named.
   (`used_by`, which is what the Refs tab's plan used), with no live file and not cleared.
   A ref is skipped if any of its candidates is queued, or has finished and waits to be
   picked (auto-pick takes it on the next `GET /seriesmith/refs`). This is the UI's
-  `inFlight` rule. A character missing all four views gets one generate with
-  `view: null` (the four share a seed). Otherwise each missing view is queued alone, and
+  `inFlight` rule. A character missing all four of the sheet's views gets one generate with
+  `view: null` (all five share a seed). Otherwise each missing view is queued alone, and
   a skip for one view carries `view`. A ref that can't be generated (a voice) is in
   `skipped` with the reason.
 - **[settled] `pass`** defaults to `proxy`, like `/refs/keyframe`. It sets both the cut

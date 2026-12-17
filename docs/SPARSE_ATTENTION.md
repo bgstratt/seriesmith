@@ -53,10 +53,38 @@ the sky over the sea), 5.17 s at 1344x768 at each model's own steps and LoRA:
 | Singularity FL2VA, a first frame | full, 123 s | 55 s | nearly the same picture |
 | Pika H3 Flex FL2VA, a first frame | full, 96 s | 45 s | nearly the same picture |
 | H3 still, 2048x1152 | SLA, 17 s | 19 s | both clean |
-| Location tour, 8 steps | SLA, 56 s | 62 s | both clean; on one seed of two, Spark pushed in and left out the pan asked for after it |
+| Location tour, 8 steps | SLA, 56 s | 62 s | both clean; see "A tour of two moves" |
 
 No target needs ComfyUI-PlagueKind-Nodes now. Its node is still taken out of a graph where
 ComfyUI hasn't it (`targets.RETIRED_BYPASS`): a workflow saved before this has it.
+
+### A tour of two moves
+
+"Push in toward the throne, then pan right along the wall", 5 s at 1344x768. At first Spark
+seemed to lose the pan: at 8 steps SLA panned on two seeds of three, Spark on none. Full
+attention settles it:
+
+| Steps | Seed | Full attention | Spark | SLA |
+|---|---|---|---|---|
+| 8 | 4242 | push only, 130 s | push only | pushed and panned |
+| 8 | 777 | push, a drift right, 128 s | push, a drift right | pushed and panned |
+| 20 | 4242 | pushed and panned, 282 s | pushed and panned, 112 s | |
+| 20 | 777 | push only, 283 s | push only, 112 s | |
+
+Spark follows full attention, framing and all; the pan at 8 steps was SLA's own departure from
+it. Whether a second move comes through is the seed's and the steps': ask for one move a tour.
+
+## Choosing it: `attention:`
+
+`spark` (the target's own graph), `full`, `full_fast` or `sla`, on a shot, a sequence, a
+profile or the series (`ir.ATTENTIONS`, `jobs.set_attention`). It was `sla: on | off`, which
+still reads (`on` is `spark`, `off` is `full`). `full_fast` puts ComfyUI's
+`ModelAttentionBackend` (comfy kitchen) in the sparse node's place, `sla` the
+`H3SLAAttention` the graphs had before Spark; where ComfyUI hasn't the node, the take renders
+on full attention and says so. Tours always use Spark.
+
+Not settings, to try first on a shot that goes wrong: keeping 30% rather than 20%, and full
+attention for the first two or four steps, where the layout settles, then Spark.
 
 ## A workflow saved in ComfyUI
 
@@ -75,5 +103,7 @@ node isn't there at all.
 
 - [ ] Spark with the turbo LoRAs (the proxy pass): clean on one 832x480, 4-step
       proxy, 26 to 32 s against SLA's 19.
-- [ ] `sla: off` runs PyTorch's attention (46.8 min for a 5.17 s shot); ComfyUI's
-      `ModelAttentionBackend` (comfy kitchen) took 19.9.
+- [ ] `attention: full_fast`'s picture against `full`'s: only timed so far (19.9 min for a
+      5.17 s shot at 2560x1440, PyTorch's 46.8).
+- [ ] The next release's notes say near the top that H3's speed needs ComfyUI 0.48: on an
+      older one its shots render on full attention, much slower at large sizes.

@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { loadPresets } from "../actions";
-import { lorasText, lorasValue, profileNameOk, profilesOf, setProfile, type Profile } from "../lib/profiles";
+import { ATTENTIONS, attentionOf, lorasText, lorasValue, profileNameOk, profilesOf, setProfile, type Attention, type Profile } from "../lib/profiles";
 import type { Raw } from "../lib/seriesForm";
 import { useApp } from "../store";
 import type { LookBuilderRow, Target } from "../types";
@@ -84,9 +84,12 @@ export function ProfilesSection({ raw, onChange, videoTargets }: {
                       put(name, { ...p, steps: Number.isFinite(n) && n > 0 ? n : undefined });
                     }} />
                 </label>
-                <label className="h3-row h3-small" style={{ gap: 4 }} title="Leave H3's sparse attention out: about 40% slower, a little smoother">
-                  <input type="checkbox" checked={p.sla === "off"} onChange={(e) => put(name, { ...p, sla: e.target.checked ? "off" : undefined })} />
-                  sla off
+                <label className="h3-row h3-small" style={{ gap: 4 }} title="How H3 attends. Spark is the default. Full is closest to the model's own picture and much slower; fast full is the same on ComfyUI's comfy kitchen backend; SLA needs ComfyUI-PlagueKind-Nodes">
+                  Attention
+                  <select className="h3-in" value={attentionOf(p) ?? ""} onChange={(e) => put(name, { ...p, sla: undefined, attention: (e.target.value || undefined) as Attention | undefined })}>
+                    <option value="">(the model's)</option>
+                    {ATTENTIONS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                  </select>
                 </label>
               </div>
               <label className="h3-row h3-small" style={{ gap: 4 }} title="LoRA files, comma-separated, each with :strength if not 1; none for no LoRA (the full model)">
