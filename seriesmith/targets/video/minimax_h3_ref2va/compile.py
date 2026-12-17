@@ -154,11 +154,14 @@ def legacy_shots(sq: ir.Sequence) -> list[dict]:
     return out
 
 
-def legacy_episode(story: ir.Episode) -> dict:
+def legacy_episode(story: ir.Episode, only: set[str] | None = None) -> dict:
+    """With `only`, a sequence with none of those shots comes without its shots
+    (compile_legacy skips it): a retarget compiles one shot of hundreds."""
     ep = {"id": story.id, "title": story.title, "sequences": []}
     for sq in story.sequences:
         seq = legacy_sequence(sq)
-        seq["shots"] = legacy_shots(sq)
+        if only is None or any(s.id in only for s in sq.shots):
+            seq["shots"] = legacy_shots(sq)
         ep["sequences"].append(seq)
     return ep
 
@@ -854,7 +857,7 @@ def compile_legacy(target, ep: dict, series_cfg: dict, pass_: str,
 
 def compile_episode(target, story: ir.Episode, series_cfg: dict,
                     pass_: str, only: set[str] | None = None) -> tuple[dict, dict]:
-    doc, report = compile_legacy(target, legacy_episode(story), series_cfg, pass_, only)
+    doc, report = compile_legacy(target, legacy_episode(story, only), series_cfg, pass_, only)
     # a target that reads a first frame when a shot asks (first_frame.py)
     if target.recipe.get("keyframes_when_asked"):
         FF.with_keyframes(target, story, doc)

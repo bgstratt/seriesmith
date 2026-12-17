@@ -2018,7 +2018,15 @@ def retarget(root: str, pass_: str, doc: dict, shot: dict, target_id: str,
         return hit
     try:
         new = TG.load_target(target_id, "video", root=root)
-        story, series_cfg = episode_story(root)
+        # read once for all the shots asked about: an episode's status asks for each
+        read = ("episode_story", root)
+        if cache is None or read not in cache:
+            got = episode_story(root)
+            if cache is not None:
+                cache[read] = got
+        else:
+            got = cache[read]
+        story, series_cfg = got
         if not any(s.id == shot["id"] for s in story.shots()):
             raise ValueError(f"{shot['id']} is not in shots.json (rebuild the episode)")
         now, _ = shotlist_target(doc).compile_episode(story, series_cfg, pass_,

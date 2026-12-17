@@ -187,7 +187,7 @@ def ref_file(home: str, path: str) -> str:
     absolute. Every file this module reads or writes goes through it. Inside the show or
     a project folder only (core.paths.show_file: OutsideShow otherwise)."""
     from seriesmith.core.paths import show_file
-    return show_file(home, path)
+    return T.once(("ref_file", home, path), lambda: show_file(home, path))
 
 
 def ep_rel(ep: str, path: str | None) -> str | None:
@@ -1214,13 +1214,18 @@ def _take_from(ref: Ref, view: str | None, n: int, data: dict | None) -> RefTake
                                              os.path.join(d, name)), data)
 
 
+_TAKE_END = re.compile(r"(\d+)\.[A-Za-z0-9]+")
+
+
 def take_numbers(ref: Ref, view: str | None, files: dict | None = None) -> list[int]:
     """Every take number with a sidecar or a file, ascending (`files`: the
     takes folder's listing, takefiles.looked)."""
     base = take_base(ref, view)
     files = TF.looked(takes_dir(ref)) if files is None else files
-    pat = re.compile(rf"{re.escape(base)}_t(\d+)\.[A-Za-z0-9]+")
-    return sorted({int(m.group(1)) for n in files if (m := pat.fullmatch(n))})
+    # (one pattern for every ref: compiling one each was seconds of a long show's listing)
+    start = f"{base}_t"
+    return sorted({int(m.group(1)) for n in files
+                   if n.startswith(start) and (m := _TAKE_END.fullmatch(n, len(start)))})
 
 
 def list_takes(ref: Ref, view: str | None = None) -> list[RefTake]:
@@ -4913,7 +4918,12 @@ _PLACE_CHECKS: dict = {}
 
 def _place_checks(s: Series) -> tuple[dict, dict]:
     """(build.uncropped, build.undescribed) of the built episode, as lists: ({}, {}) before a
-    build. Once per built story and locations."""
+    build. Once per built story and locations, and looked up once a listing: the key is the
+    whole locations block, seconds to write out for each place of a long show."""
+    return T.once(("place_checks", s.ep), lambda: _place_checks_of(s))
+
+
+def _place_checks_of(s: Series) -> tuple[dict, dict]:
     story = episode_story(s.ep)
     if story is None:
         return {}, {}

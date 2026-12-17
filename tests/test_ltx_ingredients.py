@@ -532,6 +532,18 @@ class RenderTest(unittest.TestCase):
             tuple(reversed(STRIP)))
         self.assertEqual(J.stale_reasons(self.root, rdoc, rshot, sc), ["ref"])
 
+    def test_a_status_reads_the_story_once(self):
+        """Every shot retargeted with one cache: the script and the series config are read
+        once, and each comes out as it does alone."""
+        from unittest import mock
+        doc = J.load_shotlist(self.root, "proxy")
+        alone = [J.retarget(self.root, "proxy", doc, s, ING) for s in doc["shots"]]
+        cache: dict = {}
+        with mock.patch.object(J, "episode_story", wraps=J.episode_story) as read:
+            got = [J.retarget(self.root, "proxy", doc, s, ING, cache) for s in doc["shots"]]
+        self.assertEqual(got, alone)
+        self.assertEqual(read.call_count, 1)
+
     @needs_pil
     def test_lora_override_keeps_the_ic_lora(self):
         real_refs(self.root)

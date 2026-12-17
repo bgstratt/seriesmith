@@ -212,9 +212,12 @@ def upscaled(path: str) -> str | None:
     """The upscale model crop picture `path` was made with, when it's the one seriesmith made
     and it was upscaled; None when stretched (or not seriesmith's)."""
     rec = F.read_json_or(record_path(path), None, want=dict)
-    if not rec or not os.path.isfile(path) or rec.get("sha1") != F.file_digest(path):
-        return None
-    return rec.get("upscaled") or None
+    if not rec or not rec.get("upscaled"):
+        return None                        # stretched: no need to read the picture
+    from seriesmith import takes as T
+    # its sha1 kept while the file is unchanged: a Refs listing asks for every crop
+    sha = T.file_sha1(path)
+    return rec["upscaled"] if sha and rec.get("sha1") == sha else None
 
 
 def upscale(backend, ep: str, cid: str, model: str | None = None, progress=None) -> str:
