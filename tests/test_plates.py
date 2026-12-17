@@ -278,6 +278,29 @@ class UpscaleTest(_Episode):
         ref = next(r for r in R.series_refs(s) if r.id == "location:alcove_left")
         self.assertEqual(R.ref_json(s, ref)["upscaled"], "4x-UltraSharp.pth")
 
+    def test_a_listing_repeats_nothing(self):
+        """A long show's Refs tab took half a minute: each crop's picture was read whole
+        and each place looked the episode's checks up again."""
+        from unittest import mock
+        from seriesmith import refs as R, takes as T
+        PL.make_crops(self.ep)
+        with mock.patch.object(PL.F, "file_digest", side_effect=AssertionError("read whole")):
+            self.assertIsNone(PL.upscaled(self.crop))            # stretched: its record says so
+        s = R.load_series(self.ep)
+        with mock.patch.object(R, "_place_checks_of", return_value=({}, {})) as looked:
+            with T.one_look():
+                for r in R.series_refs(s):
+                    R.ref_json(s, r)
+        self.assertEqual(looked.call_count, 1)
+
+    def test_take_numbers(self):
+        from seriesmith import refs as R
+        ref = next(r for r in R.series_refs(R.load_series(self.ep)) if r.id == "location:alcove_left")
+        b = R.take_base(ref, None)
+        files = dict.fromkeys([f"{b}_t02.json", f"{b}_t02.png", f"{b}_t11.png", f"{b}_t3x.png",
+                               f"{b}_pano_t04.png", f"x{b}_t05.png", f"{b}_t06.png.tmp"])
+        self.assertEqual(R.take_numbers(ref, None, files), [2, 11])
+
 
 if __name__ == "__main__":
     unittest.main()

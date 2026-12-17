@@ -44,14 +44,19 @@ A character has up to five pictures, each a file of its own:
 - The prompt says what the picture sent shows (a waist-up view, a view from behind).
 - The Refs tab shows the set in order: three-quarter, waist up, face, side, back. The waist up
   (`05_medium`) is a view like the others, but in no strip, so it isn't one of the four a sheet
-  is stitched from, and generating "the sheet's four views" doesn't make it: **Closer** on its
-  column draws it from the three-quarter, with the face view beside it for the face.
+  is stitched from. Generating all five views makes it with the rest, from the design and on
+  their seed; **Closer** on its column draws it from the three-quarter instead, with the face
+  view beside it for the face.
 - Picking a view writes that view's file in `views`, and names it there if it wasn't. A character
   with no `views` gets them once the waist up, the three-quarter and the face are all picked:
   a waist-up picture has no other use. Until then, and for a character with none, the strip is
   what renders read. A strip of their own is still stitched from the four; with no strip, nothing
   is stitched over the picture standing in for one.
-- Trimming the empty sides is undecided (the test below): the code sends a view's file as it is.
+- A pick trims the empty backdrop at the picture's sides as it writes the view's file
+  (`helpers/figtrim.py`), the face excepted: never the top or bottom, a margin kept, and the
+  picture left whole where the backdrop isn't plain or the figure fills it. The take keeps the
+  whole picture. Tried on 225 untrimmed pictures of The First Oath (2026-12-16): 213 cut, none
+  into a figure, its sword, its train or its tail; 12 left whole, animals side on.
 - A character with only a strip renders as before, a panel cut from it, so a show made before
   this keeps working. Converting a show cuts and trims its strips into `full`, `close` and
   `back`; `medium` is made from `full` and `close` on an edit model.
@@ -75,6 +80,7 @@ ep02 sh4870 and sh2780 of The First Oath, on the seeds of the takes they are com
 ## Checklist
 
 - [x] The two renders above
+- [x] Trimming on a pick, tested on a whole cast
 - [ ] Trimming: a wide with the figure small in it, trimmed and not, two seeds each
 - [x] The series config: `views` on a character or a group, never inherited by a variant; with
   no `sheet`, the widest view stands in for it

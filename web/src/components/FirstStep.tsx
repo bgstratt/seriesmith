@@ -104,7 +104,7 @@ export function useFirstStep({ ep, kind, of, pic, browse, clearPic }: {
             {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}×</option>)}
           </select>
           <SizePick value={size} set={setSize} />
-          <span className="h3-small h3-muted">{kind === "character" ? "All four views, from the design."
+          <span className="h3-small h3-muted">{kind === "character" ? "All five views, from the design."
             : canStart && placePlate ? `From the description, drawn from ${of}'s plate on an edit model (the same place, seen as it says).`
             : "From the description."}</span>
         </div>

@@ -78,18 +78,19 @@ class SlaTest(TurboOffTest):
         cfg.setdefault("series", {}).update(series)
         with open(os.path.join(self.root, "series.json"), "w", encoding="utf-8") as fh:
             json.dump(cfg, fh)
+        J._SCRIPT_ATTENTION.clear()         # written twice in one clock tick, it reads as unchanged
 
     def test_sla_off_leaves_the_sparse_attention_out(self):
         self.series(sla="off")
         job = self.job()
-        self.assertTrue(any("BlockSparseAttention left out (sla: off)" in n for n in job.notes), job.notes)
+        self.assertTrue(any("attention: full" in n for n in job.notes), job.notes)
         kinds = [v["class_type"] for v in self.graph(job).values()]
         self.assertNotIn("BlockSparseAttention", kinds)
         self.assertIn("LoraLoaderModelOnly", kinds)          # the turbo stays: they're separate
 
     def test_on_is_the_default(self):
         self.series()
-        self.assertEqual(J.shot_sla(self.job()), None)
+        self.assertEqual(J.shot_attention(self.job()), None)
         self.assertIn("BlockSparseAttention", [v["class_type"] for v in self.graph(self.job()).values()])
 
     def test_the_script_says_it(self):
@@ -111,11 +112,32 @@ Rain.
 """
         story = ST.parse_story(text, set(), set())
         seq = story.sequences[0]
-        self.assertEqual((seq.sla, seq.shots[0].sla, seq.shots[1].sla), ("off", None, "on"))
-        self.assertEqual(seq.to_json()["sla"], "off")
-        self.assertNotIn("sla", seq.shots[0].to_json())      # only when set: old stories unchanged
+        self.assertEqual((seq.attention, seq.shots[0].attention, seq.shots[1].attention),
+                         ("full", None, "spark"))
+        self.assertEqual(seq.to_json()["attention"], "full")
+        self.assertNotIn("attention", seq.shots[0].to_json())      # only when set: old stories unchanged
         with self.assertRaises(ScriptError):
             ST.parse_story(text.replace("sla: off", "sla: maybe"), set(), set())
+        with self.assertRaises(ScriptError):
+            ST.parse_story(text.replace("sla: off", "attention: maybe"), set(), set())
+        # a story built before `attention:` reads the same
+        old = {**seq.to_json(), "sla": "off"}
+        old.pop("attention")
+        self.assertEqual(type(seq).from_json(old).attention, "full")
+
+    def test_another_attention_takes_the_sparse_ones_place(self):
+        for how, kind in (("full_fast", "ModelAttentionBackend"), ("sla", "H3SLAAttention")):
+            with self.subTest(how=how):
+                self.series(attention="spark")
+                was = next(v for v in self.graph(self.job()).values()
+                           if v["class_type"] == "BlockSparseAttention")
+                self.series(attention=how)
+                job = self.job(redo=True)
+                self.assertTrue(any(f"attention: {how}" in n for n in job.notes), job.notes)
+                g = self.graph(job)
+                self.assertNotIn("BlockSparseAttention", [v["class_type"] for v in g.values()])
+                (node,) = [v for v in g.values() if v["class_type"] == kind]
+                self.assertEqual(node["inputs"]["model"], was["inputs"]["model"])
 
 
 if __name__ == "__main__":

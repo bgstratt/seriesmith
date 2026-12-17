@@ -284,6 +284,16 @@ def one_look():
         _LOOK.reset(token)
 
 
+def once(key: tuple, work):
+    """work(), done once for `key` within one_look() (every time outside it)."""
+    memo = _LOOK.get()
+    if memo is None:
+        return work()
+    if key not in memo:
+        memo[key] = work()
+    return memo[key]
+
+
 def file_sha1(path: str) -> str | None:
     memo = _LOOK.get()
     if memo is None:

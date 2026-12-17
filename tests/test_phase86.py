@@ -289,13 +289,13 @@ class GenerateMissingTest(RefsHelpers):
         dry = self.gm(dry_run=True, kinds=["series"])
         got = sorted((q["ref"], q["view"]) for q in dry["queued"])
         self.assertEqual(got, sorted([("location:kitchen", None), ("subject:kettle", None)]
-                                     + [("subject:ada", v) for v in R.VIEW_TAGS]))
+                                     + [("subject:ada", v) for v in R.CHARACTER_VIEWS]))
         self.assertTrue(all(q["take"] is None and q["prompt_id"] is None
                             and q["method"] == "generate" for q in dry["queued"]))
         self.assertEqual(self.comfy.graphs, [])
         self.assertEqual(self.events, [])
         self.assertFalse(os.path.isdir(os.path.join(self.ep, "refs", "_takes", "subject__ada")))
-        # ada's four views share one seed, as a character generate does
+        # ada's five views share one seed, as a character generate does
         self.assertEqual(len({q["seed"] for q in dry["queued"] if q["ref"] == "subject:ada"}), 1)
 
         out = self.gm(kinds=["series"])
@@ -303,7 +303,7 @@ class GenerateMissingTest(RefsHelpers):
         self.assertEqual(sorted((q["ref"], q["view"]) for q in out["queued"]), got)
         self.assertTrue(all(q["take"] == 1 and q["prompt_id"] for q in out["queued"]))
         self.assertEqual(len([e for e in self.events_of("seriesmith.ref")
-                              if e["status"] == "queued"]), 6)
+                              if e["status"] == "queued"]), 7)
         # the candidates finished (FakeComfy) and wait to be picked: skipped now
         again = self.gm(kinds=["series"], dry_run=True)
         self.assertEqual(again["queued"], [])

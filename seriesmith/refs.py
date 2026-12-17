@@ -187,7 +187,7 @@ def ref_file(home: str, path: str) -> str:
     absolute. Every file this module reads or writes goes through it. Inside the show or
     a project folder only (core.paths.show_file: OutsideShow otherwise)."""
     from seriesmith.core.paths import show_file
-    return show_file(home, path)
+    return T.once(("ref_file", home, path), lambda: show_file(home, path))
 
 
 def ep_rel(ep: str, path: str | None) -> str | None:
@@ -1214,13 +1214,18 @@ def _take_from(ref: Ref, view: str | None, n: int, data: dict | None) -> RefTake
                                              os.path.join(d, name)), data)
 
 
+_TAKE_END = re.compile(r"(\d+)\.[A-Za-z0-9]+")
+
+
 def take_numbers(ref: Ref, view: str | None, files: dict | None = None) -> list[int]:
     """Every take number with a sidecar or a file, ascending (`files`: the
     takes folder's listing, takefiles.looked)."""
     base = take_base(ref, view)
     files = TF.looked(takes_dir(ref)) if files is None else files
-    pat = re.compile(rf"{re.escape(base)}_t(\d+)\.[A-Za-z0-9]+")
-    return sorted({int(m.group(1)) for n in files if (m := pat.fullmatch(n))})
+    # (one pattern for every ref: compiling one each was seconds of a long show's listing)
+    start = f"{base}_t"
+    return sorted({int(m.group(1)) for n in files
+                   if n.startswith(start) and (m := _TAKE_END.fullmatch(n, len(start)))})
 
 
 def list_takes(ref: Ref, view: str | None = None) -> list[RefTake]:
@@ -1720,6 +1725,25 @@ def _view_path(ref: Ref, key: str) -> str:
     return f"{folder}/{sid}_{key}.png" if folder else f"{sid}_{key}.png"
 
 
+def _copy_view(src: str, dest: str, view: str) -> None:
+    """A picked view put in its place among a character's separate pictures, the empty backdrop
+    at its sides cut away (helpers/figtrim.py) except on the face, which fills its picture. The
+    take keeps the whole of it; where the cut can't be made, the picture goes as it is."""
+    if view == "04_face" or os.path.splitext(src)[1].lower() != ".png":
+        _atomic_copy(src, dest)
+        return
+    os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+    tmp = os.path.join(os.path.dirname(dest), f".tmp_{uuid.uuid4().hex}.png")
+    try:
+        r = PROC.run(PROC.module(None, "helpers.figtrim", src, tmp), capture_output=True, timeout=120)
+        _atomic_copy(tmp if r.returncode == 0 and os.path.isfile(tmp) else src, dest)
+    except (OSError, PROC.TimeoutExpired):
+        _atomic_copy(src, dest)
+    finally:
+        if os.path.isfile(tmp):
+            os.remove(tmp)
+
+
 def _pick_into_views(s: Series, ref: Ref, view: str, image: str, chosen: dict) -> bool:
     """A picked view as the character's separate picture of it. A character with `views` has that
     one's file written (and named, when it wasn't). One without gets `views` once the waist up,
@@ -1737,7 +1761,7 @@ def _pick_into_views(s: Series, ref: Ref, view: str, image: str, chosen: dict) -
                 files[v] = t.paths.image
     for v, src in files.items():
         rel = views.setdefault(CONFIG_VIEW[v], _view_path(ref, CONFIG_VIEW[v]))
-        _atomic_copy(src, ref_file(ref.root, rel))
+        _copy_view(src, ref_file(ref.root, rel), v)
     changed = write_views(s, ref.subject or "", views)
     ref.entry["views"] = views
     return changed
@@ -1895,7 +1919,7 @@ def auto_pick(s: Series, ref: Ref, mksheet: str | None = None) -> list[PickResul
     elif ref.is_audio or not ref.path or os.path.isfile(ref.file):
         return []
     out = []
-    for v in (VIEW_TAGS if ref.has_views else [None]):
+    for v in ([MEDIUM_VIEW, *VIEW_TAGS] if ref.has_views else [None]):
         picks = read_picks(ref.home)
         if picked_take(picks, ref.id, v) is not None or is_cleared(picks, ref.id, v):
             continue
@@ -3028,7 +3052,7 @@ def plan_generate(s: Series, req: GenRequest, overrides: dict | None = None,
                   rng: random.Random | None = None, ready=None,
                   defaults: dict | None = None) -> list[GenJob]:
     """The jobs one generate request makes: `count` candidates, each one image,
-    or four (one per view, sharing a seed) for a character with no view.
+    or five (one per view, sharing a seed) for a character with no view.
 
     The image target is image_target_for's (the request's `target`, the ref's
     override, the series config's `refs` block; `ready(target)` decides
@@ -3055,7 +3079,9 @@ def plan_generate(s: Series, req: GenRequest, overrides: dict | None = None,
     if why:
         raise RefError(why)
     view = check_view(ref, req.view)
-    views = [view] if (view or not ref.has_views) else list(VIEW_TAGS)
+    # every view: the waist up first, so it is picked before the other four are stitched into a
+    # sheet and the character is given separate pictures (_pick_into_views)
+    views = [view] if (view or not ref.has_views) else [MEDIUM_VIEW, *VIEW_TAGS]
     if req.prompt is not None and ref.has_views and view is None:
         raise RefError(f"{ref.id} is a character: a prompt goes to one view at a time")
     if not isinstance(req.count, int) or isinstance(req.count, bool) or not 1 <= req.count <= 16:
@@ -4477,7 +4503,7 @@ def missing_series(s: Series, pass_: str = "proxy", unused: bool = False
     """The series refs "generate missing" queues: every one this episode
     uses in `pass_` (used_by) with no live file, not cleared and with no
     candidate queued or waiting, as [(ref, view)] (view None: the ref, or a
-    character's four views sharing a seed; else the views still missing),
+    character's five views sharing a seed; else the views still missing),
     and [{"ref", "view"?, "reason"}] for missing ones it leaves alone.
     `unused` adds the pictures no shot uses yet (the guide's, before the
     episode has shots); a voice or a bed still waits for a shot."""
@@ -4892,7 +4918,12 @@ _PLACE_CHECKS: dict = {}
 
 def _place_checks(s: Series) -> tuple[dict, dict]:
     """(build.uncropped, build.undescribed) of the built episode, as lists: ({}, {}) before a
-    build. Once per built story and locations."""
+    build. Once per built story and locations, and looked up once a listing: the key is the
+    whole locations block, seconds to write out for each place of a long show."""
+    return T.once(("place_checks", s.ep), lambda: _place_checks_of(s))
+
+
+def _place_checks_of(s: Series) -> tuple[dict, dict]:
     story = episode_story(s.ep)
     if story is None:
         return {}, {}

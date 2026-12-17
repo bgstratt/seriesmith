@@ -172,7 +172,7 @@ class ListingTest(RefsTest):
         self.assertEqual(zed["used_by"], {"final": [], "proxy": []})
         self.assertTrue(zed["can_generate"])
         out = self.gen("subject:zed")
-        self.assertEqual(len(out["queued"]), 4)
+        self.assertEqual(len(out["queued"]), 5)
         self.assertEqual({q["seed"] for q in out["queued"]}, {R.seed_for("zed")})
 
     def test_parent_folder_series_config(self):
@@ -304,14 +304,14 @@ class TakesTest(RefsTest):
 
 
 class GenerateTest(RefsTest):
-    def test_character_four_views_share_a_seed(self):
+    def test_character_five_views_share_a_seed(self):
         out = self.gen("subject:ada")
         self.assertEqual(out["errors"], [])
-        self.assertEqual([q["view"] for q in out["queued"]], R.VIEW_TAGS)
+        self.assertEqual([q["view"] for q in out["queued"]], [R.MEDIUM_VIEW, *R.VIEW_TAGS])
         self.assertEqual({(q["seed"], q["seed_source"]) for q in out["queued"]},
                          {(R.seed_for("ada"), "stable")})
         ada = self.ref("subject:ada")
-        for v in R.VIEW_TAGS:
+        for v in R.CHARACTER_VIEWS:
             (t,) = R.list_takes(ada, v)
             self.assertTrue(t.usable, t.sidecar)
             self.assertEqual((t.sidecar["width"], t.sidecar["height"]), (1024, 1024))
@@ -548,14 +548,18 @@ class AutoPickTest(RefsTest):
 
     @unittest.skipUnless(HAVE_PIL, "stitching needs PIL")
     def test_character_views_fill_in_and_stitch(self):
-        self.gen("subject:bo")                     # all four views
+        self.gen("subject:bo")                     # all five views
         bo = self.ref("subject:bo")
         R.pick_take(self.s, bo, "02_side", 1)      # one picked by hand already
         res = R.auto_pick(self.s, bo)
         self.assertEqual(sorted(r.take.view for r in res),
-                         ["01_threequarter", "03_back", "04_face"])
+                         ["01_threequarter", "03_back", "04_face", "05_medium"])
         self.assertTrue(res[-1].stitched)
         self.assertTrue(os.path.isfile(os.path.join(self.ep, "refs", "bo", "bo_sheet_4panel.png")))
+        # the waist up among them: separate pictures too, what a render is sent
+        self.assertEqual(set(bo.entry["views"]), {"full", "medium", "close", "side", "back"})
+        for path in bo.entry["views"].values():
+            self.assertTrue(os.path.isfile(R.ref_file(bo.root, path)), path)
 
     def test_voice_and_nameless_refs_are_left_alone(self):
         # a voice with nothing made yet has nothing to take (test_phase9c_voice: one is taken)
@@ -632,7 +636,7 @@ class ImportAndOverrideTest(RefsTest):
         R.save_overrides(self.ep, ov)
         jobs = R.plan_generate(self.s, R.GenRequest("subject:ada"))
         self.assertEqual({j.seed for j in jobs}, {9})
-        self.assertEqual([j.prompt == "face only" for j in jobs], [False, False, False, True])
+        self.assertEqual([j.prompt == "face only" for j in jobs], [False, False, False, False, True])
         R.clear_ref_override(ov, "subject:ada", "04_face")
         self.assertEqual(ov["refs"]["subject:ada"], {"seed": 9})
         R.clear_ref_override(ov, "subject:ada")
@@ -720,11 +724,11 @@ class KreagenTest(RefsTest):
         for p in (sheet, plate, os.path.join(self.ep, "refs", "props", "kettle.png")):
             self.assertTrue(os.path.isfile(p), p)
         self.assertEqual(R.load_picks(self.ep)["refs"]["location:kitchen"]["take"], 1)
-        # 4 views of ada + 4 of ada_wet (--only matches on the path, so a
+        # 5 views of ada + 5 of ada_wet (--only matches on the path, so a
         # character's variants come with them) + kettle + kitchen +
         # kitchen_window ("kitchen" is also a path fragment of it, as --only
         # always matched). ada_coat is in the series config but in no shot.
-        self.assertEqual(len(c.graphs), 11)
+        self.assertEqual(len(c.graphs), 13)
         before = T.file_sha1(plate)
         # --redo: a new take, the live file untouched
         rc, out = self.kreagen_here(*base, "--only", "kitchen", "--redo")

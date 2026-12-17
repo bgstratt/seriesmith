@@ -672,7 +672,7 @@ function GenerateBar({ r }: { r: Ref }) {
     <div className="h3-row h3-wrap h3-genbar">
       {isChar && (
         <select className="h3-in" value={view} onChange={(e) => setView(e.target.value)} title="Which view to generate or import into">
-          <option value="">the sheet's four views</option>
+          <option value="">all five views</option>
           {VIEWS.map((v) => <option key={v.view} value={v.view}>{v.label}</option>)}
         </select>
       )}
@@ -692,7 +692,7 @@ function GenerateBar({ r }: { r: Ref }) {
           <button
             className="h3-btn h3-primary"
             disabled={busy}
-            title={isChar && !view ? "Queue all four views, sharing one seed per candidate" : "Queue new candidates"}
+            title={isChar && !view ? "Queue all five views, sharing one seed per candidate" : "Queue new candidates"}
             onClick={() => void generateRef({
               ref: r.id, view: isChar ? view || null : null, count, seed_mode: seedMode, seed: null,
               prompt: null, model: null, loras: null, steps: null, note: "", ...(size ? { size } : {}),
@@ -892,7 +892,7 @@ function RefSettingsForm({ r, view }: { r: Ref; view: string | null }) {
         <div className="h3-small h3-muted">
           What {viewLabel(view)} generates with.{" "}
           {inherited.length
-            ? <>Its {inherited.join(", ")} {inherited.length > 1 ? "come" : "comes"} from {r.name} and {inherited.length > 1 ? "are" : "is"} shared by all four views — changing {inherited.length > 1 ? "them" : "it"} here makes {inherited.length > 1 ? "them" : "it"} this view's own.</>
+            ? <>Its {inherited.join(", ")} {inherited.length > 1 ? "come" : "comes"} from {r.name} and {inherited.length > 1 ? "are" : "is"} shared by all five views — changing {inherited.length > 1 ? "them" : "it"} here makes {inherited.length > 1 ? "them" : "it"} this view's own.</>
             : <>A change here is this view's own; {r.name}'s row sets what all four share.</>}
           {promptOverridden && " The series config's text is under Diff, and Series config puts it back."}
         </div>

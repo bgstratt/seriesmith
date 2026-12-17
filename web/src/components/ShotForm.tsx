@@ -511,7 +511,7 @@ function ShotFormBody({ ep, shot, after, before = null, file = null, dur = null,
                       <option value="">the series'</option><option value="slow">slow</option><option value="normal">normal</option><option value="fast">fast</option>
                     </select>
                   </Row>
-                  <Row label="Profile" help="A profile from the series config: look words, a lens and render settings, shared by the shots that name it. Save as profile… makes one from this shot's own lens, model, LoRAs, steps and sla.">
+                  <Row label="Profile" help="A profile from the series config: look words, a lens and render settings, shared by the shots that name it. Save as profile… makes one from this shot's own lens, model, LoRAs, steps and attention.">
                     <span className="h3-row" style={{ gap: 6 }}>
                       {cast.profiles.length > 0 && (
                         <select className="h3-in" value={form.keys.profile ?? ""} onChange={(e) => set("profile", e.target.value)}>
@@ -521,7 +521,7 @@ function ShotFormBody({ ep, shot, after, before = null, file = null, dur = null,
                       )}
                       <button type="button" className="h3-btn h3-small" disabled={busy || !Object.keys(profileFromShot(form.keys, form.other)).length}
                         title={Object.keys(profileFromShot(form.keys, form.other)).length
-                          ? "Keep this shot's lens, video model, model file, LoRAs, steps and sla as a profile in the series config, and put this shot on it"
+                          ? "Keep this shot's lens, video model, model file, LoRAs, steps and attention as a profile in the series config, and put this shot on it"
                           : "Set a lens, a video model, LoRAs or steps on this shot first: those are what a profile keeps"}
                         onClick={() => void saveAsProfile()}>
                         <i className="pi pi-bookmark" /> Save as profile…

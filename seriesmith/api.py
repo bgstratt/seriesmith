@@ -6098,11 +6098,36 @@ def sweep_refs(ctx: Context, s) -> list:
     return changed
 
 
+_SWEEPING: set = set()                 # the episodes whose refs are being swept after a listing
+_SWEEPING_LOCK = threading.Lock()
+
+
+def sweep_refs_later(ctx: Context, s) -> None:
+    """sweep_refs on a thread of its own, one at a time per episode: with a queue
+    running the Refs tab lists again as each picture lands, and the sweeps piled up."""
+    key = os.path.normcase(os.path.abspath(s.ep))
+    with _SWEEPING_LOCK:
+        if key in _SWEEPING:
+            return
+        _SWEEPING.add(key)
+
+    def work():
+        try:
+            sweep_refs(ctx, s)
+        finally:
+            with _SWEEPING_LOCK:
+                _SWEEPING.discard(key)
+    threading.Thread(target=work, daemon=True, name="seriesmith-sweep-refs").start()
+
+
 def auto_pick_refs(ctx: Context, s) -> None:
     """Refs with no live file yet take their first finished candidate
     (refs.auto_pick); a stitch failure is left for an explicit pick to report."""
     picked = False
-    for ref in R.series_refs(s) + R.keyframe_refs(s.ep):
+    # the list only is made under one look: a pick writes files, which must be seen
+    with TG.one_load(), T.one_look():
+        refs = R.series_refs(s) + R.keyframe_refs(s.ep)
+    for ref in refs:
         try:
             for res in R.auto_pick(s, ref):
                 ref_event(ctx, s.ep, ref.id, res.take.view, res.take.take, "picked")
@@ -6135,8 +6160,7 @@ def get_refs(ctx: Context, query: dict):
         # a server closes the takes whose job is gone (every take's record
         # read, ComfyUI asked) after the listing has gone, not before it: what
         # it changes reaches the page as ref events, which reload it
-        import threading
-        threading.Thread(target=sweep_refs, args=(ctx, s), daemon=True, name="seriesmith-sweep-refs").start()
+        sweep_refs_later(ctx, s)
     return 200, out
 
 

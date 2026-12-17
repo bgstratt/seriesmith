@@ -103,6 +103,7 @@ from dataclasses import dataclass, field
 from . import modelid
 from seriesmith.core import fileio as F
 from seriesmith.core import framing
+from seriesmith.core import ir
 from seriesmith.core import paths as P
 
 HERE =os.path.dirname(os.path.abspath(__file__))
@@ -1592,8 +1593,9 @@ def shadowed_custom(root: str) -> list[str]:
 
 # what a shipped graph once held and can do without, still in a workflow saved in ComfyUI or
 # a job queued before the target changed: H3's sparse attention before Spark
-# (docs/SPARSE_ATTENTION.md)
-RETIRED_BYPASS = {"H3SLAAttention": "model"}
+# (docs/SPARSE_ATTENTION.md), which `attention: sla` still puts in; and the node
+# `attention: full_fast` does
+RETIRED_BYPASS = {"H3SLAAttention": "model", "ModelAttentionBackend": "model"}
 
 
 def bypassable() -> dict[str, str]:
@@ -1849,7 +1851,7 @@ def target_for_workflow(name: str) -> Target | None:
 REF_IMAGE_SHORT = (256, 2048)           # or the short side of a subject's picture, in pixels
 REF_IMAGE_SIZES = ("match", "max")      # how large H3 reads each picture (Target.preset)
 
-PROFILE_KEYS = ("target", "model", "loras", "steps", "sla", "look", "lens")
+PROFILE_KEYS = ("target", "model", "loras", "steps", "attention", "sla", "look", "lens")
 
 
 def normalize_loras(value, where: str) -> list[dict]:
@@ -1911,10 +1913,12 @@ def series_profiles(series_cfg: dict) -> dict[str, dict]:
             prof["steps"] = p["steps"]
         if p.get("loras") is not None:
             prof["loras"] = normalize_loras(p["loras"], where)
-        if p.get("sla") is not None:
-            if p["sla"] not in ("on", "off"):
-                raise ValueError(f"{where}: sla must be on or off")
-            prof["sla"] = p["sla"]
+        if p.get("sla") is not None and p["sla"] not in ir.SLA_WAS:
+            raise ValueError(f"{where}: sla must be on or off")
+        if p.get("attention") is not None and p["attention"] not in ir.ATTENTIONS:
+            raise ValueError(f"{where}: attention must be one of {', '.join(ir.ATTENTIONS)}")
+        if ir.attention_of(p):
+            prof["attention"] = ir.attention_of(p)
         # look and lens reach the prompt, not the render (core.story, via
         # series_config.profile_styles, which checks them)
         out[name] = prof

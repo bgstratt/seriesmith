@@ -67,7 +67,7 @@ def _overrides(d: dict | None = None) -> dict:
 def _put_choice(d: dict, node) -> None:
     """`target`, `profile`, `first` and `last` (and a shot's `continuous`,
     `overlap` and legacy notes), only when set (see the module docstring)."""
-    for k in ("target", "profile", "first", "last", "sla", "lens", "look"):
+    for k in ("target", "profile", "first", "last", "attention", "lens", "look"):
         if getattr(node, k, None):
             d[k] = getattr(node, k)
     for k in ("overlap", "legacy"):
@@ -82,6 +82,19 @@ def _put_choice(d: dict, node) -> None:
 # `none` on a shot breaks a sequence's chain.
 CONTINUOUS = ("first", "latent", "multishot")
 CHAINS = ("first", "latent")         # the modes that render onto the previous take
+
+
+# how H3 attends (docs/SPARSE_ATTENTION.md): the target's own graph, ComfyUI's Spark; every
+# token to every token; the same through ComfyUI's comfy kitchen backend; and H3SLAAttention,
+# what the graphs had before Spark (ComfyUI-PlagueKind-Nodes)
+ATTENTIONS = ("spark", "full", "full_fast", "sla")
+# `sla: on | off`, what `attention:` was before it had more than two
+SLA_WAS = {"on": "spark", "off": "full"}
+
+
+def attention_of(d: dict) -> str | None:
+    """A shot's, sequence's, profile's or series' `attention`, or the one its older `sla` means."""
+    return d.get("attention") or SLA_WAS.get(str(d.get("sla") or "").lower())
 
 
 @dataclass
@@ -128,7 +141,7 @@ class Shot:
     first: str | None = None         # `first:`: a keyframe method or an image path
     last: str | None = None
     continuous: str | None = None    # `continuous:` on the shot: first | latent | none
-    sla: str | None = None           # `sla:`: on | off, the model's sparse attention
+    attention: str | None = None     # `attention:`: spark | full | full_fast | sla
     lens: str | None = None          # `lens:` (its own, its profile's, its sequence's); the action opens with it
     look: str | None = None          # its profile's look words; the action opens with them
     overlap: int | None = None       # `overlap:`: frames of the previous clip a latent holds
@@ -202,7 +215,7 @@ class Shot:
                    source=dict(d.get("source", {})), unparsed=dict(d.get("unparsed", {})),
                    target=d.get("target"), profile=d.get("profile"),
                    first=d.get("first"), last=d.get("last"),
-                   continuous=d.get("continuous"), overlap=d.get("overlap"), sla=d.get("sla"),
+                   continuous=d.get("continuous"), overlap=d.get("overlap"), attention=attention_of(d),
                    lens=d.get("lens"), look=d.get("look"), legacy=list(d.get("legacy") or []),
                    cold_open=d.get("cold_open"), views=dict(d.get("views") or {}))
 
@@ -222,7 +235,7 @@ class Sequence:
     profile: str | None = None
     first: str | None = None         # the default `first:` / `last:` of its shots
     last: str | None = None
-    sla: str | None = None           # its shots' default `sla:`
+    attention: str | None = None     # its shots' default `attention:`
     lens: str | None = None          # its shots' default `lens:`
     overlap: int | None = None       # its shots' default `overlap:`
     legacy: list = field(default_factory=list)
@@ -269,7 +282,7 @@ class Sequence:
                    unparsed=dict(d.get("unparsed", {})),
                    target=d.get("target"), profile=d.get("profile"),
                    first=d.get("first"), last=d.get("last"), overlap=d.get("overlap"),
-                   sla=d.get("sla"), lens=d.get("lens"), legacy=list(d.get("legacy") or []),
+                   attention=attention_of(d), lens=d.get("lens"), legacy=list(d.get("legacy") or []),
                    cold_open=bool(d.get("cold_open")))
 
 

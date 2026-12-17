@@ -492,7 +492,7 @@ function RedoBody({ d, shot, openPass, parent }: { d: ShotDetail; shot: string; 
               {f.size && <span className="h3-small h3-muted">this take only</span>}
               {Object.keys(profiles).length > 0 && (
                 <select className="h3-in" value={profile} onChange={(e) => applyProfile(e.target.value)}
-                  title="Apply a profile of the series config to this take: its model, steps and LoRAs, and its look words and lens at the start of the prompt (sla: off is the script's to set)">
+                  title="Apply a profile of the series config to this take: its model, steps and LoRAs, and its look words and lens at the start of the prompt (attention: is the script's to set)">
                   <option value="">Profile…</option>
                   {Object.keys(profiles).map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>

@@ -792,9 +792,9 @@ prompt with its look words and lens, as `profile:` would in the script. It chang
 only (tick **Save these as the shot's override** to keep the model settings); to give a shot
 or a sequence the profile for good, set it in the shot form or write `profile:` in the script.
 Series settings' **Profiles** section makes and edits them: each has its look words, a lens,
-the video model, steps, sla off, and LoRAs. Or start from a shot you've set up the way you
+the video model, steps, attention (H3's: Spark, full, or a faster full), and LoRAs. Or start from a shot you've set up the way you
 like: the shot form's **Save as profile…** (beside its Profile) keeps that shot's lens, video
-model, model file, LoRAs, steps and `sla:` as a profile under the name you give, saves the
+model, model file, LoRAs, steps and `attention:` as a profile under the name you give, saves the
 series config, and puts the shot on it (its own lines for those go, or they'd still win); Save
 the shot to keep that. Other shots and sequences then take it with `profile:`.
 
@@ -1073,13 +1073,14 @@ script call for is listed here.
   has buttons instead.
 - **Expand the prompt** (it shows the series config's wording) to edit it, change the
   model, add LoRAs, or change the seed and steps. Settings above the views are shared by
-  all four; the prompt is per view.
+  all five; the prompt is per view.
 
 ### Making references
 
 - **Generate** makes candidates. The view selector and the count beside it decide which
-  view and how many, each with its own seed — **you do not have to redo all four views.**
-  If only the back view is wrong, regenerate the back view.
+  view and how many, each with its own seed — **you do not have to redo all five views.**
+  If only the back view is wrong, regenerate the back view. **All five views** makes the
+  three-quarter, waist up, face, side and back on one seed.
 - **Import…** takes an image from the machine `seriesmith serve` runs on, and you can drag a file onto a slot
   or use Upload. Hand-made and externally generated references are the expected case; the
   generators are the fallback.
@@ -1132,6 +1133,9 @@ script call for is listed here.
   all picked, the series config names the pictures separately and each shot sends the one its
   size asks for: three-quarter for a wide, waist up for a medium, the face for a close shot. **Picture**
   in the shot form (the script's `view:`) sends another one, the side and the back included.
+  These pictures are trimmed as you pick them: the empty wall beside the figure is cut away (never
+  the figure, nor the top or bottom), so a model draws them larger. The candidate keeps the whole
+  picture.
 - **A crop** (a place that is one part of another's plate, closer: its row says "↳ left of
   vending_alcove_night, 1.6×") gets its picture by itself, the part cut and stretched. **Upscale**
   on its row queues that part through an upscale model (4x-UltraSharp, else RealESRGAN) on this
@@ -1149,8 +1153,8 @@ script call for is listed here.
 - A character's sheet is stitched automatically once all four views are picked — or you
   supply a finished one, below.
 - **A view's settings vs the character's.** Seed, model, LoRAs and steps set on a character's
-  row are shared by all four views; open a view and its editor says which of the values on
-  show it inherited ("Its steps come from Ada and are shared by all four views"). Change one
+  row are shared by all five views; open a view and its editor says which of the values on
+  show it inherited ("Its steps come from Ada and are shared by all five views"). Change one
   there and it becomes that view's own; **Remove this view's own settings** drops only those
   and leaves the character's. A view's prompt has the series config's wording behind it, so
   **Diff** shows what you changed and **Series config** puts it back.

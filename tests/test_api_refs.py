@@ -66,13 +66,13 @@ class RefsApiTest(ApiTest):
     def test_generate_character(self):
         data = self.gen("subject:ada", view=None)
         self.assertEqual(data["errors"], [])
-        self.assertEqual([q["view"] for q in data["queued"]], R.VIEW_TAGS)
+        self.assertEqual([q["view"] for q in data["queued"]], [R.MEDIUM_VIEW, *R.VIEW_TAGS])
         self.assertEqual({q["seed"] for q in data["queued"]}, {str(R.seed_for("ada"))})
         self.assertEqual([e for e in self.events_of("seriesmith.ref") if e["status"] == "queued"],
                          [{"ep": self.ep, "ref": "subject:ada", "view": v, "take": 1,
-                           "status": "queued"} for v in R.VIEW_TAGS])
+                           "status": "queued"} for v in [R.MEDIUM_VIEW, *R.VIEW_TAGS]])
         self.assertEqual({e["view"] for e in self.events_of("seriesmith.ref") if e["status"] == "ok"},
-                         set(R.VIEW_TAGS))               # each ended, on the queue
+                         set(R.CHARACTER_VIEWS))               # each ended, on the queue
         self.assertEqual({d["ep"] for d in self.events_of("seriesmith.episode")}, {self.ep})
         views = self.refs()["subject:ada"]["views"]
         t = views[0]["takes"][0]

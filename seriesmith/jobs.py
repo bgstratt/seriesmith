@@ -1554,13 +1554,13 @@ def own_backend(target: "TG.Target") -> str:
 
 
 _SCRIPT_TARGETS: dict = {}
-_SCRIPT_SLA: dict = {}
+_SCRIPT_ATTENTION: dict = {}
 
 
-def script_sla(root: str) -> dict[str, str | None]:
-    """{shot id: "on" | "off" | None}: a shot's `sla:` (the model's sparse
-    attention), from its line, its profile, its sequence's line or profile,
-    else the series config's `series.sla`. {} when the story can't be read.
+def script_attention(root: str) -> dict[str, str | None]:
+    """{shot id: "spark" | "full" | ... | None}: a shot's `attention:`
+    (ir.ATTENTIONS), from its line, its profile, its sequence's line or profile,
+    else the series config's `series.attention`. {} when the story can't be read.
     Cached per file version, as script_targets."""
     sj = os.path.join(root, "shotlist", "shots.json")
     cfg_path = P.series_config_path(root)
@@ -1569,8 +1569,8 @@ def script_sla(root: str) -> dict[str, str | None]:
                os.stat(cfg_path).st_mtime_ns if cfg_path else None)
     except OSError:
         return {}
-    if key in _SCRIPT_SLA:
-        return _SCRIPT_SLA[key]
+    if key in _SCRIPT_ATTENTION:
+        return _SCRIPT_ATTENTION[key]
     out: dict = {}
     try:
         from seriesmith.core import ir
@@ -1578,22 +1578,22 @@ def script_sla(root: str) -> dict[str, str | None]:
             story = ir.Episode.loads(fh.read())
         cfg = (T.read_json(cfg_path) or {}) if cfg_path else {}
         profiles = TG.series_profiles(cfg)
-        default = (cfg.get("series") or {}).get("sla")
+        default = ir.attention_of(cfg.get("series") or {})
         for sq in story.sequences:
-            seq = {"id": sq.id, "profile": sq.profile, "sla": sq.sla}
+            seq = {"id": sq.id, "profile": sq.profile, "attention": sq.attention}
             for s in sq.shots:
-                shot = {"id": s.id, "profile": s.profile, "sla": s.sla}
-                out[s.id] = TG.layered(TG.render_layers(cfg, seq, shot, profiles), "sla", default)
+                shot = {"id": s.id, "profile": s.profile, "attention": s.attention}
+                out[s.id] = TG.layered(TG.render_layers(cfg, seq, shot, profiles), "attention", default)
     except Exception:
         out = {}
-    _SCRIPT_SLA.clear()
-    _SCRIPT_SLA[key] = out
+    _SCRIPT_ATTENTION.clear()
+    _SCRIPT_ATTENTION[key] = out
     return out
 
 
-def shot_sla(job: "Job") -> str | None:
-    """The job's shot's `sla:` (script_sla), or None: the target's own."""
-    return script_sla(job.root).get(job.id)
+def shot_attention(job: "Job") -> str | None:
+    """The job's shot's `attention:` (script_attention), or None: the target's own."""
+    return script_attention(job.root).get(job.id)
 
 
 
@@ -2018,7 +2018,15 @@ def retarget(root: str, pass_: str, doc: dict, shot: dict, target_id: str,
         return hit
     try:
         new = TG.load_target(target_id, "video", root=root)
-        story, series_cfg = episode_story(root)
+        # read once for all the shots asked about: an episode's status asks for each
+        read = ("episode_story", root)
+        if cache is None or read not in cache:
+            got = episode_story(root)
+            if cache is not None:
+                cache[read] = got
+        else:
+            got = cache[read]
+        story, series_cfg = got
         if not any(s.id == shot["id"] for s in story.shots()):
             raise ValueError(f"{shot['id']} is not in shots.json (rebuild the episode)")
         now, _ = shotlist_target(doc).compile_episode(story, series_cfg, pass_,
@@ -2772,6 +2780,34 @@ def bypass_nodes(g: dict, bypass: dict[str, str]) -> list[str]:
     return gone
 
 
+# `attention:` by the node that takes the sparse one's place, the model going through it
+ATTENTION_NODES = {
+    "full_fast": ("ModelAttentionBackend", {"attention": "comfy kitchen attention"}),
+    "sla": ("H3SLAAttention", {"sparsity_ratio": 0.85, "block_size": "64", "min_seq_len": 8192,
+                               "dense_last_steps": 0, "protect_audio": True, "enabled": True}),
+}
+ATTENTION_NOTES = {
+    "full": "full attention (attention: full): closest to the model's own picture, much slower",
+    "full_fast": "full attention on comfy kitchen (attention: full_fast): slower than Spark",
+    "sla": "SLA attention (attention: sla), from ComfyUI-PlagueKind-Nodes",
+}
+
+
+def set_attention(g: dict, bypass: dict[str, str], how: str | None) -> None:
+    """The graph's sparse attention as a shot's `attention:` says (ir.ATTENTIONS). `bypass` is
+    the target's: the sparse attention's class, and the input its output passes through. None
+    and "spark" leave the graph as the target has it."""
+    if how == "full":
+        bypass_nodes(g, bypass)
+    elif how in ATTENTION_NODES:
+        ctype, inputs = ATTENTION_NODES[how]
+        for v in g.values():
+            via = bypass.get(v.get("class_type") or "")
+            if via and via in (v.get("inputs") or {}):
+                v["inputs"] = {"model": v["inputs"][via], **inputs}
+                v["class_type"] = ctype
+
+
 def upstream_node(g: dict, start: str, ctype: str) -> str | None:
     """The nearest node of class `ctype` that `start` depends on (breadth first
     through its links), or None."""
@@ -2874,10 +2910,9 @@ def graph_for(base: dict, job: Job, take: T.Take, *, panel_mode: str | None = No
             del g[k]
     if t.supports("patch_graph"):
         t.patch_graph(g, job, dict(job.inputs if inputs is None else inputs))
-    if b.bypass and shot_sla(job) == "off":
-        # `sla: off` (a shot, its sequence, a profile, the series): what the target can do
-        # without (H3's sparse attention) left out: smoother, slower
-        bypass_nodes(g, dict(b.bypass))
+    if b.bypass:
+        # `attention:` on a shot, its sequence, a profile or the series
+        set_attention(g, dict(b.bypass), shot_attention(job))
     if job.continuity:
         continuity_frame(g, job, take, dict(job.inputs if inputs is None else inputs))
     if (job.recompiled or job.shot).get("hold"):
@@ -3372,8 +3407,9 @@ def resolve_models(job: Job, listing=None, resolve=DEFAULT, cache=DEFAULT,
     if not job.runs:
         return {}
     b = job_target(job).binding
-    note = f"{', '.join(sorted(b.bypass))} left out (sla: off): smoother, slower"
-    if b.bypass and shot_sla(job) == "off" and note not in job.notes:
+    how = shot_attention(job) if b.bypass else None
+    note = ATTENTION_NOTES.get(how or "", "")
+    if note and note not in job.notes:
         job.notes.append(note)
     if listing is None:
         # nothing to check files against: nothing is resolved, unless the turbo

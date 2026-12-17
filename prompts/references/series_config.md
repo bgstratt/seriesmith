@@ -187,7 +187,7 @@ and pick one with `profile:` under a `#` sequence header or on a `##` shot:
 ```
 
 - Every key is optional: `target`, `model`, `loras` (a list of LoRA names; `name:0.6`
-  sets a strength, `"none"` means no LoRA), `steps`, `sla`, and two that change the
+  sets a strength, `"none"` means no LoRA), `steps`, `attention`, and two that change the
   picture rather than the render: `look`, words added to the series look for these shots,
   and `lens`, a `lens:` value. Each shot's prompt opens with them (the look words, then the
   lens), so every model reads them. A shot's own `lens:` line still wins over its profile's.
@@ -213,12 +213,12 @@ and pick one with `profile:` under a `#` sequence header or on a `##` shot:
 - **The full model for the shots that need it.** H3's 8-step turbo is fast but weak on big
   camera moves (a pull out, a pan, a tilt from the rooftops), which it leaves faint or
   flickering. A profile with no LoRA renders those on the full model instead, H3's base
-  preset (20 steps, `res_multistep`), about twice as slow; add `"sla": "off"` for the
+  preset (20 steps, `res_multistep`), about twice as slow; add `"attention": "full"` for the
   smoothest frames, slower again:
 
   ```json
   "profiles": { "full": { "loras": ["none"] },
-                "full_smooth": { "loras": ["none"], "sla": "off" } }
+                "full_smooth": { "loras": ["none"], "attention": "full" } }
   ```
 
   then `profile: full` on the shots with a big move (or `lora: none` on one shot, or
