@@ -44,7 +44,7 @@ export function Thumb({ ep, pic, name, size = 24, round = false }: {
       ...box, backgroundImage: `url("${url}")`, backgroundRepeat: "no-repeat",
       // the face: the sheet's last quarter, filling the box from its top
       backgroundSize: pic!.face ? "400% auto" : "cover",
-      backgroundPosition: pic!.face ? "100% 25%" : "center",
+      backgroundPosition: pic!.face ? "100% 25%" : "center top",
     }}>
       <img src={url} alt="" style={{ display: "none" }} onError={() => setBroken(true)} />
     </span>

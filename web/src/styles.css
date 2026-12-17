@@ -453,7 +453,8 @@
 .h3-ref-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px; cursor: pointer; min-width: 0; }
 .h3-ref-row:hover { background: var(--h3-hover); }
 .h3-ref.h3-open > .h3-ref-row { background: color-mix(in srgb, var(--h3-accent) 12%, transparent); }
-.h3-refthumb { background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; color: var(--h3-muted); }
+/* from the top: a tall narrow picture of a person keeps its head */
+.h3-refthumb { background-size: cover; background-position: center top; display: flex; align-items: center; justify-content: center; color: var(--h3-muted); }
 .h3-refthumb.h3-missing { outline: 1px dashed var(--h3-failed); outline-offset: -1px; color: var(--h3-failed); font-size: 10px; }
 .h3-ref-detail { padding: 4px 8px 8px 22px; display: flex; flex-direction: column; gap: 6px; }
 .h3-views { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
@@ -465,7 +466,7 @@
 .h3-cand-single { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
 .h3-cand-single.h3-cand-wide { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .h3-cand { display: flex; flex-direction: column; gap: 1px; cursor: pointer; border-radius: 4px; }
-.h3-cand-img { width: 100%; aspect-ratio: 1; height: auto; border: 2px solid transparent; }
+.h3-cand-img { width: 100%; aspect-ratio: 1; height: auto; background-position: center top; border: 2px solid transparent; }
 .h3-cand.h3-live .h3-cand-img { border-color: var(--h3-ok); }
 .h3-cand.h3-sel .h3-cand-img { border-color: var(--h3-accent); }
 .h3-cand-live {
@@ -1283,7 +1284,7 @@
 .sm-job-row { gap: 10px; }
 .sm-job-thumb {
   width: 64px; height: 36px; border-radius: 6px; flex: none; background-color: var(--h3-bg3); background-size: cover;
-  background-position: center; display: flex; align-items: center; justify-content: center; font-size: 10.5px; color: var(--h3-muted);
+  background-position: center top; display: flex; align-items: center; justify-content: center; font-size: 10.5px; color: var(--h3-muted);
 }
 .sm-job-thumb.sm-job-link { cursor: pointer; }
 .sm-job-thumb.sm-job-link:hover { outline: 2px solid var(--h3-primary); }

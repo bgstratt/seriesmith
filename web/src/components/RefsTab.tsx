@@ -314,7 +314,7 @@ function faceOf(ep: string, r: Ref): { style: CSSProperties; what: string } | nu
   // one whole picture of them (`sheet_panels: 1`): that, not a crop of it
   if (r.panels === 1 && !r.panels_conflict && r.exists && r.path && !viewMade(r, "04_face")) {
     return { what: "its picture", style: {
-      backgroundImage: `url("${api().thumbUrl(ep, r.path, 512, r.sha1)}")`, backgroundSize: "cover", backgroundPosition: "center 15%",
+      backgroundImage: `url("${api().thumbUrl(ep, r.path, 512, r.sha1)}")`, backgroundSize: "cover", backgroundPosition: "center top",
     } };
   }
   for (const [tag, what] of [["04_face", "its face"], ["01_threequarter", "its three-quarter view"]] as const) {
@@ -322,7 +322,7 @@ function faceOf(ep: string, r: Ref): { style: CSSProperties; what: string } | nu
     const t = v?.picked != null ? v.takes.find((x) => x.take === v.picked) : undefined;
     const file = (t ? takeFile(t) : null) ?? (v?.file?.exists ? v.file.path : null);
     if (file) {
-      return { what, style: { backgroundImage: `url("${api().thumbUrl(ep, file, 512)}")`, backgroundSize: "cover", backgroundPosition: "center 20%" } };
+      return { what, style: { backgroundImage: `url("${api().thumbUrl(ep, file, 512)}")`, backgroundSize: "cover", backgroundPosition: "center top" } };
     }
   }
   if (r.exists && r.path) {
