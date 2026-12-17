@@ -56,6 +56,7 @@ from typing import Callable
 
 # folder in custom_nodes -> its repo and the classes that say it is loaded
 PACKS: dict[str, dict] = {
+    # no target uses it since Spark (docs/SPARSE_ATTENTION.md): a workflow saved before may
     "ComfyUI-PlagueKind-Nodes": {
         "repo": "https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes",
         "classes": ["H3SLAAttention"]},
@@ -521,11 +522,6 @@ def catalog() -> list[Feature]:
         target_feature("pictures.qwen_rapid_aio", "pictures", "qwen_rapid_aio", "Qwen-Image-Edit Rapid AIO",
                        "A 4-step all-in-one edit checkpoint, up to three reference pictures (relights and "
                        "turns too)."),
-        Feature("h3.sparse_attention", "h3", "H3 sparse attention",
-                "ComfyUI-PlagueKind-Nodes: the sparse attention of H3 Singularity, Pika H3 Flex and the H3 "
-                "still. They render without it (degraded). The location tours need it. H3 Ref2VA, "
-                "FL2VA and Hybrid use ComfyUI's own instead.",
-                [_pack("ComfyUI-PlagueKind-Nodes")], restart=True),
         Feature("h3.vae_mt", "h3", "H3 MT video VAE (int8)",
                 "Optional, for every H3 model: lovartai's fine-tune of H3's video decoder, in Kijai's "
                 "int8. Used instead of the stock VAE once it's installed, for renders, upscales and "

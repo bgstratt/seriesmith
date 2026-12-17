@@ -84,7 +84,6 @@ uses it.
 
 | Pack | Provides | Used by |
 |---|---|---|
-| [ComfyUI-PlagueKind-Nodes](https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes) | `H3SLAAttention` (sparse attention) | `h3_singularity`, `pika_h3_flex` and `minimax_h3_still`. Without the pack they render with the node spliced out, show as **degraded**, and the take notes it. The location tours (`seriesmith/workflows/h3_tour.json`) still need it |
 | [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo) | `LTXVAudioOnlyModel`, `LTXVAudioOnlyEmptyVideoLatent`; `LTXICLoRALoaderModelOnly`, `LTXAddVideoICLoRAGuide` | `ltx2_voice` (the default voice target); `ltx2` only for reference sheets |
 | [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo), as above | `GuiderParameters`, `MultimodalGuider`, `LTXVSetAudioVideoMaskByTime` | `ltx23_foley` (a shot's effects on LTX-2.3 Foley) |
 | [ComfyUI-MMAudio](https://github.com/kijai/ComfyUI-MMAudio) | `MMAudioModelLoader`, `MMAudioFeatureUtilsLoader`, `MMAudioSampler` | `mmaudio_ambience` (a place's bed; its weights are non-commercial, CC BY-NC 4.0: the default is `sa3_sfx_ambience`, ComfyUI's own nodes) |
@@ -370,7 +369,7 @@ Two targets bend the order slightly:
   would be somebody's experiment. The running ComfyUI's saved copy still wins.
 
 The editor's location **tour** isn't a target: it runs `seriesmith/workflows/h3_tour.json` (H3 FL2VA
-from the plate) from the repo, and needs H3 FL2VA's models and the PlagueKind pack.
+from the plate) from the repo, and needs H3 FL2VA's models.
 
 `seriesmith render <episode> --only sh010 --dry-run` writes the graph a shot would send,
 running nothing; `seriesmith targets` asks the running ComfyUI whether it knows every node

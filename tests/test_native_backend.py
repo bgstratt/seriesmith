@@ -291,9 +291,17 @@ class NativeBackendTest(unittest.TestCase):
 
 class BypassTest(unittest.TestCase):
     def test_the_h3_targets_can_do_without_sparse_attention(self):
+        # SLA too: a workflow saved before Spark, a job queued before it
         self.assertEqual(TG.bypassable().get("H3SLAAttention"), "model")
-        t = TG.load_target("minimax_h3_ref2va", "video")
-        self.assertEqual(E.target_nodes(t)["BlockSparseAttention"]["tier"], "optional")
+        for kind, tid in (("video", "minimax_h3_ref2va"), ("video", "minimax_h3_fl2va"),
+                          ("video", "h3_hybrid"), ("video", "h3_singularity"),
+                          ("video", "h3_singularity_fl2va"), ("video", "pika_h3_flex"),
+                          ("video", "pika_h3_flex_fl2va"), ("image", "minimax_h3_still")):
+            with self.subTest(target=tid):
+                t = TG.load_target(tid, kind)
+                nodes = E.target_nodes(t)
+                self.assertEqual(nodes["BlockSparseAttention"]["tier"], "optional")
+                self.assertNotIn("H3SLAAttention", nodes)
 
     def test_every_consumer_reads_the_passed_through_input(self):
         g = {"1": {"class_type": "A", "inputs": {}},

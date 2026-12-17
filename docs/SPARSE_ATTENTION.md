@@ -6,7 +6,8 @@ about 143,000 tokens and full attention is too slow for an episode.
 
 ## Decision
 
-H3 Ref2VA, FL2VA and Hybrid use ComfyUI's own node, `BlockSparseAttention`, with `selection:
+Every H3 model (Ref2VA, FL2VA, Hybrid, Singularity, Pika H3 Flex, the H3 still) and the
+location tours use ComfyUI's own node, `BlockSparseAttention`, with `selection:
 spark-attn`, 20% kept, every step, conditioning rows exact (`exact_kv_and_rows`). Every
 option is written out in the workflow, so a ComfyUI update can't change them.
 
@@ -40,6 +41,23 @@ in both, so it isn't the attention.
 Veda's predictor is for 1344x768 and the 8-step turbo LoRA; 2560x1440 at 20 steps is
 outside what it was trained on, and with 20% kept it is slower than Spark and further from full.
 
+## The other H3 graphs
+
+The same seed with the old attention and with Spark, two scenes each (the dark carved wall,
+the sky over the sea), 5.17 s at 1344x768 at each model's own steps and LoRA:
+
+| Graph | Before | Spark | Picture |
+|---|---|---|---|
+| Singularity | SLA, 74 s | 91 s | SLA drew strings of red specks in the sky; Spark clean |
+| Pika H3 Flex | SLA, 60 s | 72 s | both clean, close to each other |
+| Singularity FL2VA, a first frame | full, 123 s | 55 s | nearly the same picture |
+| Pika H3 Flex FL2VA, a first frame | full, 96 s | 45 s | nearly the same picture |
+| H3 still, 2048x1152 | SLA, 17 s | 19 s | both clean |
+| Location tour, 8 steps | SLA, 56 s | 62 s | both clean; on one seed of two, Spark pushed in and left out the pan asked for after it |
+
+No target needs ComfyUI-PlagueKind-Nodes now. Its node is still taken out of a graph where
+ComfyUI hasn't it (`targets.RETIRED_BYPASS`): a workflow saved before this has it.
+
 ## A workflow saved in ComfyUI
 
 A copy of a target's workflow saved in ComfyUI wins over the repo's, so one saved before this
@@ -55,7 +73,6 @@ node isn't there at all.
 
 ## Open
 
-- [ ] Singularity, Pika H3 Flex, the H3 still and the location tours still use SLA.
 - [ ] Spark with the turbo LoRAs (the proxy pass): clean on one 832x480, 4-step
       proxy, 26 to 32 s against SLA's 19.
 - [ ] `sla: off` runs PyTorch's attention (46.8 min for a 5.17 s shot); ComfyUI's

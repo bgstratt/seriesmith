@@ -339,7 +339,7 @@ class Binding:
     inputs), so a stock workflow ending in CreateVideo/SaveVideo can feed
     H3SaveShot. `prune` drops every node the saver doesn't depend on.
     `bypass_if_missing` maps a node class a job can do without to the input
-    its output passes through ({"H3SLAAttention": "model"}): a ComfyUI that
+    its output passes through ({"BlockSparseAttention": "model"}): a ComfyUI that
     hasn't the class runs the graph with the node spliced out
     (jobs.bypass_nodes) and the target is degraded, not not-ready."""
     workflow: str                       # the repo copy (absolute path), or ""
@@ -1590,10 +1590,17 @@ def shadowed_custom(root: str) -> list[str]:
     return [f for k, n, f in custom_folders(root) if (k, n) in repo_ids]
 
 
+# what a shipped graph once held and can do without, still in a workflow saved in ComfyUI or
+# a job queued before the target changed: H3's sparse attention before Spark
+# (docs/SPARSE_ATTENTION.md)
+RETIRED_BYPASS = {"H3SLAAttention": "model"}
+
+
 def bypassable() -> dict[str, str]:
     """Every node class some target can do without, and the input its output
-    passes through when it's spliced out (bindings' `bypass_if_missing`)."""
-    out: dict[str, str] = {}
+    passes through when it's spliced out (bindings' `bypass_if_missing`, and
+    RETIRED_BYPASS)."""
+    out: dict[str, str] = dict(RETIRED_BYPASS)
     for t in list_targets():
         for ctype, via in t.binding.bypass.items():
             out.setdefault(ctype, via)

@@ -65,8 +65,7 @@ string and arguments), with an mp4 or png back.
 
 Comfy Cloud runs ComfyUI's nodes and the packs Comfy installed there, not
 seriesmith's (its /api/object_info lists them: 2026-10-18, 3795 classes, the
-core MiniMax H3 and SeedVR2 nodes among them, neither seriesmith's pack nor
-PlagueKind's). So a render sent there is made of Cloud's own nodes
+core MiniMax H3 and SeedVR2 nodes among them, not seriesmith's pack). So a render sent there is made of Cloud's own nodes
 (`seriesmith/cloud.py`). The loader's decisions (size, length, which panels of
 which sheet, the voice slices, prompt, seed, steps) live in
 `comfy_nodes/shotplan.py`, standard library only, which the loader node and
@@ -123,7 +122,7 @@ proxy and the v2 API) hand back a saved latent as an output like any picture
 to be confirmed.
 
 A node a target can do without (binding `bypass_if_missing`, e.g. H3's
-`H3SLAAttention` from a third-party pack) is spliced out by the local backend
+`BlockSparseAttention`) is spliced out by the local backend
 where ComfyUI hasn't it (or has it without the method the graph names: Spark before 0.48), the take noting it, and readiness calls the target
 degraded rather than not ready: a render needs no pack beyond core ComfyUI and
 seriesmith's own.

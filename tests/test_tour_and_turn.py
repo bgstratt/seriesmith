@@ -133,7 +133,7 @@ class TourTest(Base):
         self.assertEqual((by["BasicScheduler"]["steps"], by["KSamplerSelect"]["sampler_name"]),
                          (20, "res_multistep"))
         unet = next(k for k, v in g.items() if v["class_type"] == "UNETLoader")
-        self.assertEqual(by["H3SLAAttention"]["model"], [unet, 0])     # rewired past the LoRA
+        self.assertEqual(by["BlockSparseAttention"]["model"], [unet, 0])     # rewired past the LoRA
         self.assertEqual(side["steps"], 20)
         self.s.series_cfg["refs"]["tour_steps"] = 8                    # the turbo's own: kept
         ((side, g),) = TOUR.plan_tours(self.s, ref, "The camera turns left and holds", None, 5)

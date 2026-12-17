@@ -4368,7 +4368,7 @@ workflows, `$COMFYUI_PATH/user/default/workflows`, then the repo's copy — and
   once rendered an episode looks edited because it still holds that episode's
   `project_root` — which is exactly what the first run on this machine reported.
   Node ids and canvas layout never count; adding or removing a node, or changing a widget
-  no param covers (`UNETLoader.weight_dtype`, `H3SLAAttention.sparsity_ratio`) does.
+  no param covers (`UNETLoader.weight_dtype`, `BlockSparseAttention.min_tokens`) does.
 - `error` collects a candidate that couldn't be read; the rest of the answer still applies.
 - At most one request to ComfyUI: the walk stops once the answer can't change. For a caller
   asking about every target (`edit.target_graphs`, the route, `seriesmith targets`), ComfyUI's
@@ -4474,7 +4474,7 @@ nothing said so. That is the case Phase 11 exists to make visible.
 
 ## H3 reference cost, and `ref_image_size` per pass (measured 2026-09-22)
 
-(Measured with `H3SLAAttention`; Ref2VA, FL2VA and Hybrid use Spark since 2026-12-16,
+(Measured with `H3SLAAttention`; every H3 model uses Spark since 2026-12-16,
 docs/SPARSE_ATTENTION.md.) What a shot costs on `minimax_h3_ref2va` is its **sequence length**, and the sparse-attention
 node (`H3SLAAttention`) makes that worse than linear: reference and prompt tokens are
 **pinned** — kept dense while video tokens are sparsified — so a token of conditioning costs
