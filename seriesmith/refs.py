@@ -2558,27 +2558,27 @@ def frame_from_video(s: Series, ref: Ref, view: str | None, video: str, seconds,
 # edit model (from the view the frame went into): the same person, turned.
 VIEW_FROM = {
     "01_threequarter": "Show this same character in a three-quarter view from the front left, "
-                       "the whole figure standing, on a plain light grey background.",
+                       "the whole figure standing, on a plain white background.",
     "02_side": "Show this same character from the left side, in profile, the whole figure "
-               "standing, on a plain light grey background.",
+               "standing, on a plain white background.",
     "03_back": "Show this same character from behind, the whole figure standing, on a plain "
-               "light grey background.",
+               "white background.",
     # "nothing in their hands": Ada's face view, drawn from a cut-out holding
     # a fishing pole, had the pole across it (Second Light, 2026-10-11)
     "04_face": "Show a close-up of this same character's face, looking straight at us, on a "
-               "plain light grey background, nothing in their hands and nothing in front of "
+               "plain white background, nothing in their hands and nothing in front of "
                "their face.",
     MEDIUM_VIEW: "Show this same character from the waist up in a three-quarter view from the front "
                  "left, their head near the top of the frame and their waist at its bottom edge, on "
-                 "a plain light grey background.",
+                 "a plain white background.",
 }
-KEEP_SAME = (" Replace the entire background with flat, plain, even light grey: nothing else "
-             "at all. Keep their face, hair, build, clothes and colours exactly the same, in the "
+KEEP_SAME = (" Replace the entire background with flat, plain, evenly lit white: nothing else "
+             "at all, no texture and no shadow. Keep their face, hair, build, clothes and colours exactly the same, in the "
              "same style.")
 # the close-up keeps only what it shows: told to keep "build, clothes", the face
 # view was drawn from the whole figure with its shoes in frame
-KEEP_FACE = (" Replace the entire background with flat, plain, even light grey: nothing else "
-             "at all. Framed close on the head and shoulders and cropped at the chest, the head "
+KEEP_FACE = (" Replace the entire background with flat, plain, evenly lit white: nothing else "
+             "at all, no texture and no shadow. Framed close on the head and shoulders and cropped at the chest, the head "
              "filling most of the frame, not the whole figure. Keep their face, hair, the "
              "clothes at their neck and shoulders, and the colours exactly the same, in the "
              "same style.")
@@ -3353,7 +3353,7 @@ VIEW_TURNS = {
     "03_back": "<mva> back view, eye-level shot",
     "04_face": "<mva> front view, eye-level shot close-up",
 }
-_TURN_KEEP = "same face, hair and clothes, same lighting and plain background"
+_TURN_KEEP = "same face, hair and clothes, same lighting and plain white background"
 VIEW_TURNS_PROSE = {
     "01_threequarter": ("Turn the camera around this same character to show them in a three-quarter "
                         "view, turned slightly toward the viewer's left: full body from head to feet, "
@@ -3363,7 +3363,7 @@ VIEW_TURNS_PROSE = {
                 f"relaxed at the sides; {_TURN_KEEP}."),
     "03_back": ("Turn the camera around this same character to show them from directly behind: "
                 "full body from head to feet, standing straight, arms relaxed at the sides, the face "
-                "not visible; same hair and clothes, same lighting and plain background."),
+                "not visible; same hair and clothes, same lighting and plain white background."),
     "04_face": ("Zoom in on this same character's face: a front-on head-and-shoulders close-up, "
                 f"facing the viewer, neutral expression; {_TURN_KEEP}."),
     MEDIUM_VIEW: ("Move the camera closer to this same character, to a portrait from the waist up: "

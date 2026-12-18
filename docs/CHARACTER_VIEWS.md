@@ -57,6 +57,12 @@ A character has up to five pictures, each a file of its own:
   picture left whole where the backdrop isn't plain or the figure fills it. The take keeps the
   whole picture. Tried on 225 untrimmed pictures of The First Oath (2026-12-16): 213 cut, none
   into a figure, its sword, its train or its tail; 12 left whole, animals side on.
+- Every reference picture is asked for on a flat, evenly lit white backdrop with no texture,
+  shadow or vignette (`BACKDROP` in `targets/image/krea2/prompt.py` and in
+  `ideogram_caption.py`; the edit models' view prompts in `refs.py`). It was "neutral", then
+  light grey: The First Oath's came back as a grey paper sweep with its own texture and falloff,
+  and H3 drew it into the shot behind the figures, worst in group shots (2026-12-17). A picture
+  made before keeps its backdrop until it's made again.
 - A character with only a strip renders as before, a panel cut from it, so a show made before
   this keeps working. Converting a show cuts and trims its strips into `full`, `close` and
   `back`; `medium` is made from `full` and `close` on an edit model.

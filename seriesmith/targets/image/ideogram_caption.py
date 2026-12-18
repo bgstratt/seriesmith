@@ -35,7 +35,8 @@ WRITER = "ideogram_json"
 
 # A reference picture's backdrop, said as a colour: "a plain flat neutral background" came back as a
 # transparency checkerboard behind two of a character's four views (tried 2026-12-09).
-BACKDROP = "A solid, evenly lit light-grey backdrop filling the whole frame."
+BACKDROP = ("A solid, evenly lit pure white backdrop filling the whole frame, with no texture, "
+            "no shadow and no vignette.")
 
 
 def dumps(caption: dict) -> str:

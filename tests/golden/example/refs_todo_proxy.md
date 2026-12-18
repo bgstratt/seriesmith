@@ -24,14 +24,14 @@ A background plate drawn as a 2D hand-drawn cartoon animation with flat 2D illus
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 5 shot(s): sh010, sh020, sh050, sh060, sh070
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a ten-year-old boy with a rounded afro, a red long-sleeve shirt, dark blue jeans, and white sneakers, drawn with thick confident outlines. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork. Output 4096x1024 or larger.
+A character model sheet on a plain, flat, evenly lit pure white background with no texture, no shadow and no vignette: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a ten-year-old boy with a rounded afro, a red long-sleeve shirt, dark blue jeans, and white sneakers, drawn with thick confident outlines. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork. Output 4096x1024 or larger.
 ```
 
 ## 3. `refs/riley/riley_sheet_4panel.png`
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 7 shot(s): sh020, sh030, sh040, sh050, sh055, sh060, sh070
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. an eight-year-old boy with cornrow braids, an oversized yellow hoodie, baggy grey shorts, and worn high-top sneakers, drawn with thick confident outlines. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork. Output 4096x1024 or larger.
+A character model sheet on a plain, flat, evenly lit pure white background with no texture, no shadow and no vignette: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. an eight-year-old boy with cornrow braids, an oversized yellow hoodie, baggy grey shorts, and worn high-top sneakers, drawn with thick confident outlines. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork. Output 4096x1024 or larger.
 ```
 
 ## 4. `refs/_bg/bedroom.png`
@@ -45,7 +45,7 @@ A background plate drawn as a 2D hand-drawn cartoon animation with flat 2D illus
 **prop reference** · size hint 1024x1024 or larger · blocks 2 shot(s): sh040, sh060
 
 ```
-A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a battered olive-green canvas backpack with two front buckles, a broken zipper pull replaced with a shoelace, and a faded patch on the flap. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork.
+A single clean three-quarter view of one object on its own, resting on a plain flat white surface against a plain, flat, evenly lit pure white background with no texture, no shadow and no vignette, the whole object inside the frame from end to end. a battered olive-green canvas backpack with two front buckles, a broken zipper pull replaced with a shoelace, and a faded patch on the flap. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork.
 ```
 
 ## 6. `refs/_bg/path.png`

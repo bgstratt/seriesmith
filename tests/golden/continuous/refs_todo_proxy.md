@@ -21,12 +21,12 @@ A background plate drawn as a naturalistic live-action drama shot on 35mm film. 
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 2 shot(s): sh010, sh090
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a tall woman in her thirties with short black hair and a green raincoat. Drawn as a naturalistic live-action drama shot on 35mm film. Output 4096x1024 or larger.
+A character model sheet on a plain, flat, evenly lit pure white background with no texture, no shadow and no vignette: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a tall woman in her thirties with short black hair and a green raincoat. Drawn as a naturalistic live-action drama shot on 35mm film. Output 4096x1024 or larger.
 ```
 
 ## 3. `refs/bo/bo_sheet_4panel.png`
 **character sheet** · size hint 4096x1024 or larger (horizontal 4-panel strip) · blocks 4 shot(s): sh040, sh070, sh080, sh090
 
 ```
-A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a stocky man in his forties with a grey beard and a brown work jacket. Drawn as a naturalistic live-action drama shot on 35mm film. Output 4096x1024 or larger.
+A character model sheet on a plain, flat, evenly lit pure white background with no texture, no shadow and no vignette: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a stocky man in his forties with a grey beard and a brown work jacket. Drawn as a naturalistic live-action drama shot on 35mm film. Output 4096x1024 or larger.
 ```
