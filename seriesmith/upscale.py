@@ -46,16 +46,21 @@ import time
 from dataclasses import dataclass, field
 
 from seriesmith.core import fileio as F
+from seriesmith.core.recipes import (  # noqa: F401  (the recipe's checks live in core, for the skill)
+    AUTO, DEFAULT_PIXEL_MODEL, DELIVER, DETAILS, ENCODERS, FITS, MAX_SCALE, PACK, PRECISIONS,
+    QUALITIES, SEEDVR2_DEFAULT, SEEDVR2_MODELS, WINDOW_RANGE, UpscaleError, parse_deliver,
+    seedvr2_file)
+from seriesmith.core.recipes import UPSCALE_FIELDS as RECIPE_FIELDS  # noqa: F401
+from seriesmith.core.recipes import UPSCALE_GLOBAL as RECIPE_GLOBAL  # noqa: F401
+from seriesmith.core.recipes import UPSCALE_METHODS as METHODS  # noqa: F401
+from seriesmith.core.recipes import check_upscale as check_recipe  # noqa: F401
+from seriesmith.core.recipes import check_upscale_fields as check_fields  # noqa: F401
 from seriesmith import jobs as J
 from seriesmith import takes as T
 from seriesmith import targets as TG
 
 PASS = "final"                          # the default pass; a proxy take upscales too
 ROUTES = ("latent", "vae")
-
-
-class UpscaleError(ValueError):
-    pass
 
 
 @dataclass
@@ -187,7 +192,6 @@ def rel(root: str, path: str) -> str:
 
 
 RESAMPLE, SECOND_STAGE, PIXEL_REFINE = "resample", "second_stage", "pixel_refine"
-PACK = "pack"       # a recipe's `upscaler` / `windowing`: the target's fallback node pack, asked for
 
 
 def upscale_spec(target: "TG.Target") -> dict | None:
@@ -240,30 +244,6 @@ def schedule_steps(spec: dict, take_steps: int) -> int:
     return take_steps
 
 
-# delivery sizes by name (`deliver`); any "WxH" is taken too
-DELIVER = {"1080p": (1920, 1080), "1440p": (2560, 1440), "4k": (3840, 2160)}
-FITS = ("crop", "pad")
-
-
-def parse_deliver(v) -> tuple | None:
-    """(W, H) from "1080p" / "1440p" / "4k" / "WxH", None from None or ""."""
-    if v in (None, ""):
-        return None
-    if isinstance(v, (list, tuple)) and len(v) == 2:
-        w, h = v
-    elif str(v).lower() in DELIVER:
-        return DELIVER[str(v).lower()]
-    else:
-        m = re.fullmatch(r"\s*(\d+)\s*[xX×]\s*(\d+)\s*", str(v))
-        if not m:
-            raise UpscaleError(f"deliver {v!r}: it's 1080p, 1440p, 4k or WxH")
-        w, h = m.groups()
-    w, h = int(w), int(h)
-    if w % 2 or h % 2 or not (64 <= w <= 8192 and 64 <= h <= 8192):
-        raise UpscaleError(f"deliver {w}x{h}: both sides even, 64 to 8192")
-    return (w, h)
-
-
 def fit_size(w: int, h: int, W: int, H: int, fit: str = "crop") -> tuple[int, int]:
     """What a w x h frame is scaled to, keeping its aspect, before it is cropped
     (`crop`: it covers W x H) or padded (`pad`: it fits inside) to W x H; even
@@ -274,9 +254,6 @@ def fit_size(w: int, h: int, W: int, H: int, fit: str = "crop") -> tuple[int, in
         return (max(W, 2 * math.ceil(w * s / 2 - 1e-9)), max(H, 2 * math.ceil(h * s / 2 - 1e-9)))
     s = min(W / w, H / h)
     return (min(W, 2 * math.floor(w * s / 2 + 1e-9)), min(H, 2 * math.floor(h * s / 2 + 1e-9)))
-
-
-AUTO = "auto"                           # a recipe's `scale`: the smallest that covers `deliver`
 
 
 def auto_scale(w: int, h: int, deliver: tuple | None, fit: str = "crop", align: int = 32,
@@ -332,15 +309,11 @@ UPSCALE_NODES = ("SeriesmithLoadTakeLatent", "SeriesmithLoadTakeVideo", "Seriesm
                  "VAEEncodeAudio")
 AUDIO_ENCODE = {"class_type": "VAEEncodeAudio", "audio": "audio", "vae": "vae"}
 
-METHODS = ("latent", "pixel", "seedvr2", "ltx")
 PIXEL_NODES = ("SeriesmithLoadTakeVideo", "SeriesmithPixelUpscale", "UpscaleModelLoader", "SeriesmithSaveUpscale")
 
 # SeedVR2 (ByteDance, Apache 2.0), native in ComfyUI core: a one-step video
 # restoration model, any take, no prompt. Its files, as ComfyUI's own templates
 # record them (utility_seedvr2_*_int8_upscale_*.json, properties.models).
-SEEDVR2_MODELS = {"7b": "seedvr2_7b_int8_convrot.safetensors",
-                  "3b": "seedvr2_3b_int8_convrot.safetensors"}
-SEEDVR2_DEFAULT = "7b"
 SEEDVR2_VAE = "seedvr2_ema_vae_fp16.safetensors"
 SEEDVR2_DOWNLOADS = {
     "seedvr2_ema_vae_fp16.safetensors": ("vae", "https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/vae/seedvr2_ema_vae_fp16.safetensors"),
@@ -352,12 +325,6 @@ SEEDVR2_NODES = ("SeriesmithLoadTakeVideo", "ImageScale", "SeedVR2Preprocess", "
                  "SeedVR2TemporalChunk", "SeedVR2Conditioning", "KSampler", "SeedVR2TemporalMerge",
                  "VAEDecodeTiled", "SeedVR2PostProcessing", "SeriesmithFinishUpscale", "SeriesmithSaveUpscale",
                  "UNETLoader", "VAELoader")
-
-
-def seedvr2_file(name: str | None) -> str:
-    """A SeedVR2 model: "7b" / "3b", or a file name as it is."""
-    name = name or SEEDVR2_DEFAULT
-    return SEEDVR2_MODELS.get(name, name)
 
 
 def seedvr2_readiness(object_info: dict | None, want: str | None = None) -> dict:
@@ -475,20 +442,12 @@ def ltx_readiness(object_info: dict | None, want: str | None = None) -> dict:
             "loras": loras, "default": LTX_LORA_DEFAULT}
 
 
-DEFAULT_PIXEL_MODEL = "RealESRGAN_x2.pth"
 # where the Features installer gets the pixel models (ai-forever's copies of
 # xinntao's Real-ESRGAN weights, checked 2026-10-18), into models/upscale_models/
 PIXEL_DOWNLOADS = {
     "RealESRGAN_x2.pth": "https://huggingface.co/ai-forever/Real-ESRGAN/resolve/main/RealESRGAN_x2.pth",
     "RealESRGAN_x4.pth": "https://huggingface.co/ai-forever/Real-ESRGAN/resolve/main/RealESRGAN_x4.pth",
 }
-# auto: the GPU's NVENC when ffmpeg has it (H.264 up to 4096 wide, HEVC above),
-# else x264; nvenc forces it (fails without); x264 forces the CPU encoder
-ENCODERS = ("auto", "nvenc", "x264")
-# the upscale model's precision: fp16 (autocast; about twice as fast) or fp32
-PRECISIONS = ("fp16", "fp32")
-DETAILS = (0, 1, 2)                     # steps earlier than the default start
-MAX_SCALE = 4.0                         # the H3 latent upscaler's limit; the pixel method's too
 
 
 # NVIDIA RTX Video Super Resolution (Comfy-Org's Nvidia_RTX_Nodes_ComfyUI pack,
@@ -754,16 +713,8 @@ def upscale_readiness(target: "TG.Target", object_info: dict | None,
 #
 # and per shot, overrides.json's top-level "upscale": {"sh020": {"detail": 1}}
 # (merged over its target's section). A target key is an id or a glob; the
-# exact id wins, then the longest matching glob.
-
-# the whole master's (one size, one encoding)
-RECIPE_GLOBAL = ("deliver", "fit", "quality", "encoder")
-# a target section's, or a shot's
-RECIPE_FIELDS = ("method", "through", "scale", "detail", "start_step", "vae", "pixel_model",
-                 "seedvr2_model", "ltx_lora", "then", "then_scale", "precision",
-                 "frequency_split", "keep_soft", "grain", "window", "upscaler", "windowing")
-WINDOW_RANGE = (2.0, 30.0)          # a re-sample window, seconds (0: off)
-QUALITIES = ("review", "master")
+# exact id wins, then the longest matching glob. The fields, and what's wrong with a
+# recipe, are core/recipes.py's (the script-writing skill's copy of the build checks them).
 
 
 def master_recipe(root: str) -> dict | None:
@@ -894,87 +845,6 @@ def describe_recipe(fields: dict, recipe: dict | None = None) -> str:
     if g.get("deliver"):
         s += f" → {g['deliver']} ({g.get('fit') or 'crop'})"
     return s
-
-
-def check_recipe(recipe) -> list[str]:
-    """What's wrong with a series config's `upscale.master` ([]: nothing), for
-    the build's warnings. Model files aren't checked here: readiness does that
-    against the running ComfyUI when an upscale is queued."""
-    if recipe is None:
-        return []
-    if not isinstance(recipe, dict):
-        return ["series.json upscale.master is not an object"]
-    out = []
-    known = set(RECIPE_GLOBAL) | {"targets", "finish", "_note"}
-    for k in sorted(set(recipe) - known):
-        out.append(f"series.json upscale.master.{k}: not a recipe field "
-                   f"({', '.join(sorted(known - {'_note'}))})")
-    try:
-        parse_deliver(recipe.get("deliver"))
-    except UpscaleError as e:
-        out.append(f"series.json upscale.master: {e}")
-    if recipe.get("fit", "crop") not in FITS:
-        out.append(f"series.json upscale.master.fit {recipe['fit']!r}: it's crop or pad")
-    if recipe.get("quality", "review") not in QUALITIES:
-        out.append(f"series.json upscale.master.quality {recipe['quality']!r}: it's review or master")
-    if recipe.get("encoder", "auto") not in ENCODERS:
-        out.append(f"series.json upscale.master.encoder {recipe['encoder']!r}: it's "
-                   f"{', '.join(ENCODERS)}")
-    targets = recipe.get("targets")
-    if not isinstance(targets, dict) or not targets:
-        out.append("series.json upscale.master.targets: give at least one target section "
-                   "(an id or a glob such as \"minimax_h3_*\", or \"*\")")
-        targets = {}
-    sections = [(f"targets.{k}", v) for k, v in targets.items()]
-    if "finish" in recipe:
-        sections.append(("finish", recipe["finish"]))
-    for where, sec in sections:
-        if not isinstance(sec, dict):
-            out.append(f"series.json upscale.master.{where} is not an object")
-            continue
-        out += [f"series.json upscale.master.{where}: {m}" for m in check_fields(sec)]
-    return out
-
-
-def check_fields(sec: dict) -> list[str]:
-    """What's wrong with one recipe section or per-shot recipe."""
-    out = []
-    for k in sorted(set(sec) - set(RECIPE_FIELDS) - {"_note"}):
-        out.append(f"{k} is not a recipe field")
-    if sec.get("method", "latent") not in METHODS:
-        out.append(f"method {sec['method']!r}: it's {', '.join(METHODS)}")
-    if sec.get("scale") == AUTO and (sec.get("method", "latent") != "latent" or sec.get("then")):
-        out.append('scale "auto": only for a re-sample alone (method latent, no then)')
-    for k, lo, hi in (("scale", 1, MAX_SCALE), ("then_scale", 1, MAX_SCALE)):  # "auto" above
-        v = sec.get(k)
-        if k == "scale" and v == AUTO:
-            continue
-        if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or not lo < v <= hi):
-            out.append(f"{k} {v!r}: more than {lo:g}, up to {hi:g}")
-    if sec.get("detail") not in (None, *DETAILS):
-        out.append(f"detail {sec['detail']!r}: it's 0, 1 or 2")
-    if sec.get("precision", "fp16") not in PRECISIONS:
-        out.append(f"precision {sec['precision']!r}: it's fp16 or fp32")
-    for k, hi in (("keep_soft", 1.0), ("grain", 0.2)):
-        v = sec.get(k)
-        if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= hi):
-            out.append(f"{k} {v!r}: 0 to {hi:g}")
-    if sec.get("through") is not None and not isinstance(sec["through"], str):
-        out.append(f"through {sec['through']!r}: it's a video model's id")
-    if sec.get("through") and sec.get("method", "latent") != "latent":
-        out.append("through: only for a re-sample (method latent)")
-    if sec.get("then") and sec.get("method", "latent") != "latent":
-        out.append("then: only after a re-sample (method latent)")
-    if sec.get("ltx_lora") is not None and (not isinstance(sec["ltx_lora"], str) or not sec["ltx_lora"]):
-        out.append(f"ltx_lora {sec['ltx_lora']!r}: refine, restore or a LoRA file name")
-    w = sec.get("window")
-    if w is not None and (isinstance(w, bool) or not isinstance(w, (int, float))
-                          or not (w == 0 or WINDOW_RANGE[0] <= w <= WINDOW_RANGE[1])):
-        out.append(f"window {w!r}: 0 (off), or {WINDOW_RANGE[0]:g} to {WINDOW_RANGE[1]:g} seconds")
-    for k in ("upscaler", "windowing"):
-        if sec.get(k) not in (None, PACK):
-            out.append(f"{k} {sec[k]!r}: \"{PACK}\" for the node pack; leave it out for ComfyUI's own")
-    return out
 
 
 def plan_upscale(root: str, take: T.Take, *, encoder: str = "auto", precision: str = "fp16",

@@ -51,34 +51,13 @@ from seriesmith.core.story import (META_KEYS, OS_TOKENS, SIZES, VO_TOKENS,  # no
 
 from seriesmith.targets.video.minimax_h3_ref2va import compile as _h3  # noqa: E402
 from seriesmith.core import fileio as F
+from seriesmith.core import recipes as RC
 
 # Checks for the series config's stage recipes, by block name ("upscale",
-# "post"): each takes the block's `master` and returns warnings. Imported only
-# when a series config has such a recipe. The script-writing skill carries the
-# build without those stages (they need the rest of seriesmith), so there the
-# recipe is passed over with a note rather than failing the whole check.
-NOT_CHECKED = ("series.json {block}.master isn't checked by this copy of the build "
-               "(the skill's); `seriesmith check` checks it")
-
-
-def _check_upscale(recipe) -> list[str]:
-    try:
-        from seriesmith import upscale
-    except ImportError:
-        return [NOT_CHECKED.format(block="upscale")]
-    return upscale.check_recipe(recipe)
-
-
-def _check_post(recipe) -> list[str]:
-    try:
-        from seriesmith import post
-    except ImportError:
-        return [NOT_CHECKED.format(block="post")]
-    return post.check_recipe(recipe)
-
-
+# "post"): each takes the block's `master` and returns warnings. In core, so the
+# script-writing skill's copy of the build checks them as `seriesmith check` does.
 RECIPE_CHECKS: dict[str, Callable[[object], list[str]]] = {
-    "upscale": _check_upscale, "post": _check_post}
+    "upscale": RC.check_upscale, "post": RC.check_post}
 
 DEFAULT_TARGET = TG.load_target(TG.DEFAULT_VIDEO_TARGET, "video")
 snap_up = DEFAULT_TARGET.template.snap

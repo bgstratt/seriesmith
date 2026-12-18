@@ -214,11 +214,13 @@ if __name__ == "__main__":
     raise SystemExit(build.main(sys.argv[1:], prog="check.py"))
 '''
 
-# What scripts/seriesmith/ carries: the build and what a check imports (all stdlib):
-# settings, because the targets look beside it for this machine's own models. The
-# upscale and post stages stay out (they need the rest of seriesmith): the build
-# passes their recipes over with a note. Workflows are only read when rendering.
-BUNDLE_FILES = ["__init__.py", "build.py", "settings.py"]
+# What scripts/seriesmith/ carries: the build and what a check reads (all stdlib):
+# settings, because the targets look beside it for this machine's own models, and the
+# prompt profiles (presets/prompt.json), which every model with a `prompt` in its recipe
+# compiles through. The upscale and post stages stay out (they need the rest of
+# seriesmith); their recipes' checks are core's (core/recipes.py), so they come with it.
+# Workflows are only read when rendering.
+BUNDLE_FILES = ["__init__.py", "build.py", "settings.py", "presets/prompt.json"]
 BUNDLE_DIRS = ["core", "targets"]
 BUNDLE_SKIP = ["__pycache__", "*.pyc", "workflow.json"]
 # claude.ai takes a skill of 200 files at most, and refuses a zip inside it: the build is
