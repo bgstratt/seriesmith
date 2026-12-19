@@ -1079,6 +1079,29 @@ def gen_size(ref: Ref, view_size: tuple[int, int] | None = None, target=None,
     return tuple(own("object_size") or tpl.get("object_size") or OBJECT_SIZE)
 
 
+# A character view's shape (width / height): what it holds, so the figure fills the picture. The
+# show's view_size (or the model's) is a pixel budget: each view has about as many pixels, in its
+# own shape (1024x1024 -> 768x1344, 896x1152, 1024x1024). Square full-length views were
+# two-thirds empty wall, trimmed off at the pick anyway (docs/CHARACTER_VIEWS.md), and the model
+# spent its pixels on it.
+VIEW_ASPECT = {"01_threequarter": 9 / 16, "02_side": 9 / 16, "03_back": 9 / 16,
+               "05_medium": 3 / 4, "04_face": 1.0}
+VIEW_GRID = 64                       # the common image sizes (768x1344): every model's grid divides it
+
+
+def view_shape(view: str | None, w: int, h: int, target=None) -> tuple[int, int]:
+    """(w, h) for one view of a character: about w*h pixels in the view's shape (VIEW_ASPECT),
+    each side on a 64-pixel grid (or the target's, when coarser). Anything else unchanged."""
+    import math
+    aspect = VIEW_ASPECT.get(view or "")
+    if aspect is None:
+        return w, h
+    tpl = (target.spec.get("template") or {}) if target is not None else {}
+    m = max(VIEW_GRID, int(tpl.get("size_multiple") or 0))
+    height = max(m, int(round(math.sqrt(w * h / aspect) / m)) * m)
+    return max(m, int(round(height * aspect / m)) * m), height
+
+
 def scaled_size(target, w: int, h: int) -> tuple[int, int]:
     """(w, h) for an image target: scaled up, keeping the aspect, to at least
     its template's `min_pixels`, on its `size_multiple` grid (a keyframe at a
@@ -3188,6 +3211,8 @@ def plan_generate(s: Series, req: GenRequest, overrides: dict | None = None,
                 return built
 
             vrefs = refs
+            # a view's own shape (view_shape): a full figure tall, the waist up 3:4, the face square
+            vw, vh = view_shape(v, w, h, target) if ref.has_views else (w, h)
             if ref.kind == "keyframe":
                 base_prompt = keyframe_prompt(s, ref, target, refs)
             elif ref.kind == "voice":
@@ -3199,10 +3224,10 @@ def plan_generate(s: Series, req: GenRequest, overrides: dict | None = None,
                 # -- and so its wording -- is per view, not per ref
                 vrefs = (variant_reference_images(s, ref, v, target)
                          or angle_reference_images(s, ref, target) or refs)
-                base_prompt = built_prompt(s, ref, v, view_size, target, vrefs)
+                base_prompt = built_prompt(s, ref, v, (vw, vh) if ref.has_views else view_size,
+                                           target, vrefs)
             # P4: the picture's size, cfg, negative and sampler knobs, each
             # the request's, else the override's, else what the target says
-            vw, vh = w, h
             size = pick("size", None, req.size) if ref.kind not in ("voice", "keyframe", "ambience") else None
             if size:
                 vw, vh = parse_override_size(size)

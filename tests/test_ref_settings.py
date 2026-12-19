@@ -77,13 +77,13 @@ class SettingsTest(unittest.TestCase):
         self.s.series_cfg["refs"] = {"view_size": "2048x2048", "plate_size": "2688x1536",
                                      "object_size": "1536x1536"}
         (view, *_) = self.plan("subject:ada", "02_side")
-        self.assertEqual((view.width, view.height), (2048, 2048))
+        self.assertEqual((view.width, view.height), (1536, 2752))    # a full figure is tall
         (plate,) = self.plan("location:kitchen")
         self.assertEqual((plate.width, plate.height), (2688, 1536))
         self.assertNotEqual((before.width, before.height), (2688, 1536))
         # what the Refs tab shows is what a generate makes
         eff = R.effective(self.s, R.find_ref(self.s, "subject:ada"), "02_side", {})
-        self.assertEqual((eff["width"], eff["height"]), (2048, 2048))
+        self.assertEqual((eff["width"], eff["height"]), (1536, 2752))
         # a ref's own size beats it, the request's beats both
         self.override("location:kitchen", size="1536x640")
         self.assertEqual(self.plan("location:kitchen")[0].width, 1536)
@@ -122,9 +122,26 @@ class SettingsTest(unittest.TestCase):
         self.override("subject:ada", "04_face", size="768x1024")
         (job,) = self.plan("subject:ada", "04_face")
         self.assertEqual((job.width, job.height), (768, 1024))
-        self.assertIn("Output 768x1024", job.prompt)
         (side,) = self.plan("subject:ada", "02_side")
-        self.assertEqual((side.width, side.height), (1024, 1024))
+        self.assertEqual((side.width, side.height), (768, 1344))
+
+    def test_each_view_has_its_own_shape(self):
+        self.s.series_cfg["refs"] = {"view_size": "2048x2048"}
+        sizes = {v: (j.width, j.height) for v in R.CHARACTER_VIEWS
+                 for j in self.plan("subject:ada", v)}
+        self.assertEqual(sizes, {"01_threequarter": (1536, 2752), "02_side": (1536, 2752),
+                                 "03_back": (1536, 2752), "05_medium": (1792, 2368),
+                                 "04_face": (2048, 2048)})
+        # about the budget's pixels each, at the model's 1024 too
+        self.assertEqual([R.view_shape(v, 1024, 1024) for v in ("02_side", "05_medium", "04_face")],
+                         [(768, 1344), (896, 1152), (1024, 1024)])
+        # a ref that isn't a character keeps its size
+        self.assertEqual(R.view_shape(None, 1344, 768), (1344, 768))
+
+    def test_a_view_prompt_names_no_size(self):
+        for v in R.CHARACTER_VIEWS:
+            (job,) = self.plan("subject:ada", v)
+            self.assertNotRegex(job.prompt, r"Output \d")
 
     def test_bad_values_are_refused(self):
         for fields, why in (({"size": "big"}, "WIDTHxHEIGHT"), ({"size": "100x100"}, "256"),

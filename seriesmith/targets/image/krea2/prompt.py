@@ -86,7 +86,7 @@ BACKDROP = ("a plain, flat, evenly lit pure white background with no texture, no
 
 VIEW_TMPL = ("A single character reference view on " + BACKDROP + ", "
              "no scene and no props, {frame}: {view}. {design}.{caveat} Drawn as "
-             "{look}. Output {w}x{h}.")
+             "{look}.")
 
 # What a head-and-shoulders view can't show, and draws anyway when the design
 # names it: a design's "scuffed brown boots" put the boots into the face view
@@ -166,7 +166,7 @@ def view_edit_prompt(view: str, design: str, look: str, w: int, h: int,
             f"the {word}, and changing only what this description changes: "
             f"{view_design(view, design)}."
             f"{caveat} Keep {BACKDROP}, no scene and no props, "
-            f"{VIEW_FRAME[view]}. Drawn as {look}. Output {w}x{h}.")
+            f"{VIEW_FRAME[view]}. Drawn as {look}.")
 
 
 def sheet_prompt(design: str, look: str, base: dict | None = None) -> str:
@@ -217,7 +217,7 @@ def group_prompt(design: str, look: str, n: int, w: int = 1344, h: int = 768,
             f"side in one row on {BACKDROP}, no scene and no props, "
             f"every whole figure from head to feet inside the frame, a little space between "
             f"each, nobody overlapping or hidden, all facing the viewer. {design}. Each of "
-            f"the {n} is a distinct individual. Drawn as {look}. Output {w}x{h}.")
+            f"the {n} is a distinct individual. Drawn as {look}.")
 
 
 def angle_prompt(look: str, description: str, master: str, master_description: str,

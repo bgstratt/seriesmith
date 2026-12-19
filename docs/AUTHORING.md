@@ -564,7 +564,9 @@ a prop, 1344x768 for a place or a group, on most), or the show's:
 "refs": {"view_size": "2048x2048", "plate_size": "2688x1536", "group_size": "1344x768", "object_size": "2048x2048", "tour_size": "2688x1536"}
 ```
 
-(`view_size` is each view of a character, `plate_size` a location, `group_size` a group,
+(`view_size` is a character's views, as a number of pixels each in its own shape: at
+1024x1024 the full-length views are 768x1344, the waist up 896x1152, the face 1024x1024;
+`plate_size` a location, `group_size` a group,
 `object_size` a prop or vehicle, `tour_size` a camera tour of a place, whose held frames become
 its angles (`"tour_steps": 20` beside it renders the tour on H3's full model rather than its
 8-step turbo LoRA: sharper at a large size, several times as long); each size WIDTHxHEIGHT, 256 to 4096 a side, each optional. A ref's
