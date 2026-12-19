@@ -75,6 +75,20 @@ class HoldTest(HoldEpisode):
         self.assertEqual(e["keyframes"], {"first": "refs/shots/sh010/first.png"})
         self.assertEqual(e["audio_policy"], "silent")
 
+    def test_a_hold_is_the_shows_size(self):
+        """A held frame is the show's shape, a vertical show's too: the pass's size, never the
+        hold target's own 1344x768."""
+        import json
+        from seriesmith.targets.generic import video_prose as VP
+        with open(os.path.join(self.ep, "series.json"), encoding="utf-8") as fh:
+            cfg = json.load(fh)
+        cfg["series"].update(width=768, height=1344)
+        cfg["proxy"] = {**cfg.get("proxy", {}), "width": 512, "height": 896}
+        t = TG.load_target("hold", "video")
+        for pass_, size in (("final", (768, 1344)), ("proxy", (512, 896))):
+            ctx = VP.Ctx(t, cfg, pass_)
+            self.assertEqual((ctx.width, ctx.height), size)
+
     def test_without_its_picture_it_is_blocked(self):
         got = self.render("sh010")
         self.assertEqual(got["queued"], [])

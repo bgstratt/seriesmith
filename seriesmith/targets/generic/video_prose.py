@@ -159,7 +159,11 @@ class Ctx:
         self.preset = target.preset(pass_, series_cfg)
         self.fps = target.template.fps_for(series_cfg)
         self.warnings: list[str] = []
-        base = self.preset if is_series_target(target, series_cfg) else target.presets[pass_]
+        # another model keeps its own size; one whose template says `"size": "series"` (the
+        # hold: a frame of this show, held) takes the pass's, as the series target does
+        follows = (target.spec.get("template") or {}).get("size") == "series"
+        base = (self.preset if follows or is_series_target(target, series_cfg)
+                else target.presets[pass_])
         self.width, self.height = VC.legal_size(target, base, pass_, self.warnings)
         self.total_req = self.total_raw = 0
         self.long: list[str] = []                 # "<shot> <frames>" past the trained length
