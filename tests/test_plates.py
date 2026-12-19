@@ -60,6 +60,53 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(SC.location_master(got, "alcove_back_right"), "alcove")
 
 
+class WorkOrderTest(unittest.TestCase):
+    """The build's work order (refs_todo): a crop is cut from its master's plate, so a shot on
+    a crop needs the master even when no shot names it (What's Your 20? ep01 sh030, 2026-12-18:
+    the crop listed missing, its master nowhere, and `seriesmith refs` never made it)."""
+    CROP = "../refs/_bg/alcove_left.png"
+    MASTER = "../refs/_bg/alcove.png"
+
+    def report(self, needed, blocked=None):
+        return {"needed": needed, "blocked_shots": blocked or {}}
+
+    def test_a_needed_crop_brings_its_master(self):
+        from seriesmith import build as B
+        c = SC.series_config_from(cfg())
+        r = B.with_crop_masters(self.report(
+            {self.CROP: {"kind": "background plate", "prompt": "p"}}, {self.CROP: ["sh030", "sh080"]}), c)
+        self.assertIn(self.MASTER, r["needed"])
+        self.assertEqual(r["needed"][self.MASTER]["kind"], "background plate")
+        self.assertIn("vending alcove", r["needed"][self.MASTER]["prompt"])
+        self.assertEqual(r["blocked_shots"][self.MASTER], ["sh030", "sh080"])
+
+    def test_a_master_already_listed_gets_the_crops_shots(self):
+        from seriesmith import build as B
+        c = SC.series_config_from(cfg())
+        r = B.with_crop_masters(self.report(
+            {self.CROP: {"kind": "background plate", "prompt": "p"},
+             self.MASTER: {"kind": "background plate", "prompt": "mine"}},
+            {self.CROP: ["sh170"], self.MASTER: []}), c)
+        self.assertEqual(r["needed"][self.MASTER]["prompt"], "mine")
+        self.assertEqual(r["blocked_shots"][self.MASTER], ["sh170"])
+
+    def test_unchanged_without_a_crop(self):
+        from seriesmith import build as B
+        rep = self.report({self.MASTER: {"kind": "background plate", "prompt": "p"}})
+        self.assertIs(B.with_crop_masters(rep, SC.series_config_from(cfg())), rep)
+
+    def test_the_plate_hint_is_the_series_size(self):
+        """A vertical show's plates were hinted at 1344x768, the landscape size the H3 targets'
+        `size_hints` were written with; the hint takes the series' final render size."""
+        from seriesmith import build as B
+        rep = {"size_hints": {"background plate": "1344x768 (the render resolution)",
+                              "prop reference": "1024x1024 or larger"}}
+        got = B.with_render_size(rep, "768x1344")["size_hints"]
+        self.assertEqual(got["background plate"], "768x1344 (the render resolution)")
+        self.assertEqual(got["prop reference"], "1024x1024 or larger")
+        self.assertIs(B.with_render_size(rep, "1344x768"), rep)
+
+
 class BoxTest(unittest.TestCase):
     def test_parts(self):
         self.assertEqual(SC.crop_box(1600, 900, "center", 2), (400, 225, 1200, 675))

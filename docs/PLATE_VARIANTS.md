@@ -88,6 +88,12 @@ shots plays in one part of a wide plate, that part becomes a crop, and those sho
       knees up, bending to the tray, seen from the side with a corridor door behind; clean.
       The cut between them is no longer a jump.
 - [ ] Live: a Ballroom close-up on a crop of an angle.
+- [x] The work order lists a needed crop's master (`build.with_crop_masters`): a shot on a crop
+      needs the master's plate even when no shot names the master, which is listed with the
+      crop's shots as the ones it blocks (2026-12-18: What's Your 20? ep01 sh030's crop was listed
+      missing and its master, an angle no shot named, nowhere, so `seriesmith refs` never made it).
+- [x] A plate's size hint is the series' final render size (`build.with_render_size`), not the
+      landscape 1344x768 the H3 targets' `size_hints` say (2026-12-18: a vertical show's).
 - [x] Upscale a crop, queued from it (`plates.py`: `crop_of`, `stage_part`, `upscale_graph`,
       `collect_upscale`; `Runner.enqueue_crop_upscale`; the Refs tab's **Upscale**).
 - [ ] Live: a render on an upscaled crop beside one on the stretched crop.
