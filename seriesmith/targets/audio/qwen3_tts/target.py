@@ -7,7 +7,9 @@ Two models, one per case, as the pack splits them:
 
 - **No voice sample yet:** VoiceDesign, the workflow as it is, told how the
   character sounds in its own `instruct` (common.voice_description: their
-  design's first sentence and the series config's `voice` line).
+  design's first sentence and the series config's `voice` line), then how
+  the line is said (its script note). The Base model's clone takes no
+  instruction: a cloned line comes as the sample says things.
 - **A sample:** the Base model clones it. patch_graph puts Voice Clone in
   Voice Design's place, reading the staged clip through LoadAudio, with the
   clip's words when seriesmith knows them (refs.stage_voice_reference's
@@ -17,7 +19,7 @@ Stdlib only.
 """
 from __future__ import annotations
 
-from seriesmith.targets.audio.common import NEGATIVE, NEUTRAL_LINE, voice_description  # noqa: F401
+from seriesmith.targets.audio.common import NEGATIVE, NEUTRAL_LINE, delivery_instruction, voice_description  # noqa: F401
 from seriesmith.targets.audio.common import words_line as voice_line  # noqa: F401
 from seriesmith.targets.audio.common import words_prompt as voice_prompt  # noqa: F401
 
@@ -50,9 +52,10 @@ def patch_graph(target, graph: dict, job, inputs: dict) -> None:
     if not name:
         ref = getattr(job, "ref", None)
         entry = getattr(ref, "entry", None) or {}
-        d["instruct"] = voice_description(entry.get("name") or getattr(ref, "subject", "") or "",
-                                          entry.get("voice", ""), entry.get("design", "")) \
-            or "A clear, natural speaking voice."
+        d["instruct"] = " ".join(x for x in (
+            voice_description(entry.get("name") or getattr(ref, "subject", "") or "",
+                              entry.get("voice", ""), entry.get("design", ""))
+            or "A clear, natural speaking voice.", delivery_instruction(getattr(job, "delivery", ""))) if x)
         return
     load = _free_id(graph)
     graph[load] = {"class_type": "LoadAudio", "inputs": {"audio": name}, "_meta": {"title": "Voice sample"}}

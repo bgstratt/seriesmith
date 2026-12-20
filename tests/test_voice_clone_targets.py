@@ -207,6 +207,12 @@ class Qwen3TTSTest(CloneTargetCase):
         (clone,) = self.nodes(self.graph(job), "FB_Qwen3TTSVoiceClone")
         self.assertEqual((clone["inputs"]["ref_text"], clone["inputs"]["x_vector_only"]), ("", True))
 
+    def test_a_lines_note_follows_the_designed_voice(self):
+        job = self.plan("voice:rex")
+        job.delivery = "yelling"
+        (design,) = self.nodes(self.graph(job), "FB_Qwen3TTSVoiceDesign")
+        self.assertTrue(design["inputs"]["instruct"].endswith("Delivery: yelling."))
+
     def test_a_line_continuing_a_take_sends_its_words(self):
         """lines.local_job: a character with no sample continues their first line's take,
         whose words lines.json has."""
@@ -263,6 +269,20 @@ class MossTTSTest(CloneTargetCase):
         self.assertEqual(g[c["mosstts_model"][0]]["class_type"], "MossTTSV15_LoadModel")
         (saver,) = self.nodes(g, "H3SaveRefAudio")
         self.assertEqual(g[saver["inputs"]["audio"][0]]["class_type"], "MossTTSV15_VoiceClone")
+
+    def test_a_lines_note_says_how_the_sample_says_it(self):
+        """lines.local_job: a line's script note (NAME (booming): ...) is the clone's instruction,
+        and follows the description when the voice is designed."""
+        self.sample(1.0, words="Hello there, this is Ada.")
+        job = self.plan()
+        job.delivery = "a booming movie-trailer voice"
+        R.stage_voice_reference(self.s, job, None)
+        (clone,) = self.nodes(self.graph(job), "MossTTSV15_VoiceClone")
+        self.assertEqual(clone["inputs"]["instruction"], "Delivery: a booming movie-trailer voice.")
+        job = self.plan("voice:rex")
+        job.delivery = "whispering."
+        (design,) = self.nodes(self.graph(job), "MossTTSV15_VoiceDesign")
+        self.assertTrue(design["inputs"]["instruction"].endswith("Voice: a gravelly bark of a voice. Delivery: whispering."))
 
     def test_fetched_where_the_pack_reads_them(self):
         t = TG.load_target("moss_tts", "audio")

@@ -3055,6 +3055,7 @@ class GenJob:
     line: str = ""
     held_sample: str = ""            # continue this file's voice, not the ref's live one (lines.py)
     held_text: str = ""              # and the words that file says
+    delivery: str = ""               # how the line is said, its script note: told to a model that takes it (lines.py)
     line_source: str = ""            # script | neutral | request
     edit: dict = field(default_factory=dict)     # an edit: what it started from (plan_edit)
     # the prompt before any override, in this target's words (its references, a writer of

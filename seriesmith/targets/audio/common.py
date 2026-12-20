@@ -142,6 +142,13 @@ def voice_description(name: str, voice: str = "", design: str = "") -> str:
     return " ".join(parts)
 
 
+def delivery_instruction(delivery: str) -> str:
+    """How a line is said, its script note (`NAME (excited): ...`), as an instruction for a model
+    that takes one beside the words: "" for none."""
+    d = _clean(delivery).rstrip(".")
+    return _sentence(f"Delivery: {d}") if d else ""
+
+
 def voice_prompt(name: str, voice: str = "", design: str = "", line: str = "",
                  seconds: float | None = None) -> str:
     """The brief for one generated voice sample. `name` is the character's,

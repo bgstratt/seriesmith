@@ -82,7 +82,8 @@ def save(ep: str, record: dict) -> None:
 
 
 def script_shots(ep: str) -> list[dict]:
-    """Every shot in script order: {"id", "dur", "lines": [{"id", "shot", "who", "text"}]}."""
+    """Every shot in script order: {"id", "dur", "lines": [{"id", "shot", "who", "text", "delivery"}]}
+    (`delivery`: the line's note, its V.O. or O.S. taken off: "" for none)."""
     from seriesmith.core.series_config import variant_of
     cfg_path, md_path = P.episode_files(ep)
     with open(cfg_path, encoding="utf-8-sig") as fh:
@@ -97,7 +98,8 @@ def script_shots(ep: str) -> list[dict]:
     out = []
     for seq in epi["sequences"]:
         for sh in seq["shots"]:
-            lines = [{"id": f"{sh['id']}.{i}", "shot": sh["id"], "who": d["who"], "text": d["line"]}
+            lines = [{"id": f"{sh['id']}.{i}", "shot": sh["id"], "who": d["who"], "text": d["line"],
+                      "delivery": str(d.get("delivery") or "").strip()}
                      for i, d in enumerate(sh["dialogue"], 1) if str(d.get("line") or "").strip()]
             out.append({"id": sh["id"], "dur": sh.get("duration"), "lines": lines})
     return out
@@ -255,6 +257,7 @@ def local_job(ep: str, line: dict, n: int, target):
     job = R.plan_generate(s, R.GenRequest(ref=f"voice:{base}", prompt=brief, seconds=secs, target=target.id, note=line["id"],
                                           seed=stable_seed(os.path.basename(os.path.abspath(ep)), line["id"], str(n)) % (2 ** 31)))[0]
     job.line = line["text"]
+    job.delivery = line.get("delivery") or ""
     if not (job.ref.file and os.path.isfile(job.ref.file)):
         held = held_take(ep, line["who"], line["id"])
         if held:
