@@ -17,7 +17,8 @@ What a job renders is decided here, in this order (later wins):
     built shotlist entry  ->  overrides.json  ->  the request (CLI flags / redo dialog)
 
 Seeds: a shot's first take uses the built seed (`stable_seed`, from the ids).
-A redo gets a NEW seed unless asked for the same one. A seed pinned in
+A redo gets a NEW seed unless asked for the same one, and so does a take asked
+for while another of the shot's is still queued (it has the built seed already). A seed pinned in
 overrides.json, or typed in the request, beats both. The seed actually used is
 recorded in the sidecar with where it came from (`seed_source`).
 
@@ -1812,6 +1813,9 @@ def plan_job(root: str, pass_: str, doc: dict, index: int, req: RenderRequest,
 
     # seed: typed > pinned in overrides > (same | new | first take: built)
     built_seed = int(shot.get("seed", 0))
+    # a take queued while another of this shot's waits or runs: that one has the
+    # built seed, so this one gets its own (else the two render the same)
+    pending = any(t.status == "queued" for t in here)
     if req.seed is not None:
         seed, source = int(req.seed), "typed"
     elif "seed" in ov and req.seed_mode != "new":
@@ -1819,7 +1823,7 @@ def plan_job(root: str, pass_: str, doc: dict, index: int, req: RenderRequest,
         overridden.append("seed")
     elif req.seed_mode == "same":
         seed, source = built_seed, "same"
-    elif req.seed_mode == "new" or (req.seed_mode == "auto" and action == "redo"):
+    elif req.seed_mode == "new" or (req.seed_mode == "auto" and (action == "redo" or pending)):
         seed, source = (rng or random.SystemRandom()).getrandbits(NEW_SEED_BITS), "new"
     else:
         seed, source = built_seed, "stable"
