@@ -35,6 +35,8 @@ import {
   Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState,
   type DragEvent, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type RefObject, createContext, useContext
 } from "react";
+import { createPortal } from "react-dom";
+import { errText } from "../api";
 import { seekCutAt } from "../cutActions";
 import { framesLabel } from "../lib/cutEdit";
 import { fmtClock } from "../lib/format";
@@ -50,7 +52,7 @@ import { binsFor } from "../lib/peaks";
 import { baseIn, clipTake, type PlayItem } from "../lib/playlist";
 import { cutBeats, type Beat } from "../lib/beats";
 import {
-  addMixHit, addMixPoint, addMixTrack, clearMixPoints, currentMix, deleteMixHit, deleteMixItem, deleteMixPoint, deleteMixTrack, dropOnLane, moveItemToTrack, moveMixHit, moveMixItem, moveMixTrack, renameMixTrack,
+  addMixHit, addMixPoint, addMixTrack, clearMixPoints, currentMix, deleteMixHit, deleteMixItem, deleteMixPoint, deleteMixTrack, dropOnLane, layTakeSound, moveItemToTrack, moveMixHit, moveMixItem, moveMixTrack, renameMixTrack,
   makeBed, makeEffects, moveMixPoint, resetMixFx, trimMixFx, openBedRef, openSoundAdd, pickMixFx, pickSoundFile, setMixBed, setMixFx, setMixHit, setMixItem, setTrackMix, trimMixItem,
   loadMix, makeVoiceStems, setLevelLinesMix, setShotVoicesMix, setVoicesOnlyMix,
   setMixItemMute,
@@ -67,7 +69,7 @@ import { cueTitle } from "../lib/cue";
 import { statusKey, store, useApp } from "../store";
 import { openSpotting } from "../spotActions";
 import { splitBeforeWord } from "../splitActions";
-import type { Anchor, CutWord, CueKind, EpisodeStatus, FxShot, FxTake, HitKind, Mix, MixBed, MixFx, MixHit, MixItem, MixPoint, MixRegion, MixTrack, MixVoices, TrackKind } from "../types";
+import type { Anchor, CutWord, DubSources, CueKind, EpisodeStatus, FxShot, FxTake, HitKind, Mix, MixBed, MixFx, MixHit, MixItem, MixPoint, MixRegion, MixTrack, MixVoices, TrackKind } from "../types";
 import { trackPointer } from "./hooks";
 import { PeaksCanvas, WaveLane, usePeaks, useSeen } from "./Waveform";
 
@@ -147,6 +149,8 @@ type WordPop = { w: CutWord; x: number; y: number };
 type LaneMenu = { x: number; y: number; track: MixTrack | null; at: Anchor | null };
 /** A lane head's menu (the track itself: rename, add, move, delete), at the pointer. */
 type TrackPop = { track: TrackDef; x: number; y: number };
+/** "Add a take's sound here": the lane and the place right-clicked, the menu's corner */
+type TakePop = { track: MixTrack; at: Anchor; x: number; y: number };
 
 const NO_CUES: [string, string][] = [];
 
@@ -169,6 +173,7 @@ export const SoundLanes = memo(function SoundLanes({ ep, st, other, items, inner
   const [bedPop, setBedPop] = useState<BedPop | null>(null);
   const [fxPop, setFxPop] = useState<FxPop | null>(null);
   const [trackPop, setTrackPop] = useState<TrackPop | null>(null);
+  const [takePop, setTakePop] = useState<TakePop | null>(null);
   const [regionPop, setRegionPop] = useState<RegionPop | null>(null);
   const [wordPop, setWordPop] = useState<WordPop | null>(null);
   // the words heard (GET /seriesmith/words: the recording's, else each take's own): grey ticks along the hits lane, to cut by
@@ -711,15 +716,22 @@ right-click: split before this word`}
             : <>{drag.track ? `onto ${labelOf(mix, drag.track)} · ` : ""}anchored to {drag.at.shot}: it moves with the shot · Esc cancels</>}</span>
         </div>
       )}
-      {pop && <MixPopover pop={pop} mix={res?.mix ?? {}} fps={fps} onClose={() => setPop(null)} />}
-      {laneMenu && <LaneMenu menu={laneMenu} items={items} fps={fps} onRegion={(i, x, y) => setRegionPop({ i, x, y })} onClose={() => setLaneMenu(null)} />}
-      {regionPop && res?.mix.regions?.[regionPop.i] && (
-        <RegionMenu key={`${regionPop.i}:${regionPop.x}:${regionPop.y}`} pop={regionPop} region={res.mix.regions[regionPop.i]} onClose={() => setRegionPop(null)} />
+      {/* the menus on the page itself, over the timeline's splitter (the lanes are a layer under it) */}
+      {createPortal(
+        <div className="h3-root h3-snd-menus">
+          {pop && <MixPopover pop={pop} mix={res?.mix ?? {}} fps={fps} onClose={() => setPop(null)} />}
+          {laneMenu && <LaneMenu menu={laneMenu} items={items} fps={fps} onTake={(track, at) => setTakePop({ track, at, x: laneMenu.x, y: laneMenu.y })} onRegion={(i, x, y) => setRegionPop({ i, x, y })} onClose={() => setLaneMenu(null)} />}
+          {regionPop && res?.mix.regions?.[regionPop.i] && (
+            <RegionMenu key={`${regionPop.i}:${regionPop.x}:${regionPop.y}`} pop={regionPop} region={res.mix.regions[regionPop.i]} onClose={() => setRegionPop(null)} />
+          )}
+          {bedPop && <BedMenu pop={bedPop} mix={res?.mix ?? {}} onClose={() => setBedPop(null)} />}
+          {wordPop && <WordMenu pop={wordPop} onClose={() => setWordPop(null)} />}
+          {fxPop && <FxMenu ep={ep} pop={fxPop} mix={res?.mix ?? {}} onClose={() => setFxPop(null)} />}
+          {trackPop && <TrackMenu pop={trackPop} mix={res?.mix ?? {}} voices={res?.voices} onClose={() => setTrackPop(null)} />}
+          {takePop && <TakeSoundMenu ep={ep} st={st} pop={takePop} onClose={() => setTakePop(null)} />}
+        </div>,
+        document.body,
       )}
-      {bedPop && <BedMenu pop={bedPop} mix={res?.mix ?? {}} onClose={() => setBedPop(null)} />}
-      {wordPop && <WordMenu pop={wordPop} onClose={() => setWordPop(null)} />}
-      {fxPop && <FxMenu ep={ep} pop={fxPop} mix={res?.mix ?? {}} onClose={() => setFxPop(null)} />}
-      {trackPop && <TrackMenu pop={trackPop} mix={res?.mix ?? {}} voices={res?.voices} onClose={() => setTrackPop(null)} />}
     </div>
   );
 });
@@ -1657,8 +1669,125 @@ function MixPopover({ pop, mix, fps, onClose }: { pop: Pop; mix: Mix; fps: numbe
 /** A lane's menu at the pointer (kept on screen: the lanes sit at the window's foot): a sound
  * file from this computer onto it; on music and hits, a new cue; on dialogue, the shot's own
  * sound (its Sound card, Replace audio); on effects and ambience, what will make them. */
-function LaneMenu({ menu, items, fps, onRegion, onClose }: {
+/** One sound the take picker offers: a take of the shot, a dub track, a line's take. */
+type TakeSound = { file: string; label: string; kind: "take" | "dub" | "line" };
+
+/** What a shot's sound sources offer to lay on a lane (GET /seriesmith/dubs, finished ones only). */
+function takeSounds(src: DubSources): TakeSound[] {
+  const out: TakeSound[] = [];
+  for (const t of src.takes) if (t.status === "ok" && t.file) out.push({ file: t.file, label: `${src.shot} ${tn(t.take)}${t.pass === "proxy" ? " (proxy)" : ""}`, kind: "take" });
+  for (const d of src.dubs) if (d.status === "ok" && d.file) out.push({ file: d.file, label: `${src.shot} dub track ${tn(d.take)}`, kind: "dub" });
+  for (const ln of src.lines ?? []) for (const t of ln.takes) if (t.file) out.push({ file: t.file, label: `${src.shot} ${ln.name || ln.who} line ${tn(t.take)}`, kind: "line" });
+  return out;
+}
+
+/**
+ * "Add a take's sound here…": a shot's take, dub track or line take laid on the lane as an item
+ * of its own, so it moves, trims and fades as a dropped file does (a J or L cut, a held picture's
+ * voice slid). The shot's own clip gets it in sync (at its first frame, from its trim); another
+ * shot's sound goes where the lane was right-clicked. Its sources are fetched as it opens and when
+ * the shot changes. By default the shot's own sound is silenced in the cut, so it isn't heard twice.
+ */
+function TakeSoundMenu({ ep, st, pop, onClose }: { ep: string; st: EpisodeStatus; pop: TakePop; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: pop.x, top: pop.y });
+  useLayoutEffect(() => {
+    const r = ref.current?.getBoundingClientRect();
+    if (r) setPos(onScreen(pop.x, pop.y, r));
+  }, [pop]);
+  useEffect(() => {
+    const down = (e: Event) => ref.current && !ref.current.contains(e.target as Node) && onClose();
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("keydown", key, true);
+    };
+  }, [onClose]);
+  const inCut = st.shots.filter((s) => s.cut.take != null && !s.cut.out);
+  const [shot, setShot] = useState(pop.at.shot);
+  const [src, setSrc] = useState<DubSources | null>(null);
+  const [err, setErr] = useState("");
+  const [file, setFile] = useState<string | null>(null);
+  const s = st.shots.find((x) => x.shot === shot);
+  const own = shot === pop.at.shot;
+  const [silence, setSilence] = useState(true);
+  useEffect(() => {
+    let live = true;
+    setSrc(null);
+    setErr("");
+    setFile(null);
+    api().dubs(ep, shot).then((d) => {
+      if (!live) return;
+      setSrc(d);
+      const list = takeSounds(d);
+      // what the clip plays now, else the cut's take, else the newest
+      const cutTake = list.find((o) => o.kind === "take" && s?.cut.take != null && o.file.endsWith(`_${tn(s.cut.take)}.mp4`));
+      setFile((list.find((o) => o.file === s?.cut.audio_file) ?? cutTake ?? list[list.length - 1])?.file ?? null);
+    }, (e) => live && setErr(errText(e)));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ep, shot]);
+  const list = src ? takeSounds(src) : [];
+  const picked = list.find((o) => o.file === file) ?? null;
+  const fps = s?.cut.fps || 24;
+  const trim = s?.cut.trim_in ?? 0;
+  const lane = labelOf(currentMix()?.mix, pop.track);
+  const add = () => {
+    if (!picked) return;
+    // its own clip: from the clip's first frame, a take from where the clip's trim starts it (in
+    // sync); the sound the clip plays now as the cut plays it (its start); else from its start
+    const cutAudio = s?.cut.audio && s.cut.audio.source !== "none" ? s.cut.audio : null;
+    const at = own ? { shot, frame: trim } : pop.at;
+    const offset = !own ? 0 : picked.kind === "take" ? trim / fps : picked.file === s?.cut.audio_file ? cutAudio?.start ?? 0 : 0;
+    onClose();
+    void layTakeSound(pop.track, at, picked.file, picked.label, offset, silence && s?.cut.take != null ? shot : null);
+  };
+  return (
+    <div ref={ref} className="h3-menu h3-snd-pop h3-snd-takepop" style={pos} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+      <div className="h3-menu-head">A take's sound on {lane} · {own ? `in sync with ${shot}` : `from ${pop.at.shot} frame ${pop.at.frame}`}</div>
+      <div className="h3-col" style={{ gap: 6, padding: "4px 8px 6px" }}>
+        <label className="h3-snd-field">
+          <span>Shot</span>
+          <select className="h3-in" value={shot} onChange={(e) => setShot(e.target.value)} aria-label="The shot whose sound">
+            {!inCut.some((x) => x.shot === shot) && <option value={shot}>{shot}</option>}
+            {inCut.map((x) => <option key={x.shot} value={x.shot}>{x.shot}{x.shot === pop.at.shot ? " (here)" : ""}</option>)}
+          </select>
+        </label>
+        <label className="h3-snd-field">
+          <span>Sound</span>
+          <select className="h3-in" value={file ?? ""} disabled={!list.length} onChange={(e) => setFile(e.target.value)} aria-label="Which take, dub track or line">
+            {!src && !err && <option value="">loading…</option>}
+            {src && !list.length && <option value="">no finished takes</option>}
+            {list.map((o) => <option key={o.file} value={o.file}>{o.label}{o.file === s?.cut.audio_file || (o.kind === "take" && o.file.endsWith(`_${tn(s?.cut.take ?? 0)}.mp4`) && !s?.cut.audio_file) ? " (the cut plays it)" : ""}</option>)}
+          </select>
+        </label>
+        {err && <span className="h3-small" style={{ color: "var(--h3-error)" }}>{err}</span>}
+        {s?.cut.take != null && (
+          <label className="h3-row" style={{ gap: 6 }} title={`${shot}'s clip plays nothing of its own in the cut (its audio source set to silent), so this sound isn't heard twice. Sound… › Replace audio gives it back.`}>
+            <input type="checkbox" checked={silence} onChange={(e) => setSilence(e.target.checked)} />
+            <span>Silence {shot}'s own sound in the cut</span>
+          </label>
+        )}
+        <span className="h3-small h3-muted">A block of its own: drag it to slide it against the picture, drag an edge to trim it.</span>
+        <span className="h3-row" style={{ gap: 6, justifyContent: "flex-end" }}>
+          <button className="h3-btn" onClick={onClose}>Cancel</button>
+          <button className="h3-btn h3-primary" disabled={!picked} onClick={add}>Add</button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function LaneMenu({ menu, items, fps, onRegion, onTake, onClose }: {
   menu: LaneMenu; items: PlayItem[]; fps: number;
+  /** "Add a take's sound here…" picked: its picker, on this lane from here */
+  onTake: (track: MixTrack, at: Anchor) => void;
   /** a duck region's menu opened (`i`: its index), at the pointer */
   onRegion: (i: number, x: number, y: number) => void;
   onClose: () => void;
@@ -1803,6 +1932,12 @@ function LaneMenu({ menu, items, fps, onRegion, onClose }: {
         <button disabled={!at} title={`A wav, mp3, flac, ogg or m4a from this computer, laid on ${name} from here (or drop one on the lane)`}
           onClick={run(() => at && pickSoundFile(track, at))}>
           <i className="pi pi-upload" /> Add a sound file here…
+        </button>
+      )}
+      {track && (
+        <button disabled={!at} title={`A take's sound (or a dub track's, or a line's) laid on ${name} as a block of its own: drag it to slide it against the picture, drag an edge to trim it`}
+          onClick={run(() => at && onTake(track, at))}>
+          <i className="pi pi-video" /> Add a take's sound here…
         </button>
       )}
       {at && (() => {

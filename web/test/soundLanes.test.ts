@@ -11,7 +11,7 @@ import { Timeline } from "../src/components/Timeline";
 import { resetCutHistory } from "../src/cutActions";
 import { setApi, setHost, type Host } from "../src/host";
 import { createMockApi } from "../src/mock/mockApi";
-import { currentMix, loadMix, mixSettled } from "../src/mixActions";
+import { currentMix, layTakeSound, loadMix, mixSettled } from "../src/mixActions";
 import { initialState, loadPrefs, savePrefs, statusKey, store } from "../src/store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -462,6 +462,30 @@ describe("the sound lanes", () => {
     expect((await menuOf(lanes[3])).some((t) => t.includes("ambience bed"))).toBe(true);
     const music = await menuOf(lanes[4]);
     expect(music.some((t) => t.includes("New cue")) && music.some((t) => t.includes("Add a sound file"))).toBe(true);
+  });
+
+  it("a lane's menu is drawn on the page, over the timeline's splitter, and offers a take's sound", async () => {
+    store.set({ sound: true });
+    await act(async () => root.render(createElement(Timeline)));
+    const lane = el.querySelectorAll<HTMLElement>(".h3-snd-lane")[2];
+    await act(async () => lane.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 300, clientY: 300 })));
+    const m = document.querySelector<HTMLElement>(".h3-snd-pop")!;
+    expect(m.closest(".h3-snd")).toBeNull();
+    expect(m.closest(".h3-snd-menus")?.parentElement).toBe(document.body);
+    expect([...m.querySelectorAll("button")].some((b) => b.textContent?.includes("Add a take's sound here"))).toBe(true);
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+  });
+
+  it("a take's sound laid on a lane is an item of its own, and its clip silent in the cut", async () => {
+    const s1 = store.get().status[statusKey(EP, "proxy")]!.shots.find((x) => x.takes.some((t) => t.audio))!;
+    const shot = s1.shot;
+    const path = s1.takes.find((t) => t.audio)!.audio!;
+    expect(await layTakeSound("effects", { shot, frame: 6 }, path, `${shot} t01`, 0.25, shot)).toBe(true);
+    await mixSettled();
+    const it = currentMix()!.mix.items!.find((x) => x.path === path)!;
+    expect(it).toMatchObject({ track: "effects", in: { shot, frame: 6 }, offset: 0.25, label: `${shot} t01` });
+    const cut = store.get().status[statusKey(EP, "proxy")]!.shots.find((x) => x.shot === shot)!.cut;
+    expect(cut.audio).toEqual({ source: "none" });
   });
 
   it("tracks of your own: a lane head's menu adds, renames and deletes a track (its items moved)", async () => {
