@@ -198,6 +198,62 @@ class HoldTest(HoldEpisode):
             H.encode(pic, out, 0, 24, (320, 180))
 
 
+def frames_of(path: str, w: int, h: int) -> list[bytes]:
+    """Every frame of `path` as raw gray bytes."""
+    r = subprocess.run([*FF.tool("ffmpeg"), "-v", "error", "-i", path, "-f", "rawvideo",
+                        "-pix_fmt", "gray", "-"], check=True, capture_output=True)
+    n = w * h
+    return [r.stdout[i:i + n] for i in range(0, len(r.stdout), n)]
+
+
+def diff(a: bytes, b: bytes) -> float:
+    """The mean difference of two gray frames, 0-255."""
+    return sum(abs(x - y) for x, y in zip(a, b)) / max(1, len(a))
+
+
+class MoveTest(HoldEpisode):
+    """A freeze held dead still reads as a player buffering: the shot's `camera:` line moves it."""
+
+    def test_the_camera_line_says_which_way_and_how_far(self):
+        self.assertEqual(H.move_of("slow push-in"), (1.0, H.MOVES["slow"]))
+        self.assertEqual(H.move_of("The camera slowly zooms in on his face"), (1.0, H.MOVES["slow"]))
+        self.assertEqual(H.move_of("push in"), (1.0, H.MOVES[""]))
+        self.assertEqual(H.move_of("a fast push in"), (1.0, H.MOVES["fast"]))
+        self.assertEqual(H.move_of("slow pull back"), (H.MOVES["slow"], 1.0))
+        self.assertEqual(H.move_of("zoom out"), (H.MOVES[""], 1.0))
+        for still in ("", "static", "locked off", "pan left"):
+            self.assertIsNone(H.move_of(still))
+
+    def test_a_move_changes_every_frame_and_ends_closer(self):
+        pic = os.path.join(self.tmp, "grid.png")
+        subprocess.run([*FF.tool("ffmpeg"), "-y", "-v", "error", "-f", "lavfi", "-i",
+                        "testsrc=size=320x180", "-frames:v", "1", pic], check=True, capture_output=True)
+        out = os.path.join(self.tmp, "moving.mp4")
+        H.encode(pic, out, 48, 24, (320, 180), move=H.move_of("slow push in"))
+        self.assertEqual(F.probe(out)["frames"], 48)
+        fr = frames_of(out, 320, 180)
+        self.assertEqual(len(fr), 48)
+        # enlarged before it moves: no two frames in a row the same (no stepping)
+        self.assertTrue(all(a != b for a, b in zip(fr[1:-1], fr[2:])))
+        still = os.path.join(self.tmp, "still.mp4")
+        H.encode(pic, still, 48, 24, (320, 180))
+        st = frames_of(still, 320, 180)
+        self.assertLess(diff(st[0], st[-1]), 1.0)              # the encoder's noise
+        self.assertGreater(diff(fr[0], fr[-1]), 10 * diff(st[0], st[-1]) + 5)
+
+    def test_a_hold_with_a_push_in_says_so(self):
+        picture(self.first)
+        with open(self.script, encoding="utf-8") as fh:
+            text = fh.read()
+        self.rebuild(text.replace("## sh010\nwho: ada\ntarget: hold\n",
+                                  "## sh010\nwho: ada\ntarget: hold\ncamera: slow push-in\n", 1))
+        (q,) = self.render("sh010")["queued"]
+        self.settle()
+        sc = T.get_take(self.ep, "proxy", "sh010", q["take"]).sidecar
+        self.assertEqual(sc["status"], "ok", sc.get("save_notes"))
+        self.assertIn("pushes in 1.08x across the hold", sc["save_notes"])
+
+
 def speech(path: str, seconds: float, air: float = 0.5) -> str:
     """A stand-in line: `air` seconds of silence, then a tone, as a mono 16-bit 44.1 kHz wav
     (what lines.shot_sound_file joins)."""

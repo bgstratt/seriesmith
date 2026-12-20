@@ -195,7 +195,12 @@ A card: Two hours later.
 
 - **The picture is required**: a picture of the person's (`first:` a path), or
   `continuous: first` for a freeze frame of the shot before.
-- It reads nothing else, but write an action all the same: it's what the shot is.
+- It reads nothing else but its `camera:` line, but write an action all the same: it's what
+  the shot is.
+- **It can move.** `camera: slow push-in` closes in on the picture's centre across the hold
+  (8%; `push in` 15%, `fast push in` 30%), `slow pull back` opens out from it. A freeze held
+  dead still can look like the player stalled; a slow push keeps it alive. Any other camera
+  line holds it still.
 - **Its lines are voiced.** A hold with dialogue (a narrator over a freeze frame) makes its
   lines on the episode's voice model when it's generated, then holds the picture over them.
   The voice model is H3, rendering a tiny dub track for the sound only, unless the episode's
@@ -207,6 +212,7 @@ A card: Two hours later.
 ## sh210
 target: hold
 continuous: first
+camera: slow push-in
 dur: 4
 NARRATOR (V.O., over the freeze, dramatic): And so begins... a love story. With a fish.
 ```
