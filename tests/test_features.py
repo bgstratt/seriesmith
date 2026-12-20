@@ -232,6 +232,12 @@ class CoverageTest(unittest.TestCase):
                 "FB_Qwen3TTSVoiceDesign": {"Qwen/Qwen3-TTS-12Hz-1.7B-Base",
                                            "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
                                            "Qwen/Qwen3-TTS-Tokenizer-12Hz"},
+                # MOSS-TTS-ComfyUI's loader: each variant's repo and its tokenizer
+                # (native.py VARIANTS, loader.py _resolve_dir_for; 2026-12-19)
+                "MossTTSV15_LoadModel": {"OpenMOSS-Team/MOSS-VoiceGenerator",
+                                         "OpenMOSS-Team/MOSS-Audio-Tokenizer",
+                                         "OpenMOSS-Team/MOSS-TTS-Local-Transformer-v1.5",
+                                         "OpenMOSS-Team/MOSS-Audio-Tokenizer-v2"},
                 "SeriesmithMRT2": {"magenta-community/magenta-realtime-2",
                                    "magenta-community/magenta-realtime-2-small",
                                    "magenta-community/magenta-rt-musiccoca-torch"}}

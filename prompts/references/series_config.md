@@ -247,8 +247,8 @@ turn in words; left out, Qwen 2.1 + angles when it's installed, else `edit_targe
 `mmaudio_ambience` (non-commercial weights: not for a show that's sold). `voice_target` can also name a video model that renders a dub track,
 `minimax_h3_ref2va`, `fasth3_omni` or `ltx2`: the editor's dub tracks then start on it, and
 voice samples stay on `ltx2_voice`; a voice sample can still come from H3, as a dub track whose
-voices are made from their descriptions (seriesmith's commands guide, `render --dub-track --dub-voice generate`). Three voice models clone a character's sample rather than
-continue it: `drama3` and `qwen3_tts` on your GPU, `fishaudio_drama3` hosted and paid; each
+voices are made from their descriptions (seriesmith's commands guide, `render --dub-track --dub-voice generate`). Four voice models clone a character's sample rather than
+continue it: `drama3`, `qwen3_tts` and `moss_tts` on your GPU, `fishaudio_drama3` hosted and paid; each
 is sent the words alone, and without a sample makes the voice from the `voice` line.)
 
 How large the pictures are made is the image model's own (1024x1024 for a character's view or

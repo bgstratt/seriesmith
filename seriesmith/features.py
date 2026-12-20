@@ -103,6 +103,9 @@ PACKS: dict[str, dict] = {
     "ComfyUI-Qwen-TTS": {
         "repo": "https://github.com/flybirdxx/ComfyUI-Qwen-TTS",
         "classes": ["FB_Qwen3TTSVoiceDesign", "FB_Qwen3TTSVoiceClone"]},
+    "MOSS-TTS-ComfyUI": {
+        "repo": "https://github.com/CloudRipple/MOSS-TTS-ComfyUI",
+        "classes": ["MossTTSV15_LoadModel", "MossTTSV15_VoiceDesign", "MossTTSV15_VoiceClone"]},
 }
 
 # The node classes seriesmith's graphs use (the shipped targets' workflows and
@@ -566,6 +569,13 @@ def catalog() -> list[Feature]:
                 "later its cloning needs the pack's fix for the Mimi encoder "
                 "(flybirdxx/ComfyUI-Qwen-TTS#115).",
                 [_pack("ComfyUI-Qwen-TTS")] + _target_items("qwen3_tts"), restart=True),
+        Feature("sound.voice_moss", "sound", "Voices (MOSS-TTS)",
+                "A character's voice designed from their description, then cloned from their "
+                "sample (the voice model MOSS-TTS v1.5): CloudRipple's MOSS-TTS-ComfyUI and four "
+                "models (about 28 GB) into models/mosstts: the 1.7B VoiceGenerator, the 4B "
+                "Local-Transformer that clones at 48 kHz, and their two audio tokenizers. "
+                "Apache 2.0 (the pack MIT).",
+                [_pack("MOSS-TTS-ComfyUI")] + _target_items("moss_tts"), restart=True),
         Feature("sound.voice_fishaudio", "sound", "Voices (Fish Audio Drama 3 on Comfy; paid)",
                 "Drama 3 hosted, through ComfyUI's Fish Audio partner nodes: a character's voice "
                 "cloned from their sample, paid per take, nothing to download; a Comfy API key "

@@ -2424,7 +2424,7 @@ belongs to one video target, the series config's `series.target` (default
 `ltx2` is the second video target. See **Phase 8 as built** at the end. Today seriesmith
 ships two dozen video targets and about twenty image targets, the Comfy Router models
 among them, plus the voice models (audio: `ltx2_voice`, `drama3`, `qwen3_tts`,
-`fishaudio_drama3`, and a provider's); a show adds its own: **Hosted models, limits and
+`moss_tts`, `fishaudio_drama3`, and a provider's); a show adds its own: **Hosted models, limits and
 your own workflows**.)
 
 ### `GET /seriesmith/targets[?kind=video|image|audio][&ep=…][&ready=1]`

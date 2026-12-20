@@ -242,6 +242,7 @@ ref's own. Every picture model, and the voice model:
 | `ltx2_voice` | LTX-2.5 audio-only: one speaking voice saying a line from the script, from the character's `voice` line, or continuing the voice ref's own sample when it has one (the default for voices) |
 | `drama3` | Fish Audio Drama 3 (ComfyUI-Drama3): a character's sample cloned, the words alone sent; with no sample, its own voice steered by the `voice` line |
 | `qwen3_tts` | Qwen3-TTS 1.7B (ComfyUI-Qwen-TTS): a voice designed from the character's description, then cloned from their sample |
+| `moss_tts` | MOSS-TTS v1.5 (MOSS-TTS-ComfyUI): a voice designed from the character's description on the 1.7B VoiceGenerator, then cloned from their sample on the 4B Local-Transformer, at 48 kHz |
 | `fishaudio_drama3` | Drama 3 hosted, through ComfyUI's Fish Audio partner nodes: the sample cloned on Fish Audio's side, paid per take on the Comfy API key |
 
 What each picture model takes (generated from the models by `python tools/make_refs_md.py`):
@@ -331,6 +332,12 @@ under **Voices with:** on the Refs tab, or as the series config's `refs.voice_ta
   README draws it). With no sample it designs the voice from the character's description. On
   transformers 5.21 or later its cloning needs the pack's fix for the Mimi encoder
   ([flybirdxx/ComfyUI-Qwen-TTS#115](https://github.com/flybirdxx/ComfyUI-Qwen-TTS/pull/115)).
+- **MOSS-TTS** (`moss_tts`): [MOSS-TTS-ComfyUI](https://github.com/CloudRipple/MOSS-TTS-ComfyUI)
+  and four models (about 28 GB), downloaded by the Features window into
+  `models/mosstts/<model>/`, where the pack reads them: MOSS-VoiceGenerator (1.7B), which
+  designs the voice from the character's description when there's no sample, the
+  Local-Transformer v1.5 (4B), which clones the sample at 48 kHz, and their two audio
+  tokenizers. Its Voice Clone takes no transcript: it clones from the voice alone. Apache 2.0.
 - **Drama 3 on Comfy** (`fishaudio_drama3`): ComfyUI's own Fish Audio partner nodes, paid per
   take on the Comfy API key in Settings, nothing to download.
 
