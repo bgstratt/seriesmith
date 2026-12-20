@@ -106,6 +106,20 @@ class HoldTest(HoldEpisode):
         # without it, still blocked
         self.assertEqual(J.plan_job(self.ep, "proxy", doc, i, J.RenderRequest("sh010")).action, "blocked")
 
+    def test_the_whole_episode_queues_its_end_hold(self):
+        """No shots named, nothing rendered yet: the hold after sh020 waits for sh020's
+        take, as it does when a list names both (it was refused: "no keyframe yet")."""
+        with open(self.script, encoding="utf-8") as fh:
+            text = fh.read()
+        self.rebuild(text.replace("\n## sh030\n", "\n## sh025\ntarget: hold\ncontinuous: first\ndur: 2\n"
+                                  "A freeze on the last moment of the shot before.\n\n## sh030\n", 1))
+        got = self.render()
+        self.assertNotIn("sh025", [e["shot"] for e in got["errors"]], got["errors"])
+        self.assertNotIn("sh025", [s["shot"] for s in got["skipped"]])
+        self.assertIn({"shot": "sh025", "after": "its first frame is cut from sh020's new take in "
+                                                 "this run when its render starts"},
+                      got["continuity_at_start"])
+
     def card_on(self, shot: str) -> str:
         from seriesmith.core import board as BD
         path = os.path.join(self.ep, "refs", "shots", shot, "first.png")

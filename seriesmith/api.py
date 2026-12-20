@@ -1983,7 +1983,9 @@ def post_render(ctx: Context, body):
     # render starts, from the take the cut uses then (a take queued ahead of it in
     # this run has rendered by then), so a whole chain queues at once; one with
     # nothing to start from isn't queued (it would render without its first frame)
-    cont = continuity_before_render(ep, pass_, shots)
+    # the whole episode (no shots named) is every shot of it: a shot whose previous
+    # shot renders in this run waits for its take, as in a list naming both
+    cont = continuity_before_render(ep, pass_, shots if shots is not None else J.built_order(ep, pass_))
     template.continuity = cont["live"] or None
     held = {e["shot"] for e in cont["errors"]}
     todo = shots
