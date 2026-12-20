@@ -172,6 +172,111 @@ class HoldTest(HoldEpisode):
             H.encode(pic, out, 0, 24, (320, 180))
 
 
+def speech(path: str, seconds: float, air: float = 0.5) -> str:
+    """A stand-in line: `air` seconds of silence, then a tone, as a mono 16-bit 44.1 kHz wav
+    (what lines.shot_sound_file joins)."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    subprocess.run([*FF.tool("ffmpeg"), "-y", "-v", "error", "-f", "lavfi", "-i",
+                    f"sine=frequency=300:duration={seconds}", "-af",
+                    f"adelay={int(air * 1000)}:all=1", "-ac", "1", "-ar", "44100",
+                    "-c:a", "pcm_s16le", path], check=True, capture_output=True)
+    return path
+
+
+def first_sound(path: str) -> float:
+    """When `path`'s sound starts, in seconds (ffmpeg's silencedetect)."""
+    r = subprocess.run([*FF.tool("ffmpeg"), "-v", "info", "-i", path, "-af",
+                        "silencedetect=noise=-35dB:d=0.05", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    import re
+    ends = re.findall(r"silence_end: ([0-9.]+)", r.stderr)
+    starts = re.findall(r"silence_start: ([0-9.]+)", r.stderr)
+    return float(ends[0]) if ends and starts and float(starts[0]) < 0.01 else 0.0
+
+
+class HoldVoiceTest(HoldEpisode):
+    """A held picture voicing its own line (docs/HOLD_VOICES.md): its sound set to dub its lines'
+    takes, the voice laid in `lead` frames after the cut, the hold keeping its own length."""
+
+    def setUp(self):
+        super().setUp()
+        with open(self.script, encoding="utf-8") as fh:
+            text = fh.read()
+        self.rebuild(text.replace("text: OPEN 24 HOURS\n", "text: OPEN 24 HOURS\nADA: We never close.\n", 1))
+        picture(self.first)
+
+    def line_take(self, seconds: float) -> None:
+        from seriesmith import lines as LN
+        wav = speech(os.path.join(LN.folder(self.ep), "sh010.1_t01.wav"), seconds)
+        LN.save(self.ep, {"lines": {"sh010.1": {"picked": 1, "takes": [
+            {"take": 1, "status": "ok", "text": "We never close.", "file": os.path.relpath(wav, self.ep)}]}}})
+        from seriesmith import edit as E
+        E.set_sound(self.ep, ["sh010"], {"mode": "dub", "dub": {"from": "line"}, "lead": 12})
+
+    def held(self) -> T.Take:
+        (q,) = self.render("sh010")["queued"]
+        self.settle()
+        t = T.get_take(self.ep, "proxy", "sh010", q["take"])
+        self.assertEqual(t.sidecar["status"], "ok", t.sidecar.get("save_notes") or t.sidecar.get("error"))
+        return t
+
+    def test_a_hold_dubs_its_line_after_the_lead(self):
+        self.line_take(1.0)
+        t = self.held()
+        info = F.probe(t.paths.mp4)
+        self.assertTrue(info["audio"])
+        self.assertEqual(info["frames"], self.entry()["length"])        # its own length, not the line's
+        # the line's own half second of air trimmed, then 12 frames
+        self.assertAlmostEqual(first_sound(t.paths.mp4), 12 / info["fps"], delta=0.08)
+        self.assertNotIn("past the hold's end", t.sidecar.get("save_notes") or "")
+
+    def test_a_line_longer_than_the_hold_is_cut_at_its_end(self):
+        self.line_take(4.0)
+        t = self.held()
+        self.assertEqual(F.probe(t.paths.mp4)["frames"], self.entry()["length"])
+        self.assertIn("past the hold's end", t.sidecar.get("save_notes") or "")
+
+    def test_a_hold_with_lines_voices_them_first(self):
+        """Generate on a hold with a line and no sound set: a dub track on the voice model (H3), then
+        a step that dubs the hold with it and holds it again; held over the voice, at the default lead."""
+        got = self.render("sh010")
+        self.assertEqual(got["queued"], [])                      # not held silent
+        (v,) = got["voiced"]
+        self.assertEqual((v["shot"], v["voice"], v["model"]), ("sh010", "dub", J.dub_target(self.ep)))
+        self.assertEqual(len(got["steps"]), 1)
+        (d,) = T.dub_tracks(self.ep, "sh010")
+        self.assertEqual(T.shot_sound(T.load_overrides(self.ep), "sh010"),
+                         {"mode": "dub", "dub": {"from": "dub", "take": d.take}})
+        # the fake ComfyUI's track has no sound: given one, the hold is held over it
+        speech(d.paths.h3_wav, 1.0)
+        t = self.held()
+        info = F.probe(t.paths.mp4)
+        self.assertTrue(info["audio"])
+        self.assertAlmostEqual(first_sound(t.paths.mp4), H.HOLD_LEAD / info["fps"], delta=0.08)
+        # a hold whose sound is set isn't voiced again
+        self.assertNotIn("voiced", self.render("sh010", redo=True))
+
+    def test_the_route_voices_a_hold_and_nothing_else(self):
+        code, out = A.post_hold_voice(self.ctx, {"ep": self.ep, "pass": "proxy", "shot": "sh010", "lead": 4})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["voice"], "dub")
+        self.settle()
+        self.assertEqual(T.shot_sound(T.load_overrides(self.ep), "sh010")["lead"], 4)
+        code, out = A.post_hold_voice(self.ctx, {"ep": self.ep, "pass": "proxy", "shot": "sh020"})
+        self.assertEqual(code, 400, out)
+        self.assertIn("isn't a held picture", out["error"])
+        code, out = A.post_hold_voice(self.ctx, {"ep": self.ep, "pass": "proxy", "shot": "sh010", "lead": -2})
+        self.assertEqual(code, 400, out)
+        code, out = A.post_hold_voice(self.ctx, {"ep": self.ep, "pass": "proxy", "shot": "sh999"})
+        self.assertEqual(code, 404, out)
+
+    def test_the_lead_is_checked(self):
+        for bad in (-1, 1.5, True, 999):
+            with self.assertRaises(ValueError):
+                T.check_sound({"mode": "dub", "dub": {"from": "line"}, "lead": bad})
+        self.assertEqual(T.check_sound({"mode": "dub", "dub": {"from": "line"}, "lead": 0})["lead"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -187,6 +292,9 @@ class ColorMatchTest(HoldEpisode):
         with open(self.script, encoding="utf-8") as fh:
             text = fh.read()
         self.rebuild(text.replace("## sh020\n", "## sh020\ntarget: hold\n", 1))
+        # sh020 speaks: held silent, as its sound says (a hold with lines is otherwise voiced first)
+        from seriesmith import edit as E
+        E.set_sound(self.ep, ["sh020"], {"mode": "generate"})
 
     def test_match_brings_a_clip_in_line(self):
         from seriesmith import color as COL
@@ -242,6 +350,9 @@ class LookTest(HoldEpisode):
         for sid in ("sh020", "sh030", "sh040"):
             text = text.replace(f"## {sid}\n", f"## {sid}\ntarget: hold\n", 1)
         self.rebuild(text)
+        # held silent, as their sound says (a hold with lines is otherwise voiced first)
+        from seriesmith import edit as E
+        E.set_sound(self.ep, ["sh010", "sh020", "sh030", "sh040"], {"mode": "generate"})
 
     def held(self, sid: str, mix: str | None = None) -> None:
         """sid's picture: a gradient, its channels scaled by `mix` (colorchannelmixer)."""

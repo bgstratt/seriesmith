@@ -1984,6 +1984,8 @@ def queue_shots(root: str, pass_: str, shot_ids: list[str] | None,
     Returns {"queued": [{shot, take, prompt_id, seed, seed_source, target}],
     "skipped": [{shot, take, reason}], "errors": [{shot, error, take?}]}. A
     shot that fails to queue has its take marked failed; the others still queue.
+    A held picture with lines and no sound set isn't queued: it's in
+    "voice_first", for the caller to voice and then hold (api._voice_hold).
     """
     docs = J.load_shotlists(root, pass_)
     ov = T.load_overrides(root)
@@ -2009,6 +2011,7 @@ def queue_shots(root: str, pass_: str, shot_ids: list[str] | None,
         return clouds[name]
     queued_ids: dict[str, str] = {}          # runner: shot -> its queue job, for `after`
     cut_order = None
+    spoken = None                            # the script's shots with lines, read when a hold asks
     for sid in (shot_ids if shot_ids is not None else list(index)):
         if sid not in index:
             out["errors"].append({"shot": sid, "error": f"{sid} is not in "
@@ -2033,6 +2036,15 @@ def queue_shots(root: str, pass_: str, shot_ids: list[str] | None,
         if job.action == "error":
             out["errors"].append({"shot": sid, "error": job.error})
             continue
+        if HO.is_hold(J.job_target(job)) and not template.dub_track and job.sound is None:
+            # a held picture with lines and no sound set voices them first (docs/HOLD_VOICES.md):
+            # the caller queues the voice, then the hold over it (api._voice_hold)
+            if spoken is None:
+                from seriesmith import lines as LN
+                spoken = {s["id"] for s in LN.script_shots(root) if s["lines"]}
+            if sid in spoken:
+                out.setdefault("voice_first", []).append(sid)
+                continue
         if HO.is_hold(J.job_target(job)):
             # a held picture: no model, no backend; ffmpeg on the local lane
             try:

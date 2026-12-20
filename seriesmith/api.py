@@ -906,9 +906,11 @@ def _dub_step(ctx: Context, p: dict) -> str:
         if t is None or not t.usable:
             raise RuntimeError(f"dub track {n} didn't come out: nothing rendered")
         was = T.shot_sound(T.load_overrides(ep), shot) or {}
+        lead = p.get("lead", was.get("lead"))
         E.set_sound(ep, [shot], {"mode": "dub", "dub": {"from": "dub", "take": n},
                                  **({"keep_foley": False} if was.get("mode") == "dub"
-                                    and was.get("keep_foley") is False else {})})
+                                    and was.get("keep_foley") is False else {}),
+                                 **({"lead": lead} if lead is not None else {})})
         report(line=f"{shot} dubbed with dub track {n}")
         episode_event(ctx, ep)
         body = {"ep": ep, "pass": pass_, "shots": [shot], "redo": True,
@@ -923,6 +925,157 @@ def _dub_step(ctx: Context, p: dict) -> str:
         f"{os.path.basename(os.path.normpath(ep))} {shot}: render once its dub track is made",
         then, info={"ep": ep, "shot": shot, "pass": pass_}, wait=wait,
         spec={"step": "dub", "params": p})
+
+
+def _lines_step(ctx: Context, p: dict) -> str:
+    """A held picture's voice from its lines (_voice_hold): once each of the shot's lines has its
+    take `takes[line]` made, those are picked, the shot dubs its lines (`lead` kept), and it's held
+    again over them. A line that didn't come out stops there."""
+    from seriesmith import lines as LN
+    ep, pass_, shot, want = p["ep"], p["pass"], p["shot"], dict(p["takes"])
+
+    def state(lid: str, n: int) -> str:
+        row = (LN.load(ep)["lines"].get(lid) or {})
+        return next((t.get("status") for t in row.get("takes") or [] if t.get("take") == n), "missing")
+
+    def wait() -> bool:
+        return any(state(lid, int(n)) == "running" for lid, n in want.items())
+
+    def then(report) -> str:
+        bad = [lid for lid, n in want.items() if state(lid, int(n)) != "ok"]
+        if bad:
+            raise RuntimeError(f"line {bad[0]} didn't come out: nothing held")
+        for lid, n in want.items():
+            LN.pick(ep, lid, int(n))
+        E.set_sound(ep, [shot], {"mode": "dub", "dub": {"from": "line"},
+                                 **({"lead": p["lead"]} if p.get("lead") is not None else {})})
+        report(line=f"{shot} dubbed with its lines")
+        episode_event(ctx, ep)
+        body = {"ep": ep, "pass": pass_, "shots": [shot], "redo": True}
+        status, data = post_render(ctx, body) if ctx.runner.ask is None \
+            else ctx.runner.ask("/seriesmith/render", body)
+        if status >= 400 or data.get("errors"):
+            err = data.get("error") or (data.get("errors") or [{}])[0].get("error")
+            raise RuntimeError(str(err or "the hold wasn't queued")[:400])
+        report(line=f"{shot}: held over its voice")
+        return "succeeded"
+    return ctx.runner.enqueue_step(
+        f"{os.path.basename(os.path.normpath(ep))} {shot}: hold once its lines are made",
+        then, info={"ep": ep, "shot": shot, "pass": pass_}, wait=wait,
+        spec={"step": "lines", "params": p})
+
+
+def _has_samples(ep: str, shot: str) -> bool:
+    """Whether every character speaking in `shot` has a voice sample to clone."""
+    from seriesmith import lines as LN
+    from seriesmith import refs as R
+    s = R.load_series(ep)
+    cfg = LN._config(ep)
+    for ln in LN.shot_lines(ep, shot):
+        try:
+            ref = R.find_ref(s, f"voice:{LN._base(cfg, ln['who'])}")
+        except Exception:                                 # noqa: BLE001  no such voice: nothing to clone
+            return False
+        if not (ref.file and os.path.isfile(ref.file)):
+            return False
+    return True
+
+
+def _voice_hold(ctx: Context, ep: str, pass_: str, shot: str, model: str | None = None,
+                lead: int | None = None, confirm_chars=None, backend: str | None = None) -> dict:
+    """A held picture's lines voiced, then the picture held over them (docs/HOLD_VOICES.md).
+    `model`: a voice model (TG.voice_targets), else the episode's. A video one (H3) renders the shot
+    tiny for its sound, a dub track (cloned from the speakers' samples when they all have one); an
+    audio one makes a take of each line. Either way a step then dubs the hold with it and holds it
+    again. A model on a provider is paid: it needs `confirm_chars`, as POST /lines/generate does.
+    {"voice": "dub" | "lines", "model", "queued": [...], "steps": [...]}"""
+    from seriesmith import jobs as J
+    from seriesmith import lines as LN
+    if ctx.runner is None:
+        raise ApiError(400, "a hold's voice goes on seriesmith's queue, which this server hasn't got")
+    lines = LN.shot_lines(ep, shot)
+    if not lines:
+        raise ApiError(400, f"{shot} has no lines to voice")
+    if lead is not None:
+        T.check_sound({"mode": "dub", "dub": {"from": "line"}, "lead": lead})
+    model = model or J.dub_target(ep)
+    kind = TG.voice_kind(model)
+    if kind is None:
+        try:
+            kind = TG.load_target(model, "audio", root=ep).kind
+        except (TG.TargetError, TypeError):
+            raise ApiError(400, f"there's no voice model called {model}") from None
+    if kind == "video":
+        body = {"ep": ep, "pass": pass_, "shots": [shot], "redo": True, "dub_track": True,
+                "dub_voice": "clone" if _has_samples(ep, shot) else "generate", "target": model,
+                "note": "a held picture's voice", **({"backend": backend} if backend else {})}
+        status, data = post_render(ctx, body)
+        if status >= 400:
+            raise ApiError(status, data.get("error") or "the dub track wasn't queued")
+        steps = [_dub_step(ctx, {"ep": ep, "pass": pass_, "shot": q["shot"], "take": q["take"],
+                                 **({"lead": lead} if lead is not None else {}),
+                                 **({"backend": backend} if backend else {})})
+                 for q in data.get("queued") or []]
+        return {"voice": "dub", "model": model, "queued": data.get("queued") or [],
+                "errors": data.get("errors") or [], "skipped": data.get("skipped") or [], "steps": steps}
+    t, why = _lines_target(ep, model)
+    if t is None:
+        raise ApiError(400, why)
+    plan = LN.plan(ep, t)
+    rows = [r for r in plan["lines"] if r["shot"] == shot]
+    silent = sorted({r["name"] for r in rows if not r["speaker"]})
+    if silent:
+        raise ApiError(400, f"pick a speaker first for {', '.join(silent)}: nothing was sent")
+    chars = sum(r["chars"] for r in rows)
+    if TG.is_hosted(t.spec) and confirm_chars != chars:
+        raise ApiError(409, f"{t.label} is paid: that's {chars} characters, confirm them (confirm_chars)",
+                       chars=chars)
+    local = None
+    if not TG.is_hosted(t.spec):
+        local = {"base": R.resolve_workflow(getattr(ctx.comfy, "base", None), None, t)[0],
+                 "listing": J.model_lister(ctx.comfy, ctx.model_choices), "resolve": ctx.model_resolve,
+                 "cache": ctx.model_cache}
+    queued, takes = [], {}
+    for r in rows:
+        name = J.backend_choice({}, r["id"], t, backend, ep)[0]
+        n, qid = ctx.runner.enqueue_line(ep, r, t, name, local)
+        queued.append({"line": r["id"], "take": n, "job": qid})
+        takes[r["id"]] = n
+    step = _lines_step(ctx, {"ep": ep, "pass": pass_, "shot": shot, "takes": takes,
+                             **({"lead": lead} if lead is not None else {})})
+    episode_event(ctx, ep)
+    return {"voice": "lines", "model": t.id, "queued": queued, "errors": [], "skipped": [], "steps": [step]}
+
+
+@handler
+def post_hold_voice(ctx: Context, body):
+    """POST /seriesmith/hold/voice {ep, pass, shot, model?, lead?, confirm_chars?, backend?}: a held
+    shot's lines voiced on a voice model (the episode's when unset), then the picture held over them,
+    the voice `lead` frames in (hold.HOLD_LEAD when unset). _voice_hold's answer."""
+    body = body_dict(body)
+    ep = check_ep(ctx, body.get("ep"))
+    pass_ = body.get("pass") or "final"
+    if pass_ not in T.PASSES:
+        raise ApiError(400, f"pass must be one of {', '.join(T.PASSES)}")
+    shot = body.get("shot")
+    if not isinstance(shot, str) or not shot:
+        raise ApiError(400, "shot must be a shot's id")
+    from seriesmith import hold as H
+    from seriesmith import jobs as J
+    try:
+        doc, _ = J.find_shot(ep, pass_, shot)
+    except KeyError as e:
+        raise ApiError(404, str(e).strip("'\"")) from None
+    tid = J.target_choice(T.load_overrides(ep), shot, J.shotlist_target(doc).id, None, ep)[0]
+    if not H.is_hold(TG.load_target(tid, "video", root=ep)):
+        raise ApiError(400, f"{shot} isn't a held picture: its voice comes with its render")
+    lead = body.get("lead")
+    try:
+        out = _voice_hold(ctx, ep, pass_, shot, _opt_str(body, "model") or None, lead,
+                          body.get("confirm_chars"), _opt_str(body, "backend") or None)
+    except ValueError as e:
+        raise ApiError(400, str(e)) from None
+    return 200, out
 
 
 RETRY_WAIT = 300          # seconds a finished take's retry step waits for its checks
@@ -1071,6 +1224,7 @@ def _sketch_step(ctx: Context, p: dict) -> str:
 
 
 STEPS = {"clip": _clip_step, "frame": _frame_step, "views": _views_step, "dub": _dub_step,
+         "lines": _lines_step,
          "sketch": _sketch_step, "retry": _retry_step, "retry_frame": _retry_frame_step}
 
 
@@ -1761,6 +1915,18 @@ def post_render(ctx: Context, body):
                                model_list=ctx.model_choices, review_copy=review_copy(ctx),
                                save_frames=save_frames, runner=ctx.runner, backend=backend)
     result["errors"] += [{"shot": e["shot"], "error": e["error"]} for e in cont["errors"]]
+    # a held picture's lines voiced first, then it's held over them (docs/HOLD_VOICES.md)
+    for sid in result.pop("voice_first", []):
+        try:
+            v = _voice_hold(ctx, ep, pass_, sid, backend=body.get("backend") or None)
+        except ApiError as e:
+            result["errors"].append({"shot": sid, "error": f"can't voice its lines: {e}"})
+            continue
+        result.setdefault("voiced", []).append({"shot": sid, "voice": v["voice"], "model": v["model"],
+                                                "queued": v["queued"]})
+        result["errors"] += [{"shot": sid, "error": f"its voice: {x.get('error')}"} for x in v["errors"]]
+        result["skipped"] += [{**x, "reason": f"its voice: {x.get('reason')}"} for x in v["skipped"]]
+        result["steps"] = result.get("steps", []) + v["steps"]
     if then_render:
         result["steps"] = [_dub_step(ctx, {"ep": ep, "pass": pass_, "shot": q["shot"], "take": q["take"],
                                            **({"backend": body["backend"]} if body.get("backend") else {})})
@@ -7694,6 +7860,7 @@ ROUTES = [
     ("POST", "/seriesmith/refs/keyframe", post_refs_keyframe, "body"),
     ("POST", "/seriesmith/frame/save", post_frame_save, "body"),
     ("POST", "/seriesmith/render/fallback", post_render_fallback, "body"),
+    ("POST", "/seriesmith/hold/voice", post_hold_voice, "body"),
     ("POST", "/seriesmith/refs/voice-from-take", post_refs_voice_from_take, "body"),
     ("PUT", "/seriesmith/refs/override", put_refs_override, "body"),
     ("DELETE", "/seriesmith/refs/override", delete_refs_override, "query"),

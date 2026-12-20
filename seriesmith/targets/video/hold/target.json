@@ -31,7 +31,9 @@
     "keyframe_required": {
       "first": "a held shot holds its first keyframe: drop a picture on it, import one, give it `continuous: first` (the previous shot's last frame), or use a frame of a take"
     },
-    "prompt": "prose_silent"
+    "prompt": "prose_silent",
+    "voices_dialogue": true,
+    "_voices_note": "A shot with lines and no sound set is voiced first on Generate: its lines on the voice model (an H3 dub track, or a take per line on an audio model), then the picture held over them, the voice `lead` frames in (docs/HOLD_VOICES.md)."
   },
 
   "presets": {

@@ -2270,6 +2270,10 @@ export function createMockApi(emit: Emit, opts: MockOptions = {}): Api & { outsi
       need(req.ep);
       return refs.import(req);
     },
+    async holdVoice(req) {
+      need(req.ep);
+      return { voice: "dub", model: req.model ?? "minimax_h3_ref2va", queued: [{ shot: req.shot, take: 1 }], steps: ["mock-step"] };
+    },
     async renderFallback(req) {
       return { did: `on minimax_h3_fl2va from ${req.shot}'s first frame`, frame: "take", target: "minimax_h3_fl2va", lines: [] };
     },

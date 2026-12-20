@@ -1,0 +1,75 @@
+# Hold voices: a held shot's lines from a voice model
+
+Status: built 2026-12-19 (branch attention-and-views).
+
+## What it's for
+
+A held picture (`target: hold`) makes no sound. Its dialogue, such as a narrator over a freeze, has
+always been made somewhere else. Each line was recorded as a voice-over shot in a scratch episode,
+then the voice stem was cut from that take and laid in the mix by hand (What's Your 20?'s
+`tools/narrator.py`). This change lets a hold voice its own lines. You pick a voice model, it makes
+the line, and the hold's take carries that line under the picture.
+
+## What's already here
+
+- **Dub tracks** (`jobs.RenderRequest.dub_track`). A shot is rendered on the voice model (H3 Ref2VA)
+  at 64x64 for its sound only and kept in `<ep>/dub/<shot>/`. With `dub_voice: generate` the voice
+  comes from the character's `voice` line, and with `clone` it comes from their sample.
+- **Lines** (`lines.py`). Each line is a take from an audio target (Qwen3-TTS, LTX voice, Drama3, a
+  provider's), and `shot_sound_file` joins a shot's picked takes into one file.
+- **A shot's sound set to dub** (`overrides.json` `sound`). It can come from `track`, `take`, `dub`
+  or `line`, and `jobs.apply_sound` makes it the shot's `audio_file`.
+- **Hold's dub policy**. `hold.dub_audio` lays the recording's window, or the file, under the
+  picture.
+
+What's missing is one refusal. `apply_sound` asks the target for `DUB_BY_FILE`, Hold doesn't have
+it, and so "Dub track, then render" on a hold fails with "Hold can't dub a track of its own".
+
+## The design
+
+1. **Hold dubs a file.** Hold gets `DUB_BY_FILE`, and `hold.dub_audio` lays the shot's
+   `audio_file`. The hold keeps the length the script gave it, even when the dub is a line. A held
+   picture's length is the edit's, so the hold doesn't stretch to fit the line. A line longer than
+   the hold is cut at the hold's end, and the take's notes say so.
+2. **A voice model on the hold.** The hold's Sound card offers a voice model for its lines. The list
+   holds the voice models seriesmith already has:
+   - the audio targets, which go through `lines`. Each line is a take there, picked there, and the
+     hold dubs `line`.
+   - **H3 (sound only, 64x64)**, which goes through the dub track. The hold is rendered on H3
+     Ref2VA at 64x64 for its sound, and the hold dubs `dub` with that take.
+
+   Choosing one queues the voice and then the hold, the way "Dub track, then render" does now.
+   This is one step for both kinds of model.
+3. **A hold with lines dubs by default.** When a hold has dialogue and its sound isn't set,
+   "Generate" (`POST /render`) makes the voice on the episode's dub-track model (`jobs.dub_target`:
+   H3 Ref2VA unless the episode's voice model is another video one), then holds the picture over
+   it. This replaces the old behaviour, where it held silent and `check` warned "Hold makes no
+   sound". `check` now says which holds it voices. A hold with no lines stays silent, as before.
+   Any sound set on the shot is kept as set, so `generate` holds it silent. The command line's
+   `seriesmith render` doesn't voice a hold: that's the server's (it needs the queue's steps).
+4. **Where the line starts.** A hold's voice starts a little after the cut by default. The lead is
+   a `lead` in the sound block, in frames, 8 by default, and set on the Sound card. The rest of the
+   line plays through to the hold's end.
+
+## What doesn't change
+
+- A hold with no lines, a card or a title, is silent, as now.
+- The mix still decides how loud the voice is and where it sits against music. The hold's take
+  carries the voice, and the cut plays it on the dialogue track.
+- A cut entry's own `audio` still wins over the take's sound.
+
+## Checklist
+
+- [x] Hold dubs a file (`jobs.apply_sound`: a hold never follows the line; `hold.render` places
+      the voice); the hold keeps its own length; a long line is cut at the end, with a note
+- [x] `lead` in the sound block (frames; `takes.check_sound`, `hold.voice_lead`, kept by the
+      `dub` and `lines` steps)
+- [x] the hold's dialogue dubs by default (`edit.queue_shots` `voice_first`, `api._voice_hold`);
+      `check` says which holds it voices (target.json `recipe.voices_dialogue`)
+- [x] `POST /seriesmith/hold/voice`; the Sound card's **Its voice** (audio targets and H3 sound
+      only, the lead, voice then hold in one step)
+- [x] tests (tests/test_hold.py `HoldVoiceTest`): a line, a dub track by default, the lead, a long
+      line cut, the route
+- [x] docs: AUTHORING, EDITOR, API
+- [ ] live: arc 01 ep01 sh006 and sh210 voiced from their scripts on H3, against the hand-laid
+      narrator lines

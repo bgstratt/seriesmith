@@ -190,6 +190,8 @@ export interface ShotSound {
   dub?: DubSource;
   /** a dub: false for the voice alone (no sound of the model's under it); absent: kept */
   keep_foley?: boolean;
+  /** a held picture's voice: frames after the cut it starts (absent: 8) */
+  lead?: number;
   /** a dub: its source as the editor says it ("dub track 2", "t02 (proxy)") */
   label?: string;
   /** a dub: the file its source plays (episode-relative), null for the track or one missing */
@@ -2210,6 +2212,8 @@ export interface Target {
     voice_reference?: boolean;
     /** it can dub a track of its own: a take's sound, a dub track */
     dubs_tracks?: boolean;
+    /** a held picture: its lines voiced on a voice model, then held over them (POST /hold/voice) */
+    voices_dialogue?: boolean;
     /** it can make frames of a take again, the rest held (redo_range) */
     remakes_frames?: boolean;
     /** it can make a dub track (a voice model beside the audio targets: refs.voice_target) */

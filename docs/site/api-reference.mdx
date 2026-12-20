@@ -2356,9 +2356,36 @@ top-level `sound`, beside the script's `policy:` and `audio.mode`, which it beat
 - A take's record keeps the `sound` it was made with; one made with another sound than the
   shot's now is stale `sound`.
 
+- A held picture (`hold`) dubs a take, a dub track or its lines too, keeping its own
+  length. A voice made for it (a dub track, or its lines' takes) is trimmed to its first
+  sound and starts `lead` frames after the cut (`"lead": 0`-240, default 8). A line longer
+  than the hold is cut at its end, and the take's notes say so. A recording's window or
+  another take's sound keeps its own timing.
+
 ### `PUT /seriesmith/sound`
 Body `{"ep", "shots": [...], "sound": {...} | null}` (null: back to the script's). A dub of a
 take or a dub track is one shot's. Returns `{shots, sound}`; emits `seriesmith.episode`.
+
+### `POST /seriesmith/hold/voice`
+A held shot's lines voiced, then the picture held over them (docs/HOLD_VOICES.md). Body
+`{"ep", "pass", "shot", "model"?, "lead"?, "confirm_chars"?, "backend"?}`.
+
+- `model`: a voice model (`TG.voice_targets`); absent, the episode's dub-track model (H3
+  Ref2VA unless the episode's voice model is another video one).
+- A video model renders the shot tiny for its sound (a dub track, its voices cloned when
+  every speaker has a sample, else made from their `voice` words). A step (`dub`) then sets
+  the shot's sound to that track and holds it again.
+- An audio model makes a take of each of the shot's lines (as `POST /lines/generate`). A
+  step (`lines`) then picks those takes, sets the shot to dub its lines, and holds it again.
+  A model on a provider is paid: **409** with `chars` until `confirm_chars` matches.
+- **400** for a shot that isn't held or has no lines; **404** for one not in the pass.
+
+Returns `{"voice": "dub" | "lines", "model", "queued", "errors", "skipped", "steps"}`.
+
+`POST /seriesmith/render` does the same on its own for a held shot with lines whose sound
+isn't set: it isn't held silent but voiced first. Its answer's `voiced` lists those shots
+(`{shot, voice, model, queued}`), their steps in `steps`. Setting the hold's sound to anything
+keeps it as set: `generate` holds it silent.
 
 ### `GET /seriesmith/dubs?ep=…&shot=…`
 What the shot can be dubbed to: `{"shot", "sound", "track": {"file", "in", "out"} | null, "dubs": [{take, status, file, target, seed, note, finished, save_notes, seconds}], "takes": [{... , "pass"}]}` (its dub tracks, then every finished take with sound in either

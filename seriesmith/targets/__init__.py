@@ -972,7 +972,10 @@ class Target:
                 # clone made in the graph, or sent as an audio reference)
                 "voice_reference": bool(r.get("voice_slots")) or "clone" in self.policies,
                 # it can dub a file: a take's sound, a dub track (jobs.apply_sound)
-                "dubs_tracks": self.supports("DUB_BY_FILE"),
+                "dubs_tracks": self.supports("DUB_BY_FILE") or self.spec.get("local_render") == "hold",
+                # a held picture: its lines voiced on a voice model, then held over them
+                # (POST /seriesmith/hold/voice, docs/HOLD_VOICES.md)
+                "voices_dialogue": bool(r.get("voices_dialogue")),
                 # frames of a take made again, the rest held (jobs.plan_range)
                 "remakes_frames": bool(self.spec.get("range") or (self.spec.get("continuous") or {}).get("latent")),
                 # it can make a dub track (a voice model: refs.voice_target)

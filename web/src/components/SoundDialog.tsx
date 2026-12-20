@@ -5,6 +5,8 @@
 //   Dub to      the recording's aligned window, a dub track (the shot rendered tiny
 //               on a voice model for its sound only), or a take's sound; the
 //               model's own sound under the voice, or the voice alone
+//   Its voice   a held picture with lines: voiced on a voice model, then held over it,
+//               the voice a few frames after the cut (docs/HOLD_VOICES.md)
 //   In the cut  what the cut plays for it: its take's own sound, or another sound
 //               in its place (Replace audio: no render, the mouths don't follow)
 //
@@ -12,12 +14,12 @@
 // stale); the last changes no render. Several shots: the next take only.
 
 import { useEffect, useRef, useState } from "react";
-import { closeSound, generateDubTracks, openClipAudio, renderShots, setSound } from "../actions";
+import { closeSound, generateDubTracks, openClipAudio, renderShots, setSound, voiceHold } from "../actions";
 import { setClipAudio } from "../cutActions";
 import { api } from "../host";
 import { audioOf } from "../lib/audioSource";
 import { tn } from "../lib/format";
-import { dubBlock, dubTrackBlock, dubTrackDefault, dubTrackModels } from "../lib/readiness";
+import { dubBlock, dubTrackBlock, dubTrackDefault, dubTrackModels, isVoiceModel } from "../lib/readiness";
 import { seriesDefaultTarget, shotTarget, targetShort } from "../lib/targets";
 import { statusKey, useApp } from "../store";
 import type { CutAudioSource, DubOption, DubSource, DubSources, ShotSound } from "../types";
@@ -119,6 +121,8 @@ export function SoundCard({ shot, focus, cut = true }: { shot: string; focus?: "
     }
   };
   const noModel = dubTrackBlock(targets, model);
+  const shotModel = targets?.targets.find((t) => t.id === shotTarget(status, def));
+  const held = !!shotModel?.capabilities?.voices_dialogue && (status?.lines?.length ?? 0) > 0;
   const okDubs = (src?.dubs ?? []).filter((d) => d.status === "ok" && d.file);
   const okTakes = (src?.takes ?? []).filter((t) => t.file);
 
@@ -141,6 +145,8 @@ export function SoundCard({ shot, focus, cut = true }: { shot: string; focus?: "
             ?? "As the script and series config say. Choose another for this shot alone; its takes made otherwise go stale, so Re-render stale catches them."}
         </span>
       </div>
+
+      {held && <HoldVoice shot={shot} current={current} served={dubTrackDefault(served)} onQueued={() => setTimeout(load, 800)} />}
 
       {/* ---- a dub: one choice, for the next take and the cut ---- */}
       {mode === "dub" && (
@@ -229,6 +235,48 @@ export function SoundCard({ shot, focus, cut = true }: { shot: string; focus?: "
 }
 
 /** Another shot's take to dub to: its takes read once a shot is chosen. */
+/** A held picture's voice: its lines on a voice model (an H3 dub track, or a take per line on an
+ * audio model), then the picture held over them, `lead` frames after the cut. */
+function HoldVoice({ shot, current, served, onQueued }: { shot: string; current: ShotSound | null; served: string; onQueued: () => void }) {
+  const targets = useApp((s) => s.targets);
+  const models = (targets?.targets ?? []).filter((t) => isVoiceModel(t) && !t.draft);
+  const [model, setModel] = useState(served);
+  const [lead, setLead] = useState<number>(current?.lead ?? 8);
+  useEffect(() => setLead(current?.lead ?? 8), [current?.lead]);
+  const busy = useApp((s) => s.busy[`holdvoice|${shot}`] ?? false);
+  const voiced = current?.mode === "dub" && (current.dub?.from === "dub" || current.dub?.from === "line");
+  const setLeadNow = (n: number) => {
+    setLead(n);
+    if (voiced && current) void setSound([shot], { ...current, lead: n });
+  };
+  return (
+    <div className="h3-col" style={{ gap: 6 }}>
+      <b>Its voice</b>
+      <span className="h3-small h3-muted">
+        A held picture makes no sound: its lines are voiced on a voice model, then the picture is held over them.
+        {voiced ? ` Now: ${current?.label ?? "its voice"}.` : " Generate does this on its own the first time."}
+      </span>
+      <span className="h3-row h3-wrap" style={{ gap: 6 }}>
+        <select className="h3-in" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Voice model for its lines">
+          {models.map((v) => <option key={v.id} value={v.id}>{(v.short ?? v.label) + (v.kind === "video" ? " (sound only)" : "")}</option>)}
+          {!models.some((v) => v.id === model) && <option value={model}>{model}</option>}
+        </select>
+        <label className="h3-row h3-small" style={{ gap: 4 }} title="How many frames after the cut the voice starts">
+          starts
+          <input className="h3-in" type="number" min={0} max={240} step={1} value={lead} style={{ width: 56 }}
+            onChange={(e) => { const n = Math.max(0, Math.min(240, Math.round(Number(e.target.value) || 0))); setLeadNow(n); }} />
+          frames in
+        </label>
+        <button className="h3-btn" disabled={busy}
+          title={`Voice ${shot}'s lines on ${models.find((v) => v.id === model)?.short ?? model}, then hold the picture over them`}
+          onClick={() => void voiceHold(shot, model, lead).then((ok) => ok && onQueued())}>
+          <i className="pi pi-microphone" /> {voiced ? "Voice it again, then hold" : "Voice it, then hold"}
+        </button>
+      </span>
+    </div>
+  );
+}
+
 function OtherShotTake({ ep, shot, onPick }: { ep: string; shot: string; onPick: (other: string, t: DubOption) => void }) {
   const st = useApp((s) => (s.ep ? s.status[statusKey(s.ep, s.pass)] : undefined));
   const [other, setOther] = useState("");

@@ -11,7 +11,10 @@ queue's local lane (runner.enqueue_hold), in a moment.
 The picture is scaled to fit the pass's size and letterboxed in black,
 BT.709, at the cut's frame rate, x264 CRF 12 (master quality, as an import).
 Silent, unless the shot dubs a track (its sound set to dub): that track is
-laid under it, cut or padded to the shot's length.
+laid under it, cut or padded to the shot's length. A voice made for it (a dub
+track, or its lines' takes: docs/HOLD_VOICES.md) is trimmed to its first sound
+and starts `lead` frames after the cut (HOLD_LEAD), the hold keeping its own
+length.
 
 ffmpeg through seriesmith.ff.
 """
@@ -27,6 +30,8 @@ from seriesmith.core import fileio
 from seriesmith.core.paths import show_file
 
 TIMEOUT = 3600
+HOLD_LEAD = 8             # frames after the cut a held picture's voice starts (its sound's `lead`)
+VOICE_FLOOR = "-35dB"     # below this, the start of a voice's file is the air before it, trimmed
 
 
 class HoldError(RuntimeError):
@@ -118,17 +123,60 @@ def dub_audio(job) -> str | None:
     return track
 
 
+def voice_lead(job) -> int | None:
+    """How many frames after the cut a held picture's voice starts: its sound's `lead`, else
+    HOLD_LEAD. None when what it dubs isn't a voice made for it (a recording's window, or another
+    take's sound, keeps its own timing)."""
+    sound = getattr(job, "sound", None) or {}
+    if sound.get("mode") != "dub" or (sound.get("dub") or {}).get("from") not in ("dub", "line"):
+        return None
+    return int(sound.get("lead", HOLD_LEAD))
+
+
+def place_voice(src: str, dst: str, lead: float) -> None:
+    """`src`'s voice as a wav at `dst`: the air before its first sound trimmed, then `lead` seconds
+    of silence before it."""
+    ms = max(0, int(round(lead * 1000)))
+    cmd = [*FF.tool("ffmpeg"), "-y", "-v", "error", "-i", src, "-af",
+           f"silenceremove=start_periods=1:start_threshold={VOICE_FLOOR},adelay={ms}:all=1",
+           "-ar", "48000", "-c:a", "pcm_s16le", dst]
+    try:
+        PROC.run(cmd, check=True, capture_output=True, timeout=TIMEOUT)
+    except PROC.CalledProcessError as e:
+        raise HoldError("ffmpeg couldn't place its voice: "
+                        + (e.stderr or b"").decode("utf-8", "replace")[-300:]) from None
+
+
 def render(job, take: T.Take, report, audio: str | None = None) -> str:
     """Hold `job`'s first keyframe into `take` (its mp4, thumbnail and strip;
-    its record finished ok). `audio`: a track to lay under it (a dub)."""
+    its record finished ok). `audio`: a track to lay under it (a dub). A voice made
+    for it (voice_lead) starts `lead` frames in, and is cut at the hold's end."""
     picture = picture_of(job)
     frames = int(job.frames)
+    notes: list[str] = []
+    lead = voice_lead(job) if audio else None
+    placed = None
+    if lead is not None:
+        from seriesmith import peaks as PK
+        placed = fileio.temp_beside(take.paths.mp4, ".wav")
+        place_voice(audio, placed, lead / job.fps)
+        audio = placed
+        over = (PK.media_info(placed).get("duration") or 0.0) - frames / job.fps
+        if over > 0.02:
+            notes.append(f"its voice runs {over:.2f} s past the hold's end, and is cut there")
     report(line=f"holding {os.path.relpath(picture, job.root)} for {frames} frames "
                 f"at {job.fps:g} fps, {job.width}x{job.height}"
-                + (", its dub under it" if audio else ""))
-    encode(picture, take.paths.mp4, frames, job.fps, (job.width, job.height), audio)
+                + (f", its voice {lead} frames in" if lead is not None
+                   else ", its dub under it" if audio else ""))
+    try:
+        encode(picture, take.paths.mp4, frames, job.fps, (job.width, job.height), audio)
+    finally:
+        if placed:
+            _drop(placed)
+    for n in notes:
+        report(line=n)
     info = F.probe(take.paths.mp4)
-    notes, thumb, strip = [], None, None
+    thumb, strip = None, None
     try:
         F.thumb(take.paths.mp4, take.paths.thumb, info["frames"])
         thumb = os.path.basename(take.paths.thumb)

@@ -3580,6 +3580,10 @@ def apply_sound(job: Job, sound: dict) -> None:
             return
         src = sound["dub"]
         dub = "dub_keep_foley" if sound.get("keep_foley", True) else "dub"
+        from seriesmith import hold as H
+        held = H.is_hold(t)
+        if held:
+            dub = "dub"                  # a held picture makes nothing of its own to keep under it
         if src["from"] == "track":
             if entry.get("audio_policy") != dub:
                 if "audio_in" not in entry:
@@ -3588,15 +3592,16 @@ def apply_sound(job: Job, sound: dict) -> None:
                 recompile_sound(job, dub)
             job.dub_label = "the recorded track"
             return
-        if not t.supports("DUB_BY_FILE"):
+        if not (held or t.supports("DUB_BY_FILE")):
             raise ValueError(f"{t.short} can't dub a track of its own")
         sound_file, label = T.dub_source(job.root, job.id, src)
         if not sound_file:
             raise ValueError(f"its dub track, {label}, isn't a finished take with sound")
         from seriesmith import audiocut as AC
         level = AC.levelled(sound_file)
-        # a line, or another shot's sound, wasn't made to this shot's length: the shot follows it
-        follows = src["from"] == "line" or (src.get("shot") or job.id) != job.id
+        # a line, or another shot's sound, wasn't made to this shot's length: the shot follows it.
+        # A held picture never does: its length is the edit's, and the voice is laid in it (hold.py)
+        follows = not held and (src["from"] == "line" or (src.get("shot") or job.id) != job.id)
         long = AC.duration(level) if follows else None
         recompile_sound(job, dub, os.path.relpath(level, job.root).replace(os.sep, "/"),
                         seconds=long + DUB_AIR if long else None)
