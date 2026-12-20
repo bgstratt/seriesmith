@@ -24,7 +24,7 @@ import {
   refTargetKind, refTargetOf, refsSnippet, type RefTargetKind,
 } from "../lib/imageTargets";
 import { TURN_ANGLES_LABEL, TURN_TARGET, turnPlan } from "../lib/turn";
-import { audioTargets, voiceCapNotes, voiceModeText } from "../lib/voice";
+import { voiceCapNotes, voiceModeText, voiceSampleTargets } from "../lib/voice";
 import { ProviderVoices } from "./ProviderVoices";
 import { VoiceCandidate, VoiceGenerateBar, VoiceLive } from "./VoiceRef";
 import { dragHasFiles, missingResultText } from "../lib/lookback";
@@ -90,7 +90,7 @@ export function ImageModelBar({ open0 = false }: { open0?: boolean }) {
   const busy = useApp((s) => s.busy);
   const [open, setOpen] = useState(open0);
   const images = imageTargets(list);
-  const voices = audioTargets(list);
+  const voices = voiceSampleTargets(list);
   if (!list || (!images.length && !voices.length)) return null;
   const voiceModel = findTarget(list, defaultOf(defaults, "voices").target);
   const row = (kind: RefTargetKind, label: string) => {
@@ -122,7 +122,7 @@ export function ImageModelBar({ open0 = false }: { open0?: boolean }) {
             : `${cur ? targetLabel(list, cur) : "none can edit"} (${refDefaultSourceLabel(src)})`}</option>
           <ModelOptions targets={choices} text={(x) => kind === "turns" && x.id === TURN_TARGET
             ? `${targetOptionText({ ...x, label: TURN_ANGLES_LABEL })} (best for turning)`
-            : `${targetOptionText(x)}${kind === "voices" || kind === "edits" || kind === "turns" ? "" : isEditTarget(x) ? " · edit" : ""}`} />
+            : `${targetOptionText(x)}${kind === "voices" ? (x.kind === "video" ? " (sound only)" : "") : kind === "edits" || kind === "turns" ? "" : isEditTarget(x) ? " · edit" : ""}`} />
         </select>
         <ModelsButton />
         {warn && <span className={warn.severity === "err" ? "h3-err h3-small" : "h3-warn h3-small"} title={warn.text}>{warn.severity === "err" ? "not ready" : "degraded"}</span>}
@@ -745,7 +745,7 @@ function RefTargetOverride({ r }: { r: Ref }) {
   const busy = useApp((s) => !!s.busy[`refoverride|${r.id}`]);
   const kind: RefTargetKind = refTargetKind(r);
   // a voice's own target must be an audio one, an image ref's an image one
-  const choices = kind === "voices" ? audioTargets(list) : imageTargets(list);
+  const choices = kind === "voices" ? voiceSampleTargets(list) : imageTargets(list);
   if (!choices.length) return null;
   const own = r.override_values?.target ?? "";
   const { target: fallback, source: src } = defaultOf(defaults, kind);
@@ -765,7 +765,7 @@ function RefTargetOverride({ r }: { r: Ref }) {
           onChange={(e) => void saveRefOverride(r.id, { target: e.target.value || null })}
         >
           <option value="">{`(${refDefaultSourceLabel(src)}: ${targetLabel(list, fallback)})`}</option>
-          <ModelOptions targets={choices} text={(x) => `${targetOptionText(x)}${kind !== "voices" && isEditTarget(x) ? " · edit" : ""}`} />
+          <ModelOptions targets={choices} text={(x) => `${targetOptionText(x)}${kind === "voices" ? (x.kind === "video" ? " (sound only)" : "") : isEditTarget(x) ? " · edit" : ""}`} />
         </select>
         <ModelsButton />
       </div>

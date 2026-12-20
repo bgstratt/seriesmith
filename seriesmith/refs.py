@@ -667,12 +667,30 @@ def image_target_for(s: Series, ref: Ref, requested: str | None = None,
         if requested:
             return TG.load_target(requested, kind)
         ov = ref_override(ov_data if ov_data is not None else load_overrides(ref.home), ref.id)
-        if ov.get("target"):
+        # a voice's own video voice model (H3) makes its samples as dub tracks (voice_dub_model):
+        # what a job of the refs workflow would use is still the audio one
+        if ov.get("target") and not (ref.kind == "voice" and TG.voice_kind(ov["target"]) == "video"):
             return TG.load_target(ov["target"], kind)
         d = defaults if defaults is not None else image_defaults(s, ready)
         return TG.load_target(d[key], kind)
     except (TG.TargetError, ValueError) as e:
         raise RefError(str(e)) from None
+
+
+def voice_dub_model(s: Series, ref: Ref, requested: str | None = None,
+                    ov_data: dict | None = None, defaults: dict | None = None) -> str | None:
+    """The video voice model (H3) a voice ref's samples are made on, or None for an audio one:
+    the request's `target`, else the ref's own, else the episode's voice model when it's a video
+    one. On one, a sample is a dub track of one of the character's lines, sound only
+    (api._voice_ref_dub), not a job of the refs workflow."""
+    if ref.kind != "voice":
+        return None
+    for v in (requested, ref_override(ov_data if ov_data is not None else load_overrides(ref.home),
+                                      ref.id).get("target")):
+        if v:
+            return v if TG.voice_kind(v) == "video" else None
+    d = defaults if defaults is not None else image_defaults(s)
+    return d["dub_target"] if d.get("dub_target_source") != "default" else None
 
 
 DEFAULT_FIELDS = (("target", "refs_target", "image"),
@@ -1534,10 +1552,12 @@ def set_ref_override(data: dict, ref: Ref, view: str | None, fields: dict,
         kind = ref_target_kind(ref)                       # audio for a voice, else image
         if view:
             raise RefError(f"an {kind} target override is per ref, not per view")
-        try:
-            TG.load_target(fields["target"], kind)
-        except TG.TargetError as e:
-            raise RefError(str(e)) from None
+        # a voice's may be a video voice model too: its samples are dub tracks (voice_dub_model)
+        if not (ref.kind == "voice" and TG.voice_kind(fields["target"]) == "video"):
+            try:
+                TG.load_target(fields["target"], kind)
+            except TG.TargetError as e:
+                raise RefError(str(e)) from None
     refs = data.setdefault("refs", {})
     block = refs.setdefault(ref.id, {})
     if "target" in fields and fields["target"] != block.get("target"):

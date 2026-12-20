@@ -1028,6 +1028,12 @@ script call for is listed here.
   none on its way), each a candidate to listen to and pick, as Clone speaks in it. A
   character with no voice sample yet takes its first finished one as its sample (the series
   config gains its `voice_sample`); later ones wait for you to pick.
+- **A voice on H3.** The voice models (**Voices with:**, or a voice's own **Voice model**)
+  include H3 Ref2VA, marked **(sound only)**. On it, **Generate** renders a shot where the
+  character speaks, tiny and for its sound only, the voice made from the character's
+  description (never cloned from its sample): its longest line in a shot of its own. Each
+  read lands as a candidate when it's done. A character with no lines in the episode has
+  nothing for it to say: open an episode it speaks in.
 - **Dub tracks** (after the refs): the shots that have one, or whose sound is set to dub,
   as shot keyframes list only those there are: its lines, how many it has and its sound.
   **Generate** makes another; open a row for its dub tracks (play, **Use**, make another on

@@ -2584,9 +2584,14 @@ export async function generateRef(req: Omit<RefGenerateRequest, "ep">): Promise<
       if (r.queued.length) {
         host().toast("success", `Queued ${r.queued.length} candidate${r.queued.length > 1 ? "s" : ""}`, r.queued.map((q) => `${refLabel(q.ref, q.view)} ${tn(q.take)}`).join(", "));
       }
+      // a voice on H3: dub tracks of one of its lines, each landing as a candidate when it's made
+      if (r.dub_tracks?.length) {
+        host().toast("success", `Queued ${r.dub_tracks.length} read${r.dub_tracks.length > 1 ? "s" : ""} of ${r.shot} on ${r.target}`,
+          `“${r.line}”: each lands as a candidate when it's done.`);
+      }
       for (const x of r.errors) host().toast("error", `${refLabel(x.ref ?? req.ref, x.view)} didn't queue`, x.error);
       scheduleRefsRefresh(0);
-      return r.queued.length > 0;
+      return r.queued.length > 0 || (r.dub_tracks?.length ?? 0) > 0;
     } catch (e) {
       report(`Couldn't generate ${refLabel(req.ref, req.view)}`, e);
       return false;

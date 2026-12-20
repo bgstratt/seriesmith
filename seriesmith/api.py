@@ -1070,6 +1070,88 @@ def post_hold_voice(ctx: Context, body):
     return 200, out
 
 
+def _voice_line_shot(ep: str, who: str) -> tuple[str, str] | None:
+    """(shot, its words) for a character's voice sample on a dub track: its longest line in a
+    shot no one else speaks in, else its longest line anywhere in the episode. None with no line."""
+    from seriesmith import lines as LN
+    cfg = LN._config(ep)
+    best, solo = None, None
+    for sh in LN.script_shots(ep):
+        mine = [ln for ln in sh["lines"] if LN._base(cfg, ln["who"]) == who]
+        if not mine:
+            continue
+        words = " ".join(ln["text"] for ln in mine)
+        if best is None or len(words) > len(best[1]):
+            best = (sh["id"], words)
+        if len(mine) == len(sh["lines"]) and (solo is None or len(words) > len(solo[1])):
+            solo = (sh["id"], words)
+    return solo or best
+
+
+def _voice_ref_dub(ctx: Context, ep: str, ref, model: str, count: int, backend: str | None) -> dict:
+    """A voice ref's candidates on a video voice model (H3): `count` dub tracks of the character's
+    line (_voice_line_shot), each on its own seed, the voice made from the character's words (not
+    cloned from its sample), and a step per track that lands its sound as a candidate
+    (_voiceref_step). {"queued": [], "dub_tracks": [{shot, take, prompt_id, seed}], "shot", "line",
+    "target", "steps", "errors"}."""
+    if ctx.runner is None:
+        raise ApiError(400, "a voice on H3 goes on seriesmith's queue, which this server hasn't got")
+    got = _voice_line_shot(ep, ref.subject or ref.id.split(":", 1)[-1])
+    if got is None:
+        raise ApiError(400, f"{ref.name} has no lines in this episode for {model} to say: "
+                            f"open an episode they speak in, or use an audio voice model")
+    shot, words = got
+    body = {"ep": ep, "pass": "final", "shots": [shot], "redo": True, "dub_track": True,
+            "dub_voice": "generate", "target": model, "seed_mode": "new",
+            # a sample is made from the character's words, before it has one, and only its sound
+            # is kept: a missing voice sample or picture doesn't stop it
+            "allow_missing_refs": True,
+            "note": f"{ref.id} sample", **({"backend": backend} if backend else {})}
+    tracks, errors, steps = [], [], []
+    for _ in range(count):
+        status, data = post_render(ctx, dict(body))
+        if status >= 400:
+            raise ApiError(status, data.get("error") or "the dub track wasn't queued")
+        errors += [{"ref": ref.id, "view": None, "error": e.get("error") or e.get("reason") or "not queued"}
+                   for e in (data.get("errors") or []) + (data.get("skipped") or [])]
+        for q in data.get("queued") or []:
+            tracks.append({"shot": q["shot"], "take": q["take"], "prompt_id": q.get("prompt_id"),
+                           "seed": q.get("seed")})
+            steps.append(_voiceref_step(ctx, {"ep": ep, "ref": ref.id, "shot": q["shot"], "take": q["take"]}))
+    return {"queued": [], "dub_tracks": tracks, "shot": shot, "line": words, "target": model,
+            "steps": steps, "errors": errors}
+
+
+def _voiceref_step(ctx: Context, p: dict) -> str:
+    """A voice ref's candidate from a dub track (_voice_ref_dub): once the track `take` of `shot`
+    is made, its sound is a new take of the ref (source "imported", noted as which read it is)."""
+    ep, rid, shot, n = p["ep"], p["ref"], p["shot"], int(p["take"])
+    queue = ctx.runner.queue
+
+    def wait() -> bool:
+        t = T.get_take(ep, T.PASSES[0], shot, n, T.DUB_FOLDER)
+        sc = (t.sidecar or {}) if t else {}
+        return sc.get("status") == "queued" and sc.get("comfy_prompt_id") in queue.alive()
+
+    def then(report) -> str:
+        t = T.get_take(ep, T.PASSES[0], shot, n, T.DUB_FOLDER)
+        sound = T.take_sound(t) if t is not None and t.usable else None
+        if not sound:
+            raise RuntimeError(f"{shot}'s dub track {n} didn't come out with sound: no candidate")
+        s = _series(ep)
+        ref = _ref(s, rid)
+        got = R.import_take(s, ref, None, sound,
+                            note=f"{(t.sidecar or {}).get('target') or 'H3'} read of {shot} (dub track {n})")
+        ref_event(ctx, ep, ref.id, None, got.take, got.status)
+        episode_event(ctx, ep)
+        report(line=f"{rid} t{got.take:02d} from {shot}'s dub track {n}")
+        return "succeeded"
+    return ctx.runner.enqueue_step(
+        f"{os.path.basename(os.path.normpath(ep))} {rid}: a candidate once {shot}'s dub track is made",
+        then, info={"ep": ep, "ref": rid, "shot": shot}, wait=wait,
+        spec={"step": "voiceref", "params": p})
+
+
 RETRY_WAIT = 300          # seconds a finished take's retry step waits for its checks
 
 
@@ -1216,7 +1298,7 @@ def _sketch_step(ctx: Context, p: dict) -> str:
 
 
 STEPS = {"clip": _clip_step, "frame": _frame_step, "views": _views_step, "dub": _dub_step,
-         "lines": _lines_step,
+         "lines": _lines_step, "voiceref": _voiceref_step,
          "sketch": _sketch_step, "retry": _retry_step, "retry_frame": _retry_frame_step}
 
 
@@ -6444,6 +6526,13 @@ def post_refs_generate(ctx: Context, body):
     target = body.get("target")
     if target is not None and (not isinstance(target, str) or not target):
         raise ApiError(400, f"target must be an {kind} target id or null")
+    try:
+        dub_model = R.voice_dub_model(s, ref, target or None)
+    except R.RefError as e:
+        raise ApiError(400, str(e)) from None
+    if dub_model:
+        # a voice on H3: a dub track of one of the character's lines, landed as a candidate
+        return 200, _voice_ref_dub(ctx, ep, ref, dub_model, count, _opt_backend(ctx, body))
     if target:
         try:
             TG.load_target(target, kind)

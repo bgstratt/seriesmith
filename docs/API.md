@@ -2097,6 +2097,16 @@ Queues one candidate per call. It returns without waiting, like `/render`.
 - A character with `view: null` queues all five of its views (the sheet's four and the waist up), sharing one
   seed (as `kreagen` does).
 - `count` greater than 1 queues that many candidates, each with a new seed.
+- A voice whose model is a video voice model (H3 Ref2VA: the request's `target`, else the
+  ref's own, else the episode's voice model when it's a video one) is made as a dub track
+  instead (`refs.voice_dub_model`). The shot is the character's longest line in a shot no one
+  else speaks in, else its longest line in the episode. It renders tiny, for its sound only,
+  the voice made from the character's description (`dub_voice: generate`, missing refs
+  allowed), `count` tracks on new seeds. A step per track (`voiceref`) lands its sound as a
+  candidate (source `imported`) once it's made. The answer is `{"queued": [], "dub_tracks":
+  [{shot, take, prompt_id, seed}], "shot", "line", "target", "steps", "errors"}`; **400** for a
+  character with no lines in the episode. A voice ref's own `target` override may be such a
+  model.
 - The workflow is `krea2_refs_t2i.json`, found through `resolve_workflow`. (Phase 7: the
   `krea2` image target's binding; the repo copy is `seriesmith/targets/image/krea2/workflow.json`.)
 - Each take is a job (`Runner.enqueue_ref`): the workflow keeps its own `SaveImage`

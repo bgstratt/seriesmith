@@ -66,6 +66,14 @@ it, and so "Dub track, then render" on a hold fails with "Hold can't dub a track
   carries the voice, and the cut plays it on the dialogue track.
 - A cut entry's own `audio` still wins over the take's sound.
 
+## H3 in the Refs tab's voices
+
+The same 64x64 dub track makes a voice's samples (2026-12-19). A voice ref whose model is a
+video voice model (the request's, the ref's own, or the episode's) gets a dub track of the
+character's longest solo line in the episode, the voice from its description, and a step
+lands each read as a candidate (`refs.voice_dub_model`, `api._voice_ref_dub`,
+`_voiceref_step`). Before this, a read was a dub track imported by hand.
+
 ## Checklist
 
 - [x] Hold dubs a file (`jobs.apply_sound`: a hold never follows the line; `hold.render` places
@@ -78,5 +86,6 @@ it, and so "Dub track, then render" on a hold fails with "Hold can't dub a track
 - [x] tests (tests/test_hold.py `HoldVoiceTest`): a line, a dub track by default, nothing moved, a long
       line cut, the route
 - [x] docs: AUTHORING, EDITOR, API
+- [x] H3 as a voice model in the Refs tab (tests/test_api_refs.py `VoiceOnH3Test`)
 - [ ] live: arc 01 ep01 sh006 and sh210 voiced from their scripts on H3, against the hand-laid
       narrator lines

@@ -1894,6 +1894,11 @@ export interface RefEditRecord {
 export interface RefGenerateResult {
   queued: { ref: string; view: string | null; take: number; prompt_id: string; seed: Seed; target?: string }[];
   errors: { ref?: string; view?: string | null; error: string; take?: number }[];
+  /** a voice on a video voice model (H3): dub tracks of `shot`'s `line`, each landing as a candidate */
+  dub_tracks?: { shot: string; take: number; prompt_id?: string; seed?: Seed }[];
+  shot?: string;
+  line?: string;
+  target?: string;
 }
 
 /** POST /seriesmith/refs/generate-missing (Phase 8.6). */
