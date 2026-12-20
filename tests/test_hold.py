@@ -94,6 +94,18 @@ class HoldTest(HoldEpisode):
         self.assertEqual(got["queued"], [])
         self.assertIn("first keyframe", got["skipped"][0]["reason"])
 
+    def test_cut_from_the_shot_before_as_it_starts_it_is_not_blocked(self):
+        """An end hold (`continuous: first`) queued with the shot before it, neither
+        rendered yet: its first frame is cut as its render starts (refresh_continuity's
+        `live`), so it waits for it rather than being skipped for want of the file."""
+        doc, i = J.find_shot(self.ep, "proxy", "sh010")
+        req = J.RenderRequest("sh010", continuity={"sh010": {"after": "sh005", "pass": "proxy"}})
+        job = J.plan_job(self.ep, "proxy", doc, i, req)
+        self.assertNotEqual(job.action, "blocked", job.missing)
+        self.assertEqual(job.continuity, {"after": "sh005", "pass": "proxy"})
+        # without it, still blocked
+        self.assertEqual(J.plan_job(self.ep, "proxy", doc, i, J.RenderRequest("sh010")).action, "blocked")
+
     def card_on(self, shot: str) -> str:
         from seriesmith.core import board as BD
         path = os.path.join(self.ep, "refs", "shots", shot, "first.png")

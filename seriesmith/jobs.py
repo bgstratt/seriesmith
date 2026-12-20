@@ -1778,6 +1778,11 @@ def plan_job(root: str, pass_: str, doc: dict, index: int, req: RenderRequest,
     # write the shot without those refs when it can.
     _drop_gray_card(root, sid, target)
     missing = missing_refs(root, sdoc, shot)
+    if (req.continuity or {}).get(sid):
+        # its first frame is cut from the shot before as its render starts
+        # (refs.refresh_continuity's `live`, runner.enqueue_render): not there yet
+        # is not missing (a held end shot after a shot rendering in this run)
+        missing = [r for r in missing if r.get("role") != "first"]
     sound = None if req.dub_track else T.shot_sound(overrides or {}, sid)
     if sound and sound["mode"] == "dub" and sound["dub"]["from"] != "track":
         # dubbed to a take's or a dub track's sound: the speakers' samples
