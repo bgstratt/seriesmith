@@ -675,6 +675,31 @@ class SeriesThemeTest(unittest.TestCase):
         self.assertEqual(p["theme"]["staged"]["stretch"], 1.0)
         self.assertTrue(any("tempo couldn't be told" in w for w in p["warnings"]), p.get("warnings"))
 
+    def test_a_cues_own_file_theme_says_its_tempo(self):
+        self.assertEqual(CU.check_theme({"file": "guide.wav", "bpm": 100, "beats": 4, "strength": 0.7}, "m02"),
+                         {"file": "guide.wav", "bpm": 100.0, "beats": 4, "strength": 0.7})
+        with self.assertRaises(CU.CueError):
+            CU.check_theme({"file": "guide.wav", "bpm": 900}, "m02")
+
+    def test_a_one_bar_theme_fills_a_one_bar_cue_whole(self):
+        # a sting rendered from a one-bar guide: the guide's last hit kept, not faded or looped
+        import numpy as np
+        bar = 4 * 60 / 100
+        n = int(round(bar * MX.RATE))
+        body = np.zeros((n, 2), dtype=np.float32)
+        body[:int(0.1 * MX.RATE)] = 0.3                       # a first hit
+        body[n - int(0.9 * MX.RATE):] = 0.8                   # the big held last one
+        src = os.path.join(self.ep2, "guide.wav")
+        MX.write_wav(src, body)
+        p = {"fit": {"ask_bpm": 100.0}, "ask_seconds": bar,
+             "theme": {"use": "audio", "audio": src, "grid": {"bpm": 100.0, "downbeat": 0.0, "beats": 4}}}
+        p = CU.stage_theme(self.ep2, "m02", p)
+        out = MX.decode(p["theme"]["audio"])
+        self.assertEqual(p["theme"]["staged"]["bars"], 1)
+        self.assertAlmostEqual(len(out) / MX.RATE, bar, delta=0.01)
+        self.assertAlmostEqual(float(np.abs(out[-int(0.05 * MX.RATE):]).mean()), 0.8, delta=0.05)
+        self.assertLess(float(np.abs(out[n // 2:n // 2 + 100]).max()), 0.01)   # nothing looped in
+
     def test_a_far_tempo_is_said(self):
         p = CU.stage_theme(self.ep2, "m02", self.plan2(bpm=120, fixed_tempo=True))
         self.assertAlmostEqual(p["theme"]["staged"]["stretch"], 120 / self.theme_bpm, places=2)
