@@ -522,6 +522,14 @@ class PlaceTest(unittest.TestCase):
         self.assertEqual(os.path.normpath(p.models_dir("optical_flow")),
                          os.path.normpath("/c/models/optical_flow"))
 
+    def test_an_unlisted_folder_follows_models_directory(self):
+        """ComfyUI run with --models-directory F:/models: a folder no pack has registered
+        yet (models/mosstts) is beside its own folders there, not under the ComfyUI tree."""
+        p = INS.Place({"checkpoints": ["/f/models/checkpoints"], "vae": ["/f/models/vae"],
+                       "loras": ["/f/models/loras", "/c/ComfyUI/models/loras"],
+                       "custom_nodes": ["/c/ComfyUI/custom_nodes"]}, "/c/ComfyUI/custom_nodes")
+        self.assertEqual(os.path.normpath(p.models_dir("mosstts")), os.path.normpath("/f/models/mosstts"))
+
     def test_comfyuis_python_beside_a_portable_install(self):
         base = tempfile.mkdtemp()
         root = os.path.join(base, "ComfyUI")

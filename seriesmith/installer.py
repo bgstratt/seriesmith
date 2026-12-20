@@ -84,8 +84,26 @@ class Place:
                 return p
         if paths:
             return paths[0]
+        base = self.models_base()
+        return os.path.join(base, folder) if base else None
+
+    def models_base(self) -> str | None:
+        """ComfyUI's models folder: the one its own folders (checkpoints, vae, ...) are
+        in, which `--models-directory` moves off ComfyUI's tree; else <ComfyUI>/models.
+        Where a folder no pack has registered yet goes (models/mosstts: MOSS-TTS-ComfyUI
+        registers it only once it loads a model)."""
+        seen: dict[str, int] = {}
+        for name, paths in self.model_dirs.items():
+            if name == "custom_nodes":
+                continue
+            for p in paths or []:
+                if os.path.basename(os.path.normpath(p)).lower() == name.lower():
+                    up = os.path.dirname(os.path.normpath(p))
+                    seen[up] = seen.get(up, 0) + 1
+        if seen:
+            return max(seen, key=lambda k: seen[k])
         root = self.root()
-        return os.path.join(root, "models", folder) if root else None
+        return os.path.join(root, "models") if root else None
 
     def root(self) -> str | None:
         return os.path.dirname(os.path.normpath(self.custom_nodes)) if self.custom_nodes else None
