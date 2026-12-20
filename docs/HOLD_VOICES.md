@@ -47,9 +47,11 @@ it, and so "Dub track, then render" on a hold fails with "Hold can't dub a track
    sound". `check` now says which holds it voices. A hold with no lines stays silent, as before.
    Any sound set on the shot is kept as set, so `generate` holds it silent. The command line's
    `seriesmith render` doesn't voice a hold: that's the server's (it needs the queue's steps).
-4. **Where the line starts.** A hold's voice starts a little after the cut by default. The lead is
-   a `lead` in the sound block, in frames, 8 by default, and set on the Sound card. The rest of the
-   line plays through to the hold's end.
+4. **The voice is laid as it came.** Nothing is trimmed or moved: the hold carries the voice
+   as the model made it, from the cut, cut at the hold's end if it's longer (the take says so).
+   Where it sits is the cut's to adjust: In the cut › Adjust… (the clip's audio: its offset,
+   start and level), no render. A lead in the sound block (trimmed to the first sound, then 8
+   frames in) was built first and taken out the same day: the person sets that by ear.
 
 ## What doesn't change
 
@@ -62,13 +64,12 @@ it, and so "Dub track, then render" on a hold fails with "Hold can't dub a track
 
 - [x] Hold dubs a file (`jobs.apply_sound`: a hold never follows the line; `hold.render` places
       the voice); the hold keeps its own length; a long line is cut at the end, with a note
-- [x] `lead` in the sound block (frames; `takes.check_sound`, `hold.voice_lead`, kept by the
-      `dub` and `lines` steps)
+- [x] the voice laid as it came (the lead and the trim taken out, 2026-12-19)
 - [x] the hold's dialogue dubs by default (`edit.queue_shots` `voice_first`, `api._voice_hold`);
       `check` says which holds it voices (target.json `recipe.voices_dialogue`)
 - [x] `POST /seriesmith/hold/voice`; the Sound card's **Its voice** (audio targets and H3 sound
-      only, the lead, voice then hold in one step)
-- [x] tests (tests/test_hold.py `HoldVoiceTest`): a line, a dub track by default, the lead, a long
+      only, voice then hold in one step)
+- [x] tests (tests/test_hold.py `HoldVoiceTest`): a line, a dub track by default, nothing moved, a long
       line cut, the route
 - [x] docs: AUTHORING, EDITOR, API
 - [ ] live: arc 01 ep01 sh006 and sh210 voiced from their scripts on H3, against the hand-laid

@@ -553,12 +553,6 @@ def check_sound(sound) -> dict | None:
         raise ValueError("sound.keep_foley must be true or false")
     if not keep:
         out["keep_foley"] = False
-    # a held picture's voice: how many frames after the cut it starts (hold.HOLD_LEAD when unset)
-    lead = sound.get("lead")
-    if lead is not None:
-        if isinstance(lead, bool) or not isinstance(lead, int) or not 0 <= lead <= 240:
-            raise ValueError("sound.lead must be a whole number of frames, 0 to 240")
-        out["lead"] = lead
     return out
 
 

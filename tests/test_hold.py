@@ -196,7 +196,7 @@ def first_sound(path: str) -> float:
 
 class HoldVoiceTest(HoldEpisode):
     """A held picture voicing its own line (docs/HOLD_VOICES.md): its sound set to dub its lines'
-    takes, the voice laid in `lead` frames after the cut, the hold keeping its own length."""
+    takes, the voice laid as it came (the cut adjusts it), the hold keeping its own length."""
 
     def setUp(self):
         super().setUp()
@@ -211,7 +211,7 @@ class HoldVoiceTest(HoldEpisode):
         LN.save(self.ep, {"lines": {"sh010.1": {"picked": 1, "takes": [
             {"take": 1, "status": "ok", "text": "We never close.", "file": os.path.relpath(wav, self.ep)}]}}})
         from seriesmith import edit as E
-        E.set_sound(self.ep, ["sh010"], {"mode": "dub", "dub": {"from": "line"}, "lead": 12})
+        E.set_sound(self.ep, ["sh010"], {"mode": "dub", "dub": {"from": "line"}})
 
     def held(self) -> T.Take:
         (q,) = self.render("sh010")["queued"]
@@ -220,14 +220,14 @@ class HoldVoiceTest(HoldEpisode):
         self.assertEqual(t.sidecar["status"], "ok", t.sidecar.get("save_notes") or t.sidecar.get("error"))
         return t
 
-    def test_a_hold_dubs_its_line_after_the_lead(self):
+    def test_a_hold_dubs_its_line_as_it_came(self):
         self.line_take(1.0)
         t = self.held()
         info = F.probe(t.paths.mp4)
         self.assertTrue(info["audio"])
         self.assertEqual(info["frames"], self.entry()["length"])        # its own length, not the line's
-        # the line's own half second of air trimmed, then 12 frames
-        self.assertAlmostEqual(first_sound(t.paths.mp4), 12 / info["fps"], delta=0.08)
+        # nothing trimmed or moved: the line's own half second of air is still before it
+        self.assertAlmostEqual(first_sound(t.paths.mp4), 0.5, delta=0.08)
         self.assertNotIn("past the hold's end", t.sidecar.get("save_notes") or "")
 
     def test_a_line_longer_than_the_hold_is_cut_at_its_end(self):
@@ -238,7 +238,7 @@ class HoldVoiceTest(HoldEpisode):
 
     def test_a_hold_with_lines_voices_them_first(self):
         """Generate on a hold with a line and no sound set: a dub track on the voice model (H3), then
-        a step that dubs the hold with it and holds it again; held over the voice, at the default lead."""
+        a step that dubs the hold with it and holds it again; held over the voice as it came."""
         got = self.render("sh010")
         self.assertEqual(got["queued"], [])                      # not held silent
         (v,) = got["voiced"]
@@ -252,33 +252,21 @@ class HoldVoiceTest(HoldEpisode):
         t = self.held()
         info = F.probe(t.paths.mp4)
         self.assertTrue(info["audio"])
-        self.assertAlmostEqual(first_sound(t.paths.mp4), H.HOLD_LEAD / info["fps"], delta=0.08)
+        self.assertAlmostEqual(first_sound(t.paths.mp4), 0.5, delta=0.08)
         # a hold whose sound is set isn't voiced again
         self.assertNotIn("voiced", self.render("sh010", redo=True))
 
     def test_the_route_voices_a_hold_and_nothing_else(self):
-        code, out = A.post_hold_voice(self.ctx, {"ep": self.ep, "pass": "proxy", "shot": "sh010", "lead": 4})
+        code, out = A.post_hold_voice(self.ctx, {"ep": self.ep, "pass": "proxy", "shot": "sh010"})
         self.assertEqual(code, 200, out)
         self.assertEqual(out["voice"], "dub")
         self.settle()
-        self.assertEqual(T.shot_sound(T.load_overrides(self.ep), "sh010")["lead"], 4)
+        self.assertEqual(T.shot_sound(T.load_overrides(self.ep), "sh010")["dub"]["from"], "dub")
         code, out = A.post_hold_voice(self.ctx, {"ep": self.ep, "pass": "proxy", "shot": "sh020"})
         self.assertEqual(code, 400, out)
         self.assertIn("isn't a held picture", out["error"])
-        code, out = A.post_hold_voice(self.ctx, {"ep": self.ep, "pass": "proxy", "shot": "sh010", "lead": -2})
-        self.assertEqual(code, 400, out)
         code, out = A.post_hold_voice(self.ctx, {"ep": self.ep, "pass": "proxy", "shot": "sh999"})
         self.assertEqual(code, 404, out)
-
-    def test_the_lead_is_checked(self):
-        for bad in (-1, 1.5, True, 999):
-            with self.assertRaises(ValueError):
-                T.check_sound({"mode": "dub", "dub": {"from": "line"}, "lead": bad})
-        self.assertEqual(T.check_sound({"mode": "dub", "dub": {"from": "line"}, "lead": 0})["lead"], 0)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class ColorMatchTest(HoldEpisode):
@@ -397,3 +385,7 @@ class LookTest(HoldEpisode):
         self.assertEqual((sorted(got["measured"]), got["had"]), (["sh010", "sh020"], 1))
         got = self.ok(A.post_color_measure(self.ctx, {"ep": self.ep}))
         self.assertEqual((got["measured"], got["had"]), ([], 3))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -567,9 +567,9 @@ export interface Api {
   /** POST /seriesmith/frame/save: a frame of a take kept as a picture in the episode's refs/stills/. */
   frameSave(req: FrameSaveRequest): Promise<FrameSaved>;
   /** POST /seriesmith/hold/voice: a held shot's lines voiced on a voice model (the episode's when
-   * unset), then the picture held over them, `lead` frames in. A model on a provider is paid:
+   * unset), then the picture held over them, the voice as it came. A model on a provider is paid:
    * 409 with `chars` until `confirm_chars` says them. */
-  holdVoice(req: { ep: string; pass: Pass; shot: string; model?: string | null; lead?: number | null; confirm_chars?: number; backend?: string | null }): Promise<{ voice: "dub" | "lines"; model: string; queued: unknown[]; steps: string[] }>;
+  holdVoice(req: { ep: string; pass: Pass; shot: string; model?: string | null; confirm_chars?: number; backend?: string | null }): Promise<{ voice: "dub" | "lines"; model: string; queued: unknown[]; steps: string[] }>;
   /** POST /seriesmith/render/fallback: the take's shot on its target's fallback (FL2VA) from a first frame. */
   renderFallback(req: { ep: string; pass: Pass; shot: string; take: number; backend?: string | null }): Promise<{ did: string; frame: string | null; target: string | null; lines: string[] }>;
   /** DELETE /seriesmith/refs/pick: unpick a ref (its live file is removed; its takes

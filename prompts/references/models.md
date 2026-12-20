@@ -199,8 +199,9 @@ A card: Two hours later.
 - **Its lines are voiced.** A hold with dialogue (a narrator over a freeze frame) makes its
   lines on the episode's voice model when it's generated, then holds the picture over them.
   The voice model is H3, rendering a tiny dub track for the sound only, unless the episode's
-  voice model is another. The voice starts 8 frames after the cut, and the hold keeps its
-  `dur:`, so give it room for the line. A hold with no lines is silent.
+  voice model is another. The voice is laid as it came, and the hold keeps its `dur:`, so
+  give it room for the line. Where it sits is adjusted in the cut. A hold with no lines is
+  silent.
 
 ```
 ## sh210

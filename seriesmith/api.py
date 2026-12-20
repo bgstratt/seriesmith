@@ -906,11 +906,9 @@ def _dub_step(ctx: Context, p: dict) -> str:
         if t is None or not t.usable:
             raise RuntimeError(f"dub track {n} didn't come out: nothing rendered")
         was = T.shot_sound(T.load_overrides(ep), shot) or {}
-        lead = p.get("lead", was.get("lead"))
         E.set_sound(ep, [shot], {"mode": "dub", "dub": {"from": "dub", "take": n},
                                  **({"keep_foley": False} if was.get("mode") == "dub"
-                                    and was.get("keep_foley") is False else {}),
-                                 **({"lead": lead} if lead is not None else {})})
+                                    and was.get("keep_foley") is False else {})})
         report(line=f"{shot} dubbed with dub track {n}")
         episode_event(ctx, ep)
         body = {"ep": ep, "pass": pass_, "shots": [shot], "redo": True,
@@ -929,7 +927,7 @@ def _dub_step(ctx: Context, p: dict) -> str:
 
 def _lines_step(ctx: Context, p: dict) -> str:
     """A held picture's voice from its lines (_voice_hold): once each of the shot's lines has its
-    take `takes[line]` made, those are picked, the shot dubs its lines (`lead` kept), and it's held
+    take `takes[line]` made, those are picked, the shot dubs its lines, and it's held
     again over them. A line that didn't come out stops there."""
     from seriesmith import lines as LN
     ep, pass_, shot, want = p["ep"], p["pass"], p["shot"], dict(p["takes"])
@@ -947,8 +945,7 @@ def _lines_step(ctx: Context, p: dict) -> str:
             raise RuntimeError(f"line {bad[0]} didn't come out: nothing held")
         for lid, n in want.items():
             LN.pick(ep, lid, int(n))
-        E.set_sound(ep, [shot], {"mode": "dub", "dub": {"from": "line"},
-                                 **({"lead": p["lead"]} if p.get("lead") is not None else {})})
+        E.set_sound(ep, [shot], {"mode": "dub", "dub": {"from": "line"}})
         report(line=f"{shot} dubbed with its lines")
         episode_event(ctx, ep)
         body = {"ep": ep, "pass": pass_, "shots": [shot], "redo": True}
@@ -982,12 +979,12 @@ def _has_samples(ep: str, shot: str) -> bool:
 
 
 def _voice_hold(ctx: Context, ep: str, pass_: str, shot: str, model: str | None = None,
-                lead: int | None = None, confirm_chars=None, backend: str | None = None) -> dict:
+                confirm_chars=None, backend: str | None = None) -> dict:
     """A held picture's lines voiced, then the picture held over them (docs/HOLD_VOICES.md).
     `model`: a voice model (TG.voice_targets), else the episode's. A video one (H3) renders the shot
     tiny for its sound, a dub track (cloned from the speakers' samples when they all have one); an
     audio one makes a take of each line. Either way a step then dubs the hold with it and holds it
-    again. A model on a provider is paid: it needs `confirm_chars`, as POST /lines/generate does.
+    again, the voice as it came. A model on a provider is paid: it needs `confirm_chars`, as POST /lines/generate does.
     {"voice": "dub" | "lines", "model", "queued": [...], "steps": [...]}"""
     from seriesmith import jobs as J
     from seriesmith import lines as LN
@@ -996,8 +993,6 @@ def _voice_hold(ctx: Context, ep: str, pass_: str, shot: str, model: str | None 
     lines = LN.shot_lines(ep, shot)
     if not lines:
         raise ApiError(400, f"{shot} has no lines to voice")
-    if lead is not None:
-        T.check_sound({"mode": "dub", "dub": {"from": "line"}, "lead": lead})
     model = model or J.dub_target(ep)
     kind = TG.voice_kind(model)
     if kind is None:
@@ -1013,7 +1008,6 @@ def _voice_hold(ctx: Context, ep: str, pass_: str, shot: str, model: str | None 
         if status >= 400:
             raise ApiError(status, data.get("error") or "the dub track wasn't queued")
         steps = [_dub_step(ctx, {"ep": ep, "pass": pass_, "shot": q["shot"], "take": q["take"],
-                                 **({"lead": lead} if lead is not None else {}),
                                  **({"backend": backend} if backend else {})})
                  for q in data.get("queued") or []]
         return {"voice": "dub", "model": model, "queued": data.get("queued") or [],
@@ -1041,17 +1035,16 @@ def _voice_hold(ctx: Context, ep: str, pass_: str, shot: str, model: str | None 
         n, qid = ctx.runner.enqueue_line(ep, r, t, name, local)
         queued.append({"line": r["id"], "take": n, "job": qid})
         takes[r["id"]] = n
-    step = _lines_step(ctx, {"ep": ep, "pass": pass_, "shot": shot, "takes": takes,
-                             **({"lead": lead} if lead is not None else {})})
+    step = _lines_step(ctx, {"ep": ep, "pass": pass_, "shot": shot, "takes": takes})
     episode_event(ctx, ep)
     return {"voice": "lines", "model": t.id, "queued": queued, "errors": [], "skipped": [], "steps": [step]}
 
 
 @handler
 def post_hold_voice(ctx: Context, body):
-    """POST /seriesmith/hold/voice {ep, pass, shot, model?, lead?, confirm_chars?, backend?}: a held
+    """POST /seriesmith/hold/voice {ep, pass, shot, model?, confirm_chars?, backend?}: a held
     shot's lines voiced on a voice model (the episode's when unset), then the picture held over them,
-    the voice `lead` frames in (hold.HOLD_LEAD when unset). _voice_hold's answer."""
+    the voice as it came (the cut adjusts it). _voice_hold's answer."""
     body = body_dict(body)
     ep = check_ep(ctx, body.get("ep"))
     pass_ = body.get("pass") or "final"
@@ -1069,9 +1062,8 @@ def post_hold_voice(ctx: Context, body):
     tid = J.target_choice(T.load_overrides(ep), shot, J.shotlist_target(doc).id, None, ep)[0]
     if not H.is_hold(TG.load_target(tid, "video", root=ep)):
         raise ApiError(400, f"{shot} isn't a held picture: its voice comes with its render")
-    lead = body.get("lead")
     try:
-        out = _voice_hold(ctx, ep, pass_, shot, _opt_str(body, "model") or None, lead,
+        out = _voice_hold(ctx, ep, pass_, shot, _opt_str(body, "model") or None,
                           body.get("confirm_chars"), _opt_str(body, "backend") or None)
     except ValueError as e:
         raise ApiError(400, str(e)) from None

@@ -3205,14 +3205,14 @@ ${warn.body}`)) return false;
  * shot's own first keyframe, else the take's first frame, else one made on the keyframe model
  * (POST /seriesmith/render/fallback; the retries' last rung, asked for by hand). */
 /** A held shot's lines voiced on `model` (the episode's voice model when null), then the picture
- * held over them, the voice `lead` frames in (POST /seriesmith/hold/voice). A paid model asks first. */
-export async function voiceHold(shot: string, model: string | null, lead: number | null): Promise<boolean> {
+ * held over them, the voice as it came (POST /seriesmith/hold/voice). A paid model asks first. */
+export async function voiceHold(shot: string, model: string | null): Promise<boolean> {
   const ep = get().ep;
   if (!ep) return false;
   const pass = get().pass;
   const backend = get().renderBackend || null;
   return withBusy(`holdvoice|${shot}`, async () => {
-    const ask = (confirm_chars?: number) => api().holdVoice({ ep, pass, shot, model, lead,
+    const ask = (confirm_chars?: number) => api().holdVoice({ ep, pass, shot, model,
       ...(confirm_chars != null ? { confirm_chars } : {}), ...(backend ? { backend } : {}) });
     try {
       let r;

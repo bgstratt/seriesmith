@@ -190,8 +190,6 @@ export interface ShotSound {
   dub?: DubSource;
   /** a dub: false for the voice alone (no sound of the model's under it); absent: kept */
   keep_foley?: boolean;
-  /** a held picture's voice: frames after the cut it starts (absent: 8) */
-  lead?: number;
   /** a dub: its source as the editor says it ("dub track 2", "t02 (proxy)") */
   label?: string;
   /** a dub: the file its source plays (episode-relative), null for the track or one missing */

@@ -2357,10 +2357,9 @@ top-level `sound`, beside the script's `policy:` and `audio.mode`, which it beat
   shot's now is stale `sound`.
 
 - A held picture (`hold`) dubs a take, a dub track or its lines too, keeping its own
-  length. A voice made for it (a dub track, or its lines' takes) is trimmed to its first
-  sound and starts `lead` frames after the cut (`"lead": 0`-240, default 8). A line longer
-  than the hold is cut at its end, and the take's notes say so. A recording's window or
-  another take's sound keeps its own timing.
+  length: the sound laid as it is, from the cut. One longer than the hold is cut at its
+  end, and the take's notes say so. Where it sits is the cut's to adjust (the clip's
+  `audio`: offset, start, gain).
 
 ### `PUT /seriesmith/sound`
 Body `{"ep", "shots": [...], "sound": {...} | null}` (null: back to the script's). A dub of a
@@ -2368,7 +2367,7 @@ take or a dub track is one shot's. Returns `{shots, sound}`; emits `seriesmith.e
 
 ### `POST /seriesmith/hold/voice`
 A held shot's lines voiced, then the picture held over them (docs/HOLD_VOICES.md). Body
-`{"ep", "pass", "shot", "model"?, "lead"?, "confirm_chars"?, "backend"?}`.
+`{"ep", "pass", "shot", "model"?, "confirm_chars"?, "backend"?}`.
 
 - `model`: a voice model (`TG.voice_targets`); absent, the episode's dub-track model (H3
   Ref2VA unless the episode's voice model is another video one).

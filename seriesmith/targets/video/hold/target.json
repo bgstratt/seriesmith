@@ -33,7 +33,7 @@
     },
     "prompt": "prose_silent",
     "voices_dialogue": true,
-    "_voices_note": "A shot with lines and no sound set is voiced first on Generate: its lines on the voice model (an H3 dub track, or a take per line on an audio model), then the picture held over them, the voice `lead` frames in (docs/HOLD_VOICES.md)."
+    "_voices_note": "A shot with lines and no sound set is voiced first on Generate: its lines on the voice model (an H3 dub track, or a take per line on an audio model), then the picture held over them, the voice as it came: the cut adjusts where it sits (docs/HOLD_VOICES.md)."
   },
 
   "presets": {
