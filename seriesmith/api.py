@@ -1776,10 +1776,12 @@ def post_render(ctx: Context, body):
                                      for w in cont["wait"]]
     for c in cont["cut"]:
         ref_event(ctx, ep, f"shot:{c['shot']}:first", None, None, "ok")
-    for q in result["queued"]:
+    # a dub track is no take of the shot's: it lives in the dub folder, and the
+    # episode event below is what tells the editor (its Sound card) about it
+    for q in ([] if dub_track else result["queued"]):
         # "queued" even if the job has already finished: the saver sends its own event
         take_event(ctx, ep, T.get_take(ep, pass_, q["shot"], q["take"]), "queued")
-    for err in result["errors"]:
+    for err in ([] if dub_track else result["errors"]):
         if err.get("take"):
             take_event(ctx, ep, T.get_take(ep, pass_, err["shot"], err["take"]))
     if result["queued"] or any(e.get("take") for e in result["errors"]):

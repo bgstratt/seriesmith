@@ -583,6 +583,16 @@ class ReadTest(ApiTest):
         self.err(A.get_thumb(self.ctx, {"ep": self.ep, "path": "refs/big.png", "w": "big"}), 400)
         self.err(A.get_thumb(self.ctx, {"ep": self.ep, "path": "../../secret.png"}), 400)
 
+    def test_dub_track_of_a_shot_with_no_takes(self):
+        # the take it makes lives in the dub folder: announcing it as a shot's take
+        # looked in renders/ and found nothing (500 on a shot never rendered)
+        out = self.render("sh010", pass_="final", dub_track=True, dub_voice="generate")
+        (q,) = out["queued"]
+        self.assertEqual(out["errors"], [])
+        self.assertNotIn("queued", [d["status"] for d in self.events_of("seriesmith.take")])
+        self.assertTrue(self.events_of("seriesmith.episode"))
+        self.assertEqual([d.take for d in T.dub_tracks(self.ep, "sh010")], [q["take"]])
+
     def test_file_after_render(self):
         (q,) = self.render("sh010")["queued"]
         data, shots = self.status()
