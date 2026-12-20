@@ -258,3 +258,27 @@ class ScaleTest(unittest.TestCase):
 
     def test_no_scale_says_nothing(self):
         self.assertFalse(any("Beside the others" in ln for ln in defs_of(["ada", "bo"])))
+
+
+class DeliveryTest(unittest.TestCase):
+    """A line's note is how it's delivered: last before "says", and over a cloned sample's own
+    delivery (a narrator's warm read kept a "booming movie-trailer voice" line warm)."""
+
+    def prompt(self, delivery: str) -> str:
+        shot = {"_subjects": ["ada"], "_policy": "clone", "_audio_ref": True, "_retention": "",
+                "dialogue": [{"who": "ada", "mode": "vo", "delivery": delivery, "line": "Coming soon."}],
+                "action": "She waits.", "size": "medium", "camera": "", "sound": "", "music": "",
+                "extras": "", "text": "", "plate": "kitchen"}
+        return "\n".join(build_prompt(shot, {"location_key": "kitchen"}, SERIES, panels=1))
+
+    def test_a_noted_line_takes_the_samples_timbre_and_its_own_delivery(self):
+        p = self.prompt("booming")
+        self.assertIn("in an off-screen voiceover, delivering the line as directed, booming, says: "
+                      "<d>[English] Coming soon.</d>", p)
+        self.assertIn("follows its voice timbre without copying the original signal, and speaks "
+                      "each line with the delivery the dialogue gives it.", p)
+
+    def test_a_line_with_no_note_follows_the_samples_delivery(self):
+        p = self.prompt("")
+        self.assertIn("follows its voice timbre and delivery without copying the original signal.", p)
+        self.assertNotIn("as directed", p)

@@ -40,7 +40,7 @@ from __future__ import annotations
 import re
 
 from seriesmith.core import framing
-from seriesmith.targets.prose import subject_sentence as _subject_sentence, sentence as _sentence, article as _article, join_and as _and  # noqa: F401
+from seriesmith.targets.prose import delivery_phrase, subject_sentence as _subject_sentence, sentence as _sentence, article as _article, join_and as _and  # noqa: F401
 
 
 FIELDS = ("integrated_multimodal_description:", "overall_soundscape:", "non_diegetic_music:")
@@ -121,10 +121,11 @@ def build_prompt(shot, seq, series_cfg: dict, policy: str = "generate") -> str:
             label = f"The same off-screen voice {spk[d.speaker]}"
         # "says" is the last thing before the words: told after it, how a line is said gets read
         # aloud as part of it, or an off-screen line goes to whoever is on screen
-        how = [x for x in ((d.delivery or "").strip(),
-                           {"vo": "in an off-screen voiceover",
+        # the note last of how, as its delivery (ref2va's prompt.delivery_phrase)
+        how = [x for x in ({"vo": "in an off-screen voiceover",
                             "os": "from off-screen, outside the frame"}.get(d.mode, ""),
-                           "in the recorded voice" if recorded else "") if x]
+                           "in the recorded voice" if recorded else "",
+                           delivery_phrase(d.delivery) if (d.delivery or "").strip() else "") if x]
         lead = f"{label}, {', '.join(how)}," if how else label
         line = f"{lead} says: <d>[English] {d.line}</d>"
         if d.mode == "vo" and d.speaker in on_screen:

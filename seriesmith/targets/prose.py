@@ -94,3 +94,10 @@ def scene_parts(shot, seq, series_cfg: dict) -> dict:
         "camera_move": cam or "",
         "names": join_and([name_of(s) for s in on_screen]),
     }
+
+
+def delivery_phrase(note: str) -> str:
+    """A line's note as how it's delivered, said last before "says": first, "a booming
+    movie-trailer voice" was read as who the voice is. "As directed" takes any note: "warmly",
+    "whispering", "rueful, quiet", "a booming movie-trailer voice"."""
+    return f"delivering the line as directed, {note.strip().rstrip('.')}"

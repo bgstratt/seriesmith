@@ -214,10 +214,12 @@ class PromptTest(unittest.TestCase):
         # subjects in words, dialogue in H3's tags, voiceover's clause
         self.assertIn("Ada is a tall woman in her thirties", by["sh010"])
         # sh020 clones: the lines are given, as a recording's are
-        self.assertIn("Ada, with a voice that is dry, quick and precise, (S1), warmly, in the "
-                      "recorded voice, says: <d>[English] You know that one whistles.</d>", by["sh020"])
-        self.assertIn("Bo (S2), whispering, in the recorded voice, says: <d>[English] That's the "
-                      "point.</d>", by["sh020"])
+        # a line's note last before "says", as its delivery
+        self.assertIn("Ada, with a voice that is dry, quick and precise, (S1), in the recorded voice, "
+                      "delivering the line as directed, warmly, says: <d>[English] You know that one "
+                      "whistles.</d>", by["sh020"])
+        self.assertIn("Bo (S2), in the recorded voice, delivering the line as directed, whispering, says: "
+                      "<d>[English] That's the point.</d>", by["sh020"])
         self.assertIn("in an off-screen voiceover, in the recorded voice, says: <d>[English] Not "
                       "today.</d> while their lips remain completely closed.", by["sh030"])
         self.assertIn('Visible on-screen text reads "OPEN 24 HOURS".', by["sh010"])
