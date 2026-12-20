@@ -1661,6 +1661,24 @@ def built_values(shot: dict, dflt: dict) -> tuple[str, list[dict] | None, int]:
     return model, loras, int(shot.get("steps", dflt.get("steps", 4)))
 
 
+def _held_dub_length(built_target, target, built: dict, shot: dict, notes: list) -> dict:
+    """A held picture's dub track, no longer than the hold. A model's grid rounds a length up
+    (H3: 17k+5 frames, so a 96-frame hold asks for 107) and the model paces the line to fill it,
+    so it would run past the hold's end: here it's rounded down onto the grid instead."""
+    from seriesmith import hold as H
+    if not H.is_hold(built_target):
+        return shot
+    want, have = int(built.get("length") or 0), int(shot.get("length") or 0)
+    tmpl = target.template
+    if not want or have <= want or want < tmpl.base:
+        return shot
+    fit = tmpl.step * ((want - tmpl.base) // tmpl.step) + tmpl.base
+    secs = float(built.get("duration") or 0) * fit / want     # the hold's seconds per frame
+    notes.append(f"the dub track is {fit} frames, inside the hold's {want} "
+                 f"({target.short} renders {tmpl.step}k+{tmpl.base})")
+    return {**shot, "length": fit, **({"duration": round(secs, 3)} if secs else {})}
+
+
 def _drop_gray_card(root: str, sid: str, target) -> None:
     """A storyboard stand-in's gray card (core/board.gray_card) is only ever for the hold target.
     On any other model it would be a first frame nobody chose, so the shot goes back to having
@@ -1859,6 +1877,7 @@ def plan_job(root: str, pass_: str, doc: dict, index: int, req: RenderRequest,
         plan_range(job, req.redo_range, takes)
     if req.dub_track and job.runs:
         apply_sound(job, {"mode": "generate" if req.dub_voice == "generate" else "clone"})
+        job.shot = _held_dub_length(built_target, target, built, job.shot, job.notes)
         job.prompt = voice_only_prompt(job.prompt)
         job.notes.append(f"a dub track: the shot rendered for its sound only, at "
                          f"{job.width}x{job.height}, kept apart from its takes")

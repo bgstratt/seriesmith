@@ -53,6 +53,12 @@ it, and so "Dub track, then render" on a hold fails with "Hold can't dub a track
    start and level), no render. A lead in the sound block (trimmed to the first sound, then 8
    frames in) was built first and taken out the same day: the person sets that by ear.
 
+5. **A hold's dub track fits inside it.** A model's frame grid rounds a length up (H3 renders
+   17k+5 frames, so a 96-frame hold asked for 107) and the model paces the line to fill what it
+   renders, so the read ran past the hold's end and was cut. A hold's dub track is rounded down
+   onto the grid instead (96 frames: 90), and the take's notes say so
+   (`jobs._held_dub_length`).
+
 ## What doesn't change
 
 - A hold with no lines, a card or a title, is silent, as now.

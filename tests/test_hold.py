@@ -245,6 +245,10 @@ class HoldVoiceTest(HoldEpisode):
         self.assertEqual((v["shot"], v["voice"], v["model"]), ("sh010", "dub", J.dub_target(self.ep)))
         self.assertEqual(len(got["steps"]), 1)
         (d,) = T.dub_tracks(self.ep, "sh010")
+        # H3's grid rounds up (17k+5): a hold's dub track is rounded down, inside the hold
+        held, asked = self.entry()["length"], int(d.sidecar["length"])
+        self.assertLessEqual(asked, held)
+        self.assertEqual((asked - 5) % 17, 0)
         self.assertEqual(T.shot_sound(T.load_overrides(self.ep), "sh010"),
                          {"mode": "dub", "dub": {"from": "dub", "take": d.take}})
         # the fake ComfyUI's track has no sound: given one, the hold is held over it
