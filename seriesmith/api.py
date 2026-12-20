@@ -1088,10 +1088,12 @@ def _voice_line_shot(ep: str, who: str) -> tuple[str, str] | None:
     return solo or best
 
 
-def _voice_ref_dub(ctx: Context, ep: str, ref, model: str, count: int, backend: str | None) -> dict:
+def _voice_ref_dub(ctx: Context, ep: str, ref, model: str, count: int, backend: str | None,
+                   line: str | None = None) -> dict:
     """A voice ref's candidates on a video voice model (H3): `count` dub tracks of the character's
     line (_voice_line_shot), each on its own seed, the voice made from the character's words (not
-    cloned from its sample), and a step per track that lands its sound as a candidate
+    cloned from its sample), saying `line` in place of the shot's when one is given (the Voices
+    tab's own line), and a step per track that lands its sound as a candidate
     (_voiceref_step). {"queued": [], "dub_tracks": [{shot, take, prompt_id, seed}], "shot", "line",
     "target", "steps", "errors"}."""
     if ctx.runner is None:
@@ -1101,11 +1103,15 @@ def _voice_ref_dub(ctx: Context, ep: str, ref, model: str, count: int, backend: 
         raise ApiError(400, f"{ref.name} has no lines in this episode for {model} to say: "
                             f"open an episode they speak in, or use an audio voice model")
     shot, words = got
+    if line and line.strip():
+        words = " ".join(line.split())
+    # always said in place of the shot's line: the same words, said plainly (jobs.said_instead)
     body = {"ep": ep, "pass": "final", "shots": [shot], "redo": True, "dub_track": True,
             "dub_voice": "generate", "target": model, "seed_mode": "new",
             # a sample is made from the character's words, before it has one, and only its sound
             # is kept: a missing voice sample or picture doesn't stop it
             "allow_missing_refs": True,
+            "dub_line": words, "dub_line_by": ref.name,
             "note": f"{ref.id} sample", **({"backend": backend} if backend else {})}
     tracks, errors, steps = [], [], []
     for _ in range(count):
@@ -1896,6 +1902,11 @@ def post_render(ctx: Context, body):
         raise ApiError(400, "then_render follows a dub track: ask with dub_track true")
     if then_render and ctx.runner is None:
         raise ApiError(400, "then_render needs seriesmith's queue (this host has none)")
+    # a dub track's words in place of the shot's (a voice sample's own line)
+    dub_line = body.get("dub_line")
+    if dub_line is not None and (not dub_track or not isinstance(dub_line, str) or not dub_line.strip()
+                                 or len(dub_line) > 600):
+        raise ApiError(400, "dub_line is a dub track's words: text up to 600 characters, with dub_track true")
     # frames of one take made again: {"take", "first", "last"}, and what to ask
     # for them (`prompt`, shaped like a job's: else what the take asked)
     redo_range = body.get("redo_range")
@@ -1937,6 +1948,7 @@ def post_render(ctx: Context, body):
         target=_opt_target(body.get("target")), allow_model_mismatch=allow_mismatch,
         negative=_opt_negative(body.get("negative")), save_latent=save_latent,
         size=_opt_size(body.get("size")), dub_track=dub_track, dub_voice=dub_voice,
+        dub_line=(dub_line or "").strip() or None, dub_line_by=_opt_str(body, "dub_line_by") or None,
         redo_range=redo_range)
     J.load_shotlist(ep, pass_)                           # 404 before anything else
     if body.get("from_draft") is not None:
@@ -6532,7 +6544,7 @@ def post_refs_generate(ctx: Context, body):
         raise ApiError(400, str(e)) from None
     if dub_model:
         # a voice on H3: a dub track of one of the character's lines, landed as a candidate
-        return 200, _voice_ref_dub(ctx, ep, ref, dub_model, count, _opt_backend(ctx, body))
+        return 200, _voice_ref_dub(ctx, ep, ref, dub_model, count, _opt_backend(ctx, body), prompt or None)
     if target:
         try:
             TG.load_target(target, kind)

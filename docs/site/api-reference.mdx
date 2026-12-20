@@ -1958,7 +1958,10 @@ Queues one candidate per call. It returns without waiting, like `/render`.
   instead (`refs.voice_dub_model`). The shot is the character's longest line in a shot no one
   else speaks in, else its longest line in the episode. It renders tiny, for its sound only,
   the voice made from the character's description (`dub_voice: generate`, missing refs
-  allowed), `count` tracks on new seeds. A step per track (`voiceref`) lands its sound as a
+  allowed), `count` tracks on new seeds. It says `prompt` when given, else that line, in a
+  calm, natural, everyday voice whatever the script's delivery note (`jobs.said_instead`:
+  the render's `dub_line` and `dub_line_by`, the other speakers' lines dropped, the track as
+  long as the words take). A step per track (`voiceref`) lands its sound as a
   candidate (source `imported`) once it's made. The answer is `{"queued": [], "dub_tracks":   [{shot, take, prompt_id, seed}], "shot", "line", "target", "steps", "errors"}`; **400** for a
   character with no lines in the episode. A voice ref's own `target` override may be such a
   model.

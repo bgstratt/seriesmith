@@ -1256,6 +1256,8 @@ class RenderRequest:
     # does best) or "generate" (the model makes each voice from its `voice` line: a voice
     # sample made on the video model, cut from the dub track: docs/EDITOR.md)
     dub_voice: str = "clone"
+    dub_line: str | None = None        # a dub track's words in place of the shot's (a voice sample's own line)
+    dub_line_by: str | None = None     # ...the character who says them (its name, as the prompt has it)
     # frames of one take made again, the rest of its latent and its sound held
     # (range_latent): {"take": n, "first": frame, "last": frame}, and `prompt`
     # when those frames should ask something else than the take did. A take with
@@ -1878,7 +1880,11 @@ def plan_job(root: str, pass_: str, doc: dict, index: int, req: RenderRequest,
     if req.dub_track and job.runs:
         apply_sound(job, {"mode": "generate" if req.dub_voice == "generate" else "clone"})
         job.shot = _held_dub_length(built_target, target, built, job.shot, job.notes)
+        if job.recompiled:
+            job.recompiled = _held_dub_length(built_target, target, built, job.recompiled, [])
         job.prompt = voice_only_prompt(job.prompt)
+        if req.dub_line:
+            said_instead(job, target, req.dub_line, req.dub_line_by)
         job.notes.append(f"a dub track: the shot rendered for its sound only, at "
                          f"{job.width}x{job.height}, kept apart from its takes")
     elif sound and job.runs:
@@ -1917,6 +1923,54 @@ def voice_only_prompt(prompt):
         return prompt
     out = re.sub(r"(?m)^(overall_soundscape:).*$", lambda m: f"{m.group(1)} {VOICE_SOUND}", prompt)
     return re.sub(r"(?m)^(non_diegetic_music:).*$", lambda m: f"{m.group(1)} N/A", out)
+
+
+DIALOGUE = re.compile(r"<d>(\[[^\]<]*\]\s*)?(.*?)</d>", re.S)
+# a speaker's tag and its delivery before "says" ("(S1), gasping, says, <d>"): a voice sample's is plain
+DELIVERY = re.compile(r"(\(S\d+\))(?:,[^<]*?)?(\s*says,\s*<d>)")
+PLAIN = ", in a calm, natural, everyday speaking voice,"
+
+
+def said_instead(job: Job, target, words: str, name: str | None = None) -> None:
+    """A dub track saying `words` in place of the shot's lines (a voice sample): the prompt's
+    first spoken line has them, said plainly (its delivery note "in a calm, natural, everyday
+    speaking voice", whatever the shot's was: a sample is the character's ordinary voice, each
+    shot's note colours it when the shot clones it), any other line is dropped, and the track is
+    as long as they take to say (a second's air, on the model's grid). `name`: the character whose
+    line it is (its <Subject N> in the prompt), else the first who speaks."""
+    from seriesmith.targets.audio.common import spoken_seconds
+    words = " ".join(words.split())
+    seen = []
+    flat = json.dumps(job.prompt)
+    m = re.search(r"<Subject (\d+)> is " + re.escape(name) + r"\b", flat) if name else None
+    who = f"<Subject {m.group(1)}>" if m else None
+
+    def line(text: str) -> str | None:
+        """A text line with a spoken line in it: the character's first said plainly with `words`,
+        every other gone."""
+        if "<d>" not in text:
+            return text
+        if seen or (who and not text.lstrip().startswith(who)):
+            return None
+        seen.append(1)
+        text = DIALOGUE.sub(lambda m: f"<d>{m.group(1) or ''}{words}</d>", text, count=1)
+        return DELIVERY.sub(lambda m: m.group(1) + PLAIN + m.group(2), text, count=1)
+
+    def walk(p):
+        if isinstance(p, list):
+            return [walk(x) for x in p]
+        if not isinstance(p, str):
+            return p
+        return "\n".join(x for x in (line(t) for t in p.split("\n")) if x is not None)
+    job.prompt = walk(job.prompt)
+    if not seen:
+        raise ValueError(f"{job.id}'s prompt has no spoken line to say {words!r} in its place")
+    fps = job.fps or 24.0
+    frames = target.template.snap(max(1, round((spoken_seconds(words) + 1.0) * fps)))
+    for k in ("shot", "recompiled"):              # rendering anyway, the recompile is what's read
+        if getattr(job, k):
+            setattr(job, k, {**getattr(job, k), "length": frames, "duration": round(frames / fps, 3)})
+    job.notes.append(f"says {words!r} in place of its lines, {frames} frames")
 
 
 def parse_size(v) -> tuple[int, int]:

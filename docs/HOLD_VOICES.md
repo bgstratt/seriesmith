@@ -72,7 +72,10 @@ The same 64x64 dub track makes a voice's samples (2026-12-19). A voice ref whose
 video voice model (the request's, the ref's own, or the episode's) gets a dub track of the
 character's longest solo line in the episode, the voice from its description, and a step
 lands each read as a candidate (`refs.voice_dub_model`, `api._voice_ref_dub`,
-`_voiceref_step`). Before this, a read was a dub track imported by hand.
+`_voiceref_step`). The read is always the character's ordinary voice: the shot's delivery note
+becomes "in a calm, natural, everyday speaking voice", and the Voices tab's typed line, when
+given, is said in place of the script's (`jobs.said_instead`). Each shot's own note colours
+the voice when the shot clones the sample. Before this, a read was a dub track imported by hand.
 
 ## Checklist
 

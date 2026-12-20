@@ -734,3 +734,19 @@ class VoiceOnH3Test(ApiTest):
                                                "fields": {"target": "minimax_h3_ref2va"}}))
         out = self.ok(A.post_refs_generate(self.ctx, {"ep": self.ep, "ref": "voice:cy"}))
         self.assertEqual(len(out["dub_tracks"]), 1)
+
+    def test_its_own_line_is_said_in_place_of_the_scripts(self):
+        from seriesmith import takes as T
+        words = "Hello darling, this is Cy, and I'm so very pleased to finally meet you all."
+        out = self.ok(A.post_refs_generate(self.ctx, {"ep": self.ep, "ref": "voice:cy", "target": "minimax_h3_ref2va",
+                                                       "prompt": words}))
+        self.assertEqual(out["line"], words)
+        (t,) = T.dub_tracks(self.ep, out["shot"])
+        with open(t.paths.sidecar.replace(".json", ".shotlist.json"), encoding="utf-8") as fh:
+            entry = json.load(fh)["shots"][0]
+        said = json.dumps(entry["prompt"])
+        self.assertIn(words.replace("'", "\\u0027") if "\\u0027" in said else words, said)
+        self.assertNotIn("Absolutely everybody", said)
+        self.assertIn("calm, natural, everyday speaking voice", said)        # its own voice, plainly
+        self.assertEqual((entry["length"] - 5) % 17, 0)
+        self.assertGreater(entry["length"] / 24, 3.0)              # long enough to say it

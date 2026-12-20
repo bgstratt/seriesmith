@@ -21,7 +21,8 @@ import type { Ref, RefTake } from "../types";
 import { Dialog } from "./Dialogs";
 import { useTargets } from "./Targets";
 import { PeaksCanvas, usePeaks, useSeen } from "./Waveform";
-import { useRefs } from "./hooks";
+import { useRefDefaults, useRefs } from "./hooks";
+import { defaultOf } from "../lib/imageTargets";
 
 const WAVE_H = 34;
 const CLIP_WAVE_H = 72;
@@ -200,8 +201,13 @@ function GenerateAllLines({ r, target, blocked }: { r: Ref; target?: string; blo
 export function VoiceGenerateBar({ r }: { r: Ref }) {
   const busy = useApp((s) => !!s.busy[`refgen|${r.id}`] || !!s.busy[`refimport|${r.id}`]);
   const { list } = useTargets();
-  const target = findTarget(list, r.effective?.target ?? undefined);
-  const service = target?.service;
+  const defaults = useRefDefaults();
+  // a video voice model (H3, sound only): its own, else the episode's; a read of a line, not a brief
+  const own = r.override_values?.target;
+  const onVideo = [own, own ? null : defaultOf(defaults, "voices").target]
+    .map((id) => findTarget(list, id ?? undefined)).find((t) => t?.kind === "video");
+  const target = onVideo ?? findTarget(list, r.effective?.target ?? undefined);
+  const service = onVideo ? undefined : target?.service;
   const noSpeaker = !!service && !r.speakers?.[service];
   const max = Math.round(maxVoiceSeconds(r, target));
   const [count, setCount] = useState(1);
@@ -217,7 +223,7 @@ export function VoiceGenerateBar({ r }: { r: Ref }) {
         <select className="h3-in" value={count} onChange={(e) => setCount(Number(e.target.value))} title="How many samples (each with its own seed)">
           {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}×</option>)}
         </select>
-        <label className="h3-row h3-small" title={service ? `About how many seconds of this character's lines to say. The words set its real length.` : `How long the sample is, ${MIN_VOICE_SECONDS}–${max} s on ${targetLabel(list, eff?.target ?? "")}. The target snaps it onto its frame grid.`}>
+        {!onVideo && <label className="h3-row h3-small" title={service ? `About how many seconds of this character's lines to say. The words set its real length.` : `How long the sample is, ${MIN_VOICE_SECONDS}–${max} s on ${targetLabel(list, eff?.target ?? "")}. The target snaps it onto its frame grid.`}>
           <input
             className="h3-in"
             style={{ width: 58 }}
@@ -229,11 +235,13 @@ export function VoiceGenerateBar({ r }: { r: Ref }) {
             onChange={(e) => setSeconds(Number(e.target.value))}
           />
           <span className="h3-muted">s</span>
-        </label>
+        </label>}
         <button
           className="h3-btn h3-primary"
           disabled={busy || !(seconds > 0) || noSpeaker}
-          title={noSpeaker ? "Pick a speaker first" : `Queue ${count > 1 ? `${count} samples` : "a sample"} of about ${seconds} s with ${targetLabel(list, eff?.target ?? "")}`}
+          title={noSpeaker ? "Pick a speaker first" : onVideo
+            ? `Queue ${count > 1 ? `${count} reads` : "a read"} on ${targetLabel(list, onVideo.id)}, sound only, each landing as a candidate`
+            : `Queue ${count > 1 ? `${count} samples` : "a sample"} of about ${seconds} s with ${targetLabel(list, eff?.target ?? "")}`}
           onClick={() => void generateRef({
             ref: r.id, view: null, count, seed_mode: "auto", seed: null,
             prompt: prompt.trim() || null, model: null, loras: null, steps: null, note: "", seconds,
@@ -254,7 +262,9 @@ export function VoiceGenerateBar({ r }: { r: Ref }) {
       {open && (
         <div className="h3-col" style={{ gap: 2 }}>
           <span className="h3-small h3-muted">
-            {line ? <>It says <b>“{line}”</b>{eff?.line_source ? ` — ${lineSourceText(eff.line_source)}` : ""}.</> : "The target writes the line."}
+            {onVideo
+              ? <>On {targetLabel(list, onVideo.id)} it says the character's longest line in this episode, in a calm, natural, everyday voice whatever the script's note (a sample is their ordinary voice; each shot's note colours it).</>
+              : line ? <>It says <b>“{line}”</b>{eff?.line_source ? ` — ${lineSourceText(eff.line_source)}` : ""}.</> : "The target writes the line."}
             {" "}Type your own below to say something else (it is recorded with the candidate).
           </span>
           <textarea
@@ -265,7 +275,7 @@ export function VoiceGenerateBar({ r }: { r: Ref }) {
             spellCheck={false}
             onChange={(e) => setPrompt(e.target.value)}
           />
-          {eff?.prompt && (
+          {eff?.prompt && !onVideo && (
             <details>
               <summary className="h3-small h3-muted">the whole brief the target gets</summary>
               <pre className="h3-pre h3-small" style={{ maxHeight: 160 }}>{eff.prompt}</pre>
