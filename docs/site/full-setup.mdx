@@ -86,7 +86,7 @@ cloning them into `custom_nodes/`, then restart ComfyUI.
 | Location tours | | H3 FL2VA's | |
 | Generated voice samples | ComfyUI-LTXVideo | LTX-2.5's transformer, text encoder, audio VAE | |
 | Recorded dialogue | | | faster-whisper; demucs for `dub_keep_foley`; seriesmith's node pack for the vocal stem (optional) |
-| Music cues and songs | | Stable Audio 3 Medium's 2 (score); YuE2's checkpoint (songs), SheetSage2's for a theme from a recording; ACE-Step 1.5's 4 | |
+| Music cues and songs | | Stable Audio 3 Medium's 2 (score); YuE2's checkpoint (songs), SheetSage2's for a theme from a recording; ACE-Step 1.5's 4; ACE Music V1 Flash's 1 (songs) | |
 | Ambience beds | ComfyUI-MMAudio | MMAudio's 4 files (or Stable Audio 3 Small SFX's 2) | |
 | Effects from the picture | ComfyUI-LTXVideo for LTX-2.3 Foley; ComfyUI-HunyuanVideo-Foley for Hunyuan | H3 FL2VA's 4 files (or LTX-2.3 Foley's 7, HunyuanVideo-Foley XL's 3) | |
 | Voices only (the takes' voices without their music) | seriesmith's node pack (its vocal-stem node) | Hybrid Demucs's weights (Features: Vocal stem; a copy torchaudio downloaded before counts) | |
@@ -380,8 +380,11 @@ and `sheetsage2_bf16.safetensors` in `audio_encoders` to sing a theme transcribe
 recording ([Comfy-Org/YuE2](https://huggingface.co/Comfy-Org/YuE2); YuE2's and SheetSage2's
 weights are CC BY-NC 4.0, non-commercial). `ace_step15` (MIT) takes the four files of
 [Comfy-Org/ace_step_1.5_ComfyUI_files](https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files)
-(INSTALL.md lists them). The Features window has each under Sound (and SheetSage2 as a
-line of its own).
+(INSTALL.md lists them). `ace_music_flash`, a song model, needs ComfyUI 0.49 and
+`ace_music_v1_flash_int8_convrot.safetensors` in `checkpoints`
+([Comfy-Org/ACE-Music-V1-Flash](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash); its
+community licence). The Features window has each under Sound (and SheetSage2 as a line of its
+own).
 
 **Ambience beds** are a place's room tone or air, made once from its location's `ambience`
 words and looped under its shots in the mix ([AUTHORING.md](/authoring), "What a place

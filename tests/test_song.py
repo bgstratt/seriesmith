@@ -8,6 +8,7 @@ takes stale when it changes.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -138,6 +139,64 @@ class Yue2Test(_Base):
         self.assertAlmostEqual(verse["start"], 18 * 60 / p["fit"]["bpm"], places=2)
         self.assertAlmostEqual(verse["cue_bars"], verse["seconds"] / p["bar"], places=1)
         self.assertAlmostEqual(song["first_note"], 17 * 60 / p["fit"]["bpm"], places=2)
+
+
+class AceMusicFlashTest(_Base):
+    """ACE Music V1 Flash (docs/SONG_MODELS.md): the tempo said the same in the caption, the
+    plan both stages are given, and the score's Q: line; YuE2's lyrics and plan kept."""
+
+    def plan(self, **kw):
+        return CU.plan(self.root, "final", self.spec(model="ace_music_flash", **kw), {})
+
+    def test_brief(self):
+        p = self.plan(key="D major", meter="6/8")
+        self.assertEqual(p["target"], "ace_music_flash")
+        bpm = p["fit"]["ask_bpm"]
+        v = p["prompt"]["values"]
+        caption = p["prompt"]["prompt"]
+        self.assertEqual(v["lyrics"], "[Verse]\nCoffee in a paper cup\nNeon humming\n\n[Chorus]\nStay a while")
+        self.assertEqual(v["tempo"], f"\\1\nQ:1/8={bpm}")
+        self.assertIn(f"{bpm} BPM", caption)
+        self.assertIn("vocals", caption)
+        self.assertEqual(v["seconds"], round(p["ask_seconds"], 3))
+        # the plan: YAML, its strings quoted as JSON quotes them (a caption's colons can't
+        # break it), the key, the meter's beats
+        lines = dict(ln.split(": ", 1) for ln in v["plan"].splitlines())
+        self.assertEqual(sorted(lines), ["bpm", "caption", "duration", "keyscale", "timesignature"])
+        self.assertEqual(int(lines["bpm"]), bpm)
+        self.assertEqual(json.loads(lines["caption"]), caption)
+        self.assertEqual(json.loads(lines["keyscale"]), "D major")
+        self.assertEqual(lines["timesignature"], "6")
+        self.assertEqual(float(lines["duration"]), v["seconds"])
+        # no key: none in the plan
+        self.assertNotIn("keyscale", self.plan()["prompt"]["values"]["plan"])
+        self.assertNotIn("blocked", p)
+
+    def test_no_lyrics_no_song(self):
+        self.assertIn("sings words", self.plan(sections=[{"name": "verse", "words": "warm"}])["blocked"])
+
+    def test_graph(self):
+        p = self.plan()
+        g = CU.graph(TG.load_target("ace_music_flash"), p, 7, "final")
+        by = {v["class_type"]: v["inputs"] for v in g.values()}
+        abc, song = by["AceMusicFlashGenerateABC"], by["TextEncodeAceMusicFlash"]
+        vals = p["prompt"]["values"]
+        for stage in (abc, song):
+            self.assertEqual(stage["plan_mode"], "use supplied plan")
+            self.assertEqual(stage["plan_mode.plan"], vals["plan"])
+            self.assertEqual((stage["caption"], stage["lyrics"]), (p["prompt"]["prompt"], vals["lyrics"]))
+            self.assertEqual(stage["duration"], vals["seconds"])
+        self.assertEqual(by["CheckpointLoaderSimple"]["ckpt_name"], "ace_music_v1_flash_int8_convrot.safetensors")
+        self.assertEqual((by["KSampler"]["steps"], by["KSampler"]["sampler_name"]), (15, "ab3"))
+        seeds = [v["inputs"]["seed"] for v in g.values() if "seed" in v["inputs"]]
+        self.assertEqual(seeds, [7, 7, 7])
+        # the song sings the score with its tempo set, and both plans are kept, as YuE2's
+        roles = CU.plan_outputs(g)
+        self.assertEqual(sorted(roles.values()), ["sung", "written"])
+        sung = next(k for k, r in roles.items() if r == "sung")
+        self.assertEqual(song["abc"], g[sung]["inputs"]["text"])
+        tempo = next(v for v in g.values() if v["_meta"]["title"] == "Plan at the cue's tempo")
+        self.assertEqual(tempo["inputs"]["replace"], f"\\1\nQ:1/4={p['fit']['ask_bpm']}")
 
 
 class ThemeSpecTest(_Base):

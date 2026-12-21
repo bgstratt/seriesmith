@@ -112,13 +112,13 @@ PACKS: dict[str, dict] = {
 # target.json, and the graphs built in Python: upscale, post, refs, chain) that
 # are ComfyUI's own, each found in ComfyUI's source (nodes.py, comfy_extras/,
 # comfy_api_nodes/; checked 2026-11-02; SamplerCustom and SaveText 2026-11-03; Fish Audio's 2026-11-07;
-# HiDream-O1's, ModelNoiseScale and SamplerLCM 2026-11-30, ComfyUI 0.45). Nothing to install but a newer ComfyUI:
+# HiDream-O1's, ModelNoiseScale and SamplerLCM 2026-11-30, ComfyUI 0.45; ACE Music V1 Flash's 2026-12-20, ComfyUI 0.49). Nothing to install but a newer ComfyUI:
 # a missing one says so. tests/test_features.py fails on a class a graph adds
 # that is neither one of these, seriesmith's own, nor a pack's above.
 CORE_CLASSES = frozenset({
-    "AudioEncoderLoader", "BasicGuider", "BasicScheduler", "BlockSparseAttention", "CFGGuider",
+    "AceMusicFlashGenerateABC", "AudioEncoderLoader", "BasicGuider", "BasicScheduler", "BlockSparseAttention", "CFGGuider",
     "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ComfySwitchNode",
-    "ConditioningZeroOut", "CreateVideo", "DualCLIPLoader", "EmptyAceStep1.5LatentAudio",
+    "ConditioningZeroOut", "CreateVideo", "DualCLIPLoader", "EmptyAceMusicFlashLatentAudio", "EmptyAceStep1.5LatentAudio",
     "EmptyFlux2LatentImage", "EmptyHiDreamO1LatentImage", "EmptyImage", "EmptyLTXVLatentVideo", "EmptyLatentAudio",
     "EmptyLatentImage", "EmptySD3LatentImage", "EmptyYuE2LatentAudio", "Flux2Scheduler",
     "FluxGuidance", "FluxKVCache", "FluxKontextImageScale", "GetICLoRAParameters",
@@ -144,7 +144,7 @@ CORE_CLASSES = frozenset({
     "ResizeImageMaskNode", "SUPIRApply", "SamplerCustom", "SamplerCustomAdvanced", "SamplerLCM", "SaveAudio", "SaveImage", "SaveText",
     "SaveVideo", "SeedVR2Conditioning", "SeedVR2PostProcessing", "SeedVR2Preprocess",
     "SeedVR2TemporalChunk", "SeedVR2TemporalMerge", "SetLatentNoiseMask", "SheetSage2AudioToABC",
-    "SolidMask", "SplitSigmas", "TextEncodeAceStepAudio1.5", "TextEncodeFibo2",
+    "SolidMask", "SplitSigmas", "TextEncodeAceMusicFlash", "TextEncodeAceStepAudio1.5", "TextEncodeFibo2",
     "TextEncodeQwenImage21", "TextEncodeQwenImageEditPlus", "TrimAudioDuration", "TrimVideoLatent",
     "UNETLoader", "UpscaleModelLoader", "VAEDecode", "VAEDecodeAudio", "VAEDecodeAudioTiled",
     "VAEDecodeTiled",
@@ -603,6 +603,10 @@ def catalog() -> list[Feature]:
                        "Songs whose words come through clearest, on ComfyUI's own nodes; the tempo "
                        "follows the song, not the cut. MiniMax's community licence (free under $20M "
                        "yearly revenue)."),
+        target_feature("sound.songs_ace_music", "sound", "ace_music_flash", "Songs (ACE Music V1 Flash)",
+                       "A song sung from its caption and lyrics at the cue's tempo, up to ten minutes, "
+                       "on ComfyUI's own nodes. Needs ComfyUI 0.49. ACE Music's community licence "
+                       "(commercial use allowed; a separate licence past US$500,000 yearly revenue)."),
         target_feature("sound.songs_minimax_cloud", "sound", "minimax_music3_cloud",
                        "Songs (MiniMax Music 3 on Comfy Cloud; paid)",
                        "The same model hosted on Comfy Cloud through ComfyUI's partner node: paid "

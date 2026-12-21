@@ -290,7 +290,8 @@ Music:
 | **YuE2** (core nodes: `YuE2GenerateMusic` style, lyrics, ABC, up to 900 s; `YuE2GenerateABC`) | installed: `yue2_3b_int8_convrot`; templates `audio_yue2_text2music`, `audio_yue2_music_cover` | **default song model** (`yue2`, 2026-11-01); a melody carried from cue to cue; CC BY-NC 4.0 (non-commercial) |
 | **SheetSage2** (`SheetSage2AudioToABC`) | installed | a recording's melody as ABC, for YuE2 (a theme that isn't a YuE2 take); CC BY-NC 4.0 |
 | **Stable Audio 3 Medium** (core template `audio_stable_audio_3_medium`) | **downloaded 2026-11-01**: `stable_audio_3_medium`, `t5gemma_b_b_ul2` (and `qwen3.5_2b_bf16` for the template's optional reprompt) | **the score default candidate** (measured below: follows an arc told as a story); also stingers and an ambience candidate |
-| DiffRhythm 2, SongBloom | no ComfyUI core nodes | not now |
+| **ACE Music V1 Flash** (core nodes since ComfyUI 0.49: `AceMusicFlashGenerateABC` a plan and an ABC score, `TextEncodeAceMusicFlash` the song from them) | the target `ace_music_flash` (2026-12-20): `ace_music_v1_flash_int8_convrot` (Comfy-Org/ACE-Music-V1-Flash; template `audio_ace_music_flash`) | **songs**, up to 600 s; the tempo held when the caption, the plan and the score's `Q:` say the same (docs/SONG_MODELS.md); its community licence |
+| DiffRhythm 2, SongBloom | no ComfyUI core nodes | not wanted (docs/SONG_MODELS.md) |
 
 Ambience: Stable Audio 3 Medium; LTX-2.5 audio-only (the `ltx2_voice` graph prompted for a
 room, not a voice; up to 20 s, so a bed loops with a crossfade); ACE-Step for musical drones.
