@@ -811,7 +811,10 @@ class Runner:
                     work=work, info={"ep": root, "cue": cid, "take": n, "backend": backend.name},
                     on_cancel=cancelled, limit=LIMITS["cue"], record=sidecar,
                     resume={"kind": "cue", "ep": root, "cue": cid, "take": n, "asked": asked()})
-        CU.update(root, cid, n, backend=backend.name, queue_id=qjob.id, queue=self.queue.name)
+        # comfy_prompt_id: the queue's job, as a take's record says it (reattach finds the
+        # record again after a restart, as fx's)
+        CU.update(root, cid, n, backend=backend.name, queue_id=qjob.id, comfy_prompt_id=qjob.id,
+                  queue=self.queue.name)
         self._submit(qjob)
         return qjob.id
 
@@ -1305,8 +1308,9 @@ def requeue_plan(entries: list[dict]) -> list[dict]:
     """The requests to ask again for jobs that were waiting when the server
     stopped: each queuing request once, in the order its jobs were queued,
     narrowed to what was still waiting (renders: those shots; ref pictures:
-    as many as were waiting of that ref view; upscales and posts: those
-    takes; tours: that many). Master and Generate missing plan only what
+    as many as were waiting of that ref view, a character's every view asked
+    at once asked again view by view; upscales and posts: those takes; tours
+    and cues: that many). Master and Generate missing plan only what
     isn't done or queued, so they are asked again as they were.
     [{"path", "body"}]."""
     groups: dict[str, dict] = {}
@@ -1315,13 +1319,18 @@ def requeue_plan(entries: list[dict]) -> list[dict]:
         a = res.get("asked") or {}
         if not a.get("path") or not isinstance(a.get("body"), dict):
             continue
-        key = a["path"] + "\n" + json.dumps(a["body"], sort_keys=True, default=str)
-        g = groups.setdefault(key, {"path": a["path"], "body": dict(a["body"]), "items": []})
+        body = dict(a["body"])
+        if a["path"].endswith("/refs/generate") and body.get("view") is None and res.get("view"):
+            body["view"] = res["view"]   # a character's every view asked at once: each its own
+        key = a["path"] + "\n" + json.dumps(body, sort_keys=True, default=str)
+        g = groups.setdefault(key, {"path": a["path"], "body": body, "items": []})
         g["items"].append(res)
     out = []
     for g in groups.values():
         path, body, items = g["path"], g["body"], g["items"]
-        if path.endswith("/render"):
+        if path.endswith("/cue/render"):                 # before /render: it ends so too
+            body["takes"] = len(items)
+        elif path.endswith("/render"):
             shots = list(dict.fromkeys(r["shot"] for r in items))
             body["shots"] = shots
         elif path.endswith("/refs/generate"):
