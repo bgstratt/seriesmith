@@ -449,6 +449,13 @@ PIXEL_DOWNLOADS = {
     "RealESRGAN_x4.pth": "https://huggingface.co/ai-forever/Real-ESRGAN/resolve/main/RealESRGAN_x4.pth",
 }
 
+# 4x-UltraSharp (ESRGAN, 4x), the safetensors copy in its author's own repo (Kim2091/UltraSharp,
+# the one Comfy's model hub links; checked 2026-12-20), into models/upscale_models/; CC BY-NC-SA
+# 4.0, non-commercial. Its sha256 from the repo's LFS record: the installer keeps only that file.
+ULTRASHARP = "4x-UltraSharp.safetensors"
+ULTRASHARP_URL = "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors"
+ULTRASHARP_SHA256 = "36a340b5509b699d2c06cb445ddc1d3d39199ac734d889ed6d7915f60e05bcbc"
+
 
 # NVIDIA RTX Video Super Resolution (Comfy-Org's Nvidia_RTX_Nodes_ComfyUI pack,
 # on the nvidia-vfx wheel; RTX cards only): fast, no model file, so it is offered

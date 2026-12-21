@@ -678,6 +678,11 @@ def catalog() -> list[Feature]:
         Feature("upscale.esrgan", "upscale", "Real-ESRGAN (pixel)",
                 "Any take, through an upscale model: x2 (the default, gentle on grain) and x4.",
                 [Item("model", n, folder="upscale_models", url=u) for n, u in U.PIXEL_DOWNLOADS.items()]),
+        Feature("upscale.ultrasharp", "upscale", "4x-UltraSharp (pixel)",
+                "Any take, through Kim2091's 4x ESRGAN upscale model. "
+                "Pick it as the pixel model. Non-commercial licence (CC BY-NC-SA 4.0).",
+                [Item("model", U.ULTRASHARP, folder="upscale_models", url=U.ULTRASHARP_URL,
+                      sha256=U.ULTRASHARP_SHA256)]),
         Feature("upscale.rtx_vsr", "upscale", "RTX Video Super Resolution (pixel)",
                 "NVIDIA RTX cards: fast, no model file. Comfy-Org's RTX nodes and nvidia-vfx "
                 "(needs CUDA PyTorch cu130 or newer).",

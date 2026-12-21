@@ -448,6 +448,9 @@ ones you want.
 **Any take, through an upscale model** (the pixel method): put one or more in
 `models/upscale_models/`. RealESRGAN_x2 is the default; RealESRGAN_x4 is the other choice.
 Both come from the [xinntao/Real-ESRGAN releases](https://github.com/xinntao/Real-ESRGAN/releases).
+4x-UltraSharp (`4x-UltraSharp.safetensors`, from [Kim2091/UltraSharp](https://huggingface.co/Kim2091/UltraSharp))
+is another 4x choice, under a non-commercial licence (CC BY-NC-SA 4.0). Any other model in that
+folder is offered too. The Features window downloads each (Upscaling).
 
 **Any take, with SeedVR2**, which adds real detail and is slower. It runs on ComfyUI's
 own nodes. You need the VAE and at least one model:
