@@ -1146,7 +1146,7 @@ script call for is listed here.
   picture.
 - **A crop** (a place that is one part of another's plate, closer: its row says "↳ left of
   vending_alcove_night, 1.6×") gets its picture by itself, the part cut and stretched. **Upscale**
-  on its row queues that part through an upscale model (4x-UltraSharp, else RealESRGAN) on this
+  on its row queues that part through an upscale model (RealESRGAN x4, else x2 or 4x-UltraSharp) on this
   machine's ComfyUI for the detail a stretch can't give; the row then says "upscaled", and the
   button **Upscale again**. When the plate it's cut from changes, it's stretched again at once,
   ready to upscale again. **Generate** instead asks the edit model to draw that part anew.

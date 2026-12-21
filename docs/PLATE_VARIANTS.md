@@ -59,14 +59,21 @@ shots plays in one part of a wide plate, that part becomes a crop, and those sho
   generate, told which part).
 - **Upscaled**, queued from the crop as any variant's picture is (its **Upscale** in the Refs
   tab, `POST /seriesmith/refs/upscale-crop`): the crop's part of the master's plate, cut and not
-  enlarged, through an upscale model on this machine's ComfyUI (4x-UltraSharp, else RealESRGAN
-  x4 or x2, else the first it lists), scaled to the plate's size. The record says which model
+  enlarged, through an upscale model on this machine's ComfyUI (RealESRGAN x4, else x2, else 4x-UltraSharp, else the first it
+  lists), scaled to the plate's size. The record says which model
   (`upscaled`). The master is never touched. When the master's plate changes the crop is
   stretched again at once (a render never uses a crop of the old picture), and can be upscaled
   again; a result that comes back after the crop changed, or after its picture became yours,
   isn't kept. Live (2026-11-12, ep02 `vending_alcove_drinks`, 4x-UltraSharp): 2.7 s, the bottle
   labels, shelf edges and poster text sharp where the stretch smeared them; a touch brighter
-  and cooler than the stretch.
+  and cooler than the stretch. Compared 2026-12-20 (The First Oath `camelot_hall_tables_cu`,
+  2.2x of the Camelot hall, all four from the same part to 2688x1536): 4x-UltraSharp the
+  crispest but it drew hairline scratches and cracks into the carving that the stretch hasn't,
+  dark speckle in the recesses and hard edges; RealESRGAN x4 clean, the carving's shapes kept,
+  a little smooth on flat stone and glass; x2 the same, a touch softer. The user's pick: x4,
+  now the first choice (a plate is what H3 copies, so what an upscaler invents can be drawn
+  into the place). Times in ComfyUI, the model loaded each time: x4 3.0 s, x2 1.8 s,
+  UltraSharp 3.9 s. Crops upscaled before keep their pictures until upscaled again.
 - A crop of a crop isn't one: `of` names a location with a plate of its own that isn't a crop.
 
 ## Checklist

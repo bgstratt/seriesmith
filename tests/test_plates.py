@@ -260,12 +260,14 @@ class _Run:
 
 class UpscaleTest(_Episode):
     def test_pick_model(self):
-        self.assertEqual(PL.pick_model(["RealESRGAN_x2.pth", "4x-UltraSharp.pth"]), "4x-UltraSharp.pth")
-        # its safetensors copy (the one the Features window installs) before the pickle
-        self.assertEqual(PL.pick_model(["4x-UltraSharp.pth", "4x-UltraSharp.safetensors", "RealESRGAN_x4.pth"]),
-                         "4x-UltraSharp.safetensors")
+        # RealESRGAN x4 first (compared 2026-12-20: UltraSharp drew scratches into a plate's
+        # stone), then x2, then UltraSharp, its safetensors copy before the pickle
+        self.assertEqual(PL.pick_model(["4x-UltraSharp.safetensors", "RealESRGAN_x2.pth", "RealESRGAN_x4.pth"]),
+                         "RealESRGAN_x4.pth")
+        self.assertEqual(PL.pick_model(["RealESRGAN_x2.pth", "4x-UltraSharp.pth"]), "RealESRGAN_x2.pth")
+        self.assertEqual(PL.pick_model(["4x-UltraSharp.pth", "4x-UltraSharp.safetensors"]), "4x-UltraSharp.safetensors")
         self.assertEqual(PL.pick_model(["other.pth"]), "other.pth")
-        self.assertEqual(PL.pick_model(None), "4x-UltraSharp.safetensors")
+        self.assertEqual(PL.pick_model(None), "RealESRGAN_x4.pth")
         self.assertEqual(PL.pick_model(["a.pth"], "a.pth"), "a.pth")
         with self.assertRaises(ValueError):
             PL.pick_model([])

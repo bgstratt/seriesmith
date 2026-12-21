@@ -1289,7 +1289,7 @@ function RefRow({ ep, r }: { ep: string; r: Ref }) {
               <button className="h3-btn h3-small"
                 title={r.upscaled
                   ? `Upscaled with ${r.upscaled}. Upscale again: queue its part of ${r.of}'s plate through the upscale model once more.`
-                  : `Stretched from ${r.of}'s plate. Upscale: queue its part of that plate through an upscale model (4x-UltraSharp, else RealESRGAN) on this machine's ComfyUI, for the detail a stretch can't give. ${r.of} itself isn't touched.`}
+                  : `Stretched from ${r.of}'s plate. Upscale: queue its part of that plate through an upscale model (RealESRGAN x4, else x2 or 4x-UltraSharp) on this machine's ComfyUI, for the detail a stretch can't give. ${r.of} itself isn't touched.`}
                 onClick={(e) => { e.stopPropagation(); void upscaleCrop(ep, r.id.replace(/^location:/, "")); }}>
                 {r.upscaled ? "Upscale again" : "Upscale"}
               </button>

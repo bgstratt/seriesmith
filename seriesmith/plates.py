@@ -92,7 +92,7 @@ def make_crops(ep: str, only: list[str] | None = None) -> list[dict]:
 # render never uses a crop of the old picture) and can be upscaled again. The master is never
 # touched.
 
-UPSCALERS = ("4x-UltraSharp.safetensors", "4x-UltraSharp.pth", "RealESRGAN_x4.pth", "RealESRGAN_x2.pth")   # preferred first
+UPSCALERS = ("RealESRGAN_x4.pth", "RealESRGAN_x2.pth", "4x-UltraSharp.safetensors", "4x-UltraSharp.pth")   # preferred first
 
 
 def pick_model(listed: list[str] | None, wanted: str | None = None) -> str:
@@ -111,7 +111,7 @@ def pick_model(listed: list[str] | None, wanted: str | None = None) -> str:
     if listed:
         return listed[0]
     raise ValueError("this ComfyUI has no upscale model (models/upscale_models): add one "
-                     "(4x-UltraSharp or RealESRGAN) to upscale crops")
+                     "(RealESRGAN_x4, say) to upscale crops")
 
 
 def crop_of(ep: str, cid: str) -> dict:

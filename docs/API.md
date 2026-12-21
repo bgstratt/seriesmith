@@ -2256,7 +2256,7 @@ Body `{"ep", "crops"? | "all"?, "redo"?, "model"?, "backend"?}`: crops' pictures
 (`seriesmith/plates.py`, docs/PLATE_VARIANTS.md). Give `crops` (location ids of crops in the
 episode's series config) or `all: true` (every crop not upscaled yet; `redo` every one). Each is
 queued on the backend (`local` by default) as a `ref` job: its part of the master's plate
-through an upscale model (`model`, else 4x-UltraSharp, RealESRGAN x4 or x2, else the first the
+through an upscale model (`model`, else RealESRGAN x4 or x2, 4x-UltraSharp, else the first the
 ComfyUI lists), scaled to the plate's size, written as the crop's picture with its record.
 `seriesmith.ref` (`view` and `take` null) is sent as each is queued and ends. Returns
 `{"queued": [{"id", "job"}], "skipped": [{"id", "why"}]}` (a picture of yours, a master with no
