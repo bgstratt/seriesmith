@@ -7,12 +7,11 @@
   "code": "compile.py",
 
   "template": {
-    "_note": "The IC-LoRA was trained on one bucket: 768x448, 121 frames, 24 fps (model card, and the workflow's notes). A shot renders its own length on the 8k+1 grid, from 49 frames (2 s) to 481 (20 s): the reference video is the sheet looped (RepeatImageBatch) to exactly the shot's frame count, and the only hard rule, in ComfyUI's LTXVAddGuide, is that a guide is no longer than the output. Lengths other than 121 are outside the IC-LoRA's training, so the build warns (identity may weaken) but renders them; a shot longer than 20 s must be split. Sizes are multiples of 32 (one sampling stage, no upscaler).",
+    "_note": "The IC-LoRA was trained on one bucket: 768x448, 121 frames, 24 fps (model card, and the workflow's notes). A shot renders its own length on the 8k+1 grid, from 49 frames (2 s) to 481 (20 s): the reference video is the sheet looped (RepeatImageBatch) to exactly the shot's frame count, and the only hard rule, in ComfyUI's LTXVAddGuide, is that a guide is no longer than the output. Lengths other than 121 are outside the IC-LoRA's training, so the build warns (identity may weaken) but renders them; a shot longer than 20 s must be split. Sizes are multiples of 32 (one sampling stage, no upscaler), with no maximum (removed 2026-12-21; it was 1 MP / 1536 on the long side).",
     "fps": 24,
     "frames": {"step": 8, "base": 49, "max": 481},
     "size_multiple": 32,
-    "size_fit": "snap",
-    "max_size": {"long_side": 1536, "pixels": 1048576}
+    "size_fit": "snap"
   },
 
   "recipe": {

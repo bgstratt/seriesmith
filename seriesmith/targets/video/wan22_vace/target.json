@@ -75,7 +75,7 @@
     "ImageToMask"
   ],
   "template": {
-    "_note": "Wan 2.2 14B (Fun VACE is built on the A14B pair): 4k+1 frames, timed and saved at 24 fps though its spec says 16 (its motion is paced for 24; at 16 it plays as slow motion, as wan22_i2v), trained on 81 frames (3.4 s at 24), so a longer shot is a warning, and past 161 frames (6.7 s) it must be split. Width and height are multiples of 16 (WanVaceToVideo's step; its masks need /8); sizes that aren't legal are snapped down, then shrunk under 720p.",
+    "_note": "Wan 2.2 14B (Fun VACE is built on the A14B pair): 4k+1 frames, timed and saved at 24 fps though its spec says 16 (its motion is paced for 24; at 16 it plays as slow motion, as wan22_i2v), trained on 81 frames (3.4 s at 24), so a longer shot is a warning, and past 161 frames (6.7 s) it must be split. Width and height are multiples of 16 (WanVaceToVideo's step; its masks need /8); sizes that aren't legal are snapped down; no maximum (removed 2026-12-21; it was 720p, the largest size it was trained at).",
     "fps": 24,
     "frames": {
       "step": 4,
@@ -84,10 +84,6 @@
     },
     "size_multiple": 16,
     "size_fit": "snap",
-    "max_size": {
-      "long_side": 1280,
-      "pixels": 921600
-    },
     "trained_frames": 81
   },
   "recipe": {
