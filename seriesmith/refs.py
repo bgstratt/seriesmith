@@ -4552,12 +4552,25 @@ def missing_series(s: Series, pass_: str = "proxy", unused: bool = False
     character's five views sharing a seed; else the views still missing),
     and [{"ref", "view"?, "reason"}] for missing ones it leaves alone.
     `unused` adds the pictures no shot uses yet (the guide's, before the
-    episode has shots); a voice or a bed still waits for a shot."""
+    episode has shots); a voice or a bed still waits for a shot. A location no
+    shot names counts as used when a used crop or angle comes from it (`of`,
+    up the chain): its picture is what they're cut or drawn from (2026-12-20:
+    Pickett Hollow's sheriff office, named only by its angle, was never made)."""
     refs = series_refs(s)
     usage = used_by(s, refs)
+    locs = {r.id: r for r in refs if r.kind == "location"}
+    sources: set[str] = set()
+    for r in locs.values():
+        if not usage.get(r.id, {}).get(pass_):
+            continue
+        of = r.entry.get("of")
+        while of and f"location:{of}" in locs and f"location:{of}" not in sources:
+            sources.add(f"location:{of}")
+            of = locs[f"location:{of}"].entry.get("of")
     todo, skipped = [], []
     for ref in refs:
-        used = usage.get(ref.id, {}).get(pass_) or (unused and ref_target_kind(ref) == "image")
+        used = (usage.get(ref.id, {}).get(pass_) or ref.id in sources
+                or (unused and ref_target_kind(ref) == "image"))
         if not used or not ref.path or os.path.isfile(ref.file):
             continue
         why = cut_not_drawn(ref) or can_generate(s, ref)

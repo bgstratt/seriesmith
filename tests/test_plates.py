@@ -161,6 +161,21 @@ class NotDrawnTest(_Episode):
         by = {r.id: r for r in R.series_refs(s)}
         self.assertIsNone(R.cut_not_drawn(by["location:alcove"]))
 
+    def test_a_master_only_its_crop_uses_is_still_made(self):
+        """A shot names the crop, never its master: the master is what the crop is cut from, so
+        generate missing makes it (2026-12-20: Pickett Hollow's sheriff office)."""
+        from unittest import mock
+        from seriesmith import refs as R
+        os.remove(self.master)
+        s = R.load_series(self.ep)
+        use = {"location:alcove_left": {"proxy": ["sh010"], "final": ["sh010"]}}
+        with mock.patch.object(R, "used_by", lambda s, refs: use):
+            todo, skipped = R.missing_series(s, "final")
+        self.assertEqual([r.id for r, _ in todo], ["location:alcove"])
+        self.assertIn("cut from its plate", {k["ref"]: k["reason"] for k in skipped}["location:alcove_left"])
+        with mock.patch.object(R, "used_by", lambda s, refs: {}):
+            self.assertEqual(R.missing_series(s, "final")[0], [])          # nothing used: nothing made
+
     def test_refs_all_lists_the_master_not_its_crop(self):
         import subprocess
         os.remove(self.master)
