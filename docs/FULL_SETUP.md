@@ -452,6 +452,16 @@ Both come from the [xinntao/Real-ESRGAN releases](https://github.com/xinntao/Rea
 is another 4x choice, under a non-commercial licence (CC BY-NC-SA 4.0). Any other model in that
 folder is offered too. The Features window downloads each (Upscaling).
 
+**A crop of a plate** (Upscale on its row in the Refs tab; pictures only) runs on Kandinsky
+ImageSR 2.0, on ComfyUI's own nodes (a ComfyUI newer than 0.49.0). The Features window downloads
+both files (Upscaling, Kandinsky ImageSR 2.0). The model is under the MIT licence, the VAE under
+Apache 2.0:
+
+| File | Folder | Download |
+|---|---|---|
+| `kandinsky_imagesr_2.0_bf16.safetensors` | `diffusion_models` | [kandinskylab/Kandinsky-ImageSR-2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/main/transformer/diffusion_pytorch_model.safetensors), saved under this name |
+| `ae.safetensors` | `vae` | [Comfy-Org/Lumina_Image_2.0_Repackaged](https://huggingface.co/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/split_files/vae/ae.safetensors) (FLUX.1's VAE) |
+
 **Any take, with SeedVR2**, which adds real detail and is slower. It runs on ComfyUI's
 own nodes. You need the VAE and at least one model:
 

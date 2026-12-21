@@ -7551,8 +7551,9 @@ def post_vocals(ctx: Context, body):
 
 def post_refs_upscale_crop(ctx: Context, body):
     """Crops' pictures upscaled (plates.py): `{ep, crops?: [location ids] | all?: true, redo?,
-    model?, backend?}`. Each is queued on the backend (local by default): its part of the
-    master's plate through an upscale model, scaled to the plate's size. `all` is every crop
+    model?, creativity?, backend?}`. Each is queued on the backend (local by default): its part of the
+    master's plate through Kandinsky ImageSR (or the upscale model `model` names), at the
+    plate's size. `creativity` is Kandinsky's, 0 (the default) to 8. `all` is every crop
     of the episode's series config not upscaled yet (`redo`: every one). Returns
     {queued: [{id, job}], skipped: [{id, why}]}."""
     from seriesmith import plates as PL
@@ -7569,6 +7570,12 @@ def post_refs_upscale_crop(ctx: Context, body):
         raise ApiError(400, "crops must be a list of location ids")
     if model is not None and (not isinstance(model, str) or not model):
         raise ApiError(400, "model must be an upscale model's file name")
+    creativity = body.get("creativity", 0)
+    if isinstance(creativity, bool) or not isinstance(creativity, (int, float)) \
+            or not 0 <= creativity <= PL.MAX_CREATIVITY:
+        raise ApiError(400, f"creativity must be a number from 0 to {PL.MAX_CREATIVITY}")
+    if creativity and model not in (None, PL.KANDINSKY):
+        raise ApiError(400, "creativity is Kandinsky ImageSR's: an upscale model has none")
     if ctx.runner is None:
         raise ApiError(409, "upscaling crops needs seriesmith's queue (seriesmith serve)")
     made = {c["id"]: c for c in PL.make_crops(ep, crops)}
@@ -7589,7 +7596,7 @@ def post_refs_upscale_crop(ctx: Context, body):
             out["skipped"].append({"id": cid, "why": f"already upscaled ({c['upscaled']})"})
             continue
         try:
-            job = ctx.runner.enqueue_crop_upscale(ep, cid, backend, model)
+            job = ctx.runner.enqueue_crop_upscale(ep, cid, backend, model, creativity)
         except ValueError as e:
             out["skipped"].append({"id": cid, "why": str(e)})
             continue

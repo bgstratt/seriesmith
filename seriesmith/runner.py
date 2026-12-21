@@ -921,10 +921,10 @@ class Runner:
         return qjob.id
 
     def enqueue_crop_upscale(self, ep: str, cid: str, backend_name: str = "local",
-                             model: str | None = None) -> str:
-        """Crop `cid`'s picture upscaled (plates.py): its part of the master's plate through an
-        upscale model on the backend's ComfyUI, scaled to the plate's size, written as the
-        crop's picture with its record. `seriesmith.ref` is sent as it's queued and as it
+                             model: str | None = None, creativity: float = 0) -> str:
+        """Crop `cid`'s picture upscaled (plates.py): its part of the master's plate through
+        Kandinsky ImageSR on the backend's ComfyUI (or the upscale model `model` names), at the
+        plate's size, written as the crop's picture with its record. `seriesmith.ref` is sent as it's queued and as it
         ends. Returns the queue's job id; ValueError when `cid` isn't a crop or its master has
         no plate."""
         import os
@@ -945,13 +945,13 @@ class Runner:
             part = None
             try:
                 now = PL.crop_of(ep, cid)
-                m = PL.pick_model(PL.backend_models(backend), model)
+                m = PL.pick(backend, model)
                 part = PL.stage_part(now)
-                run = backend.submit(PL.upscale_graph(part, m, *now["size"]))
+                run = backend.submit(PL.job_graph(part, m, now, creativity))
                 self.started(qjob, run, backend, report)
                 status = run.watch(on_progress=progress_to(report))
-                picture(qjob, ep, PL.collect_upscale(ep, now, m, run, status))
-                report(line=f"{cid} upscaled with {m}")
+                picture(qjob, ep, PL.collect_upscale(ep, now, m["model"], run, status, creativity))
+                report(line=f"{cid} upscaled with {m['model']}")
                 result = "succeeded"
             except Exception as e:                       # noqa: BLE001  the upscale fails
                 qjob.error = str(e)[:800]

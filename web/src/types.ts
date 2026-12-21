@@ -1724,6 +1724,8 @@ export interface Ref {
   zoom?: number;
   /** a crop's picture: the upscale model it was made with, null when it's stretched */
   upscaled?: string | null;
+  /** and the creativity it was upscaled at (Kandinsky ImageSR, 0 to 8) */
+  creativity?: number | null;
   /** a wide place's medium and close shots on its whole plate: [shot, size] (build.uncropped) */
   uncropped?: [string, string][];
   /** a crop's close shots with no one named, when it has no description of its own: [shot, size] (build.undescribed) */

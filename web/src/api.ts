@@ -511,7 +511,7 @@ export interface Api {
   /** POST /seriesmith/refs/relight: a sequence relight (relit locations, their edits queued) */
   refsRelight(req: RelightRequest): Promise<RelightResult>;
   /** crops' pictures upscaled: queued on the local backend (plates.py) */
-  refsUpscaleCrop(req: { ep: string; crops?: string[]; all?: boolean; redo?: boolean; model?: string }): Promise<{ queued: { id: string; job: string }[]; skipped: { id: string; why: string }[] }>;
+  refsUpscaleCrop(req: { ep: string; crops?: string[]; all?: boolean; redo?: boolean; model?: string; creativity?: number }): Promise<{ queued: { id: string; job: string }[]; skipped: { id: string; why: string }[] }>;
   /** P5: POST /seriesmith/refs/tour-frame, any moment of a finished tour as a hold */
   refsTourFrame(req: { ep: string; ref: string; tour: number; seconds: number }): Promise<RefTake>;
   /** POST /seriesmith/refs/tour-upscale: a hold redrawn at twice its size on H3, as a new hold */

@@ -86,32 +86,58 @@ def make_crops(ep: str, only: list[str] | None = None) -> list[dict]:
 # -- upscaled: the part through an upscale model instead of stretched --------------------------
 #
 # A crop is an enlargement, so its picture is soft. Upscaling it, queued from the crop as any
-# variant's picture is: the part cut from the master's plate (no enlargement), through an
-# upscale model on this machine's ComfyUI, scaled to the plate's size. The record says which
-# model ("upscaled"); when the master's plate changes the crop is stretched again at once (a
-# render never uses a crop of the old picture) and can be upscaled again. The master is never
-# touched.
+# variant's picture is: the part cut from the master's plate (no enlargement), through Kandinsky
+# ImageSR 2.0 on this machine's ComfyUI, at the plate's size. Its creativity is 0 unless the job
+# asks for more, up to 8 (0 adds the least of its own: a plate is what the video model copies,
+# so what an upscaler invents is drawn into the place). Without it the crop stays stretched and
+# the job says what to install; an upscale model (models/upscale_models) runs only when it's
+# asked for by name. The record says which model ("upscaled") and creativity; when the master's
+# plate changes the crop is stretched again at once (a render never uses a crop of the old
+# picture) and can be upscaled again. The master is never
+# touched. The comparison: docs/PLATE_VARIANTS.md.
 
-UPSCALERS = ("RealESRGAN_x4.pth", "RealESRGAN_x2.pth", "4x-UltraSharp.safetensors", "4x-UltraSharp.pth")   # preferred first
+# Kandinsky Lab's own 16-bit file (MIT), kept under a name that says what it is; its VAE is
+# FLUX.1's (Apache 2.0). The sha256s are the repos' LFS records (checked 2026-12-21).
+KANDINSKY = "kandinsky_imagesr_2.0_bf16.safetensors"
+KANDINSKY_URL = ("https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/main/"
+                 "transformer/diffusion_pytorch_model.safetensors")
+KANDINSKY_SHA256 = "ec04f8d456b197bb0281d0ea7bb263f096d4ba3899233fa5c2ff8aceea8796af"
+KANDINSKY_VAE = "ae.safetensors"
+KANDINSKY_VAE_URL = ("https://huggingface.co/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/"
+                     "split_files/vae/ae.safetensors")
+KANDINSKY_NODE = "KandinskyImageSRScheduler"
+MAX_CREATIVITY = 8
+TILE, OVERLAP = 1024, 256              # as the node asks: tiles of 1024, a quarter overlapped
 
 
-def pick_model(listed: list[str] | None, wanted: str | None = None) -> str:
-    """The upscale model to use from those the backend lists: `wanted` when given (and listed,
-    when the backend can say), else the first of UPSCALERS it has, else its first. ValueError
-    when it has none."""
-    if wanted:
+def _named(listed: list[str] | None, name: str) -> str | None:
+    """`name` as the backend lists it (in a subfolder too); `name` itself when it can't say;
+    None when it hasn't got it."""
+    if listed is None:
+        return name
+    return next((x for x in listed if x.replace("\\", "/").rsplit("/", 1)[-1] == name), None)
+
+
+def pick(backend, wanted: str | None = None) -> dict:
+    """What upscales a crop on `backend`: {"model", "file", "vae"} for Kandinsky ImageSR (the
+    default), {"model"} for an upscale model `wanted` by name. ValueError when the backend
+    hasn't got it: what's missing, and where to get it."""
+    if wanted and wanted != KANDINSKY:
+        listed = _listed(backend, "UpscaleModelLoader", "model_name")
         if listed is not None and wanted not in listed:
             raise ValueError(f"this ComfyUI has no upscale model {wanted!r}")
-        return wanted
-    if listed is None:
-        return UPSCALERS[0]
-    for m in UPSCALERS:
-        if m in listed:
-            return m
-    if listed:
-        return listed[0]
-    raise ValueError("this ComfyUI has no upscale model (models/upscale_models): add one "
-                     "(RealESRGAN_x4, say) to upscale crops")
+        return {"model": wanted}
+    if _has_node(backend, KANDINSKY_NODE) is False:
+        raise ValueError("this ComfyUI doesn't have Kandinsky ImageSR's nodes, which upscale a "
+                         "crop: update ComfyUI (they came after 0.49.0; the crop stays stretched)")
+    file = _named(_listed(backend, "UNETLoader", "unet_name"), KANDINSKY)
+    vae = _named(_listed(backend, "VAELoader", "vae_name"), KANDINSKY_VAE)
+    missing = [w for w, got in ((f"{KANDINSKY} in models/diffusion_models", file),
+                                (f"{KANDINSKY_VAE} in models/vae", vae)) if not got]
+    if missing:
+        raise ValueError(f"upscaling a crop needs {' and '.join(missing)}: get Kandinsky ImageSR "
+                         f"in the Features window, under Upscaling (the crop stays stretched)")
+    return {"model": KANDINSKY, "file": file, "vae": vae}
 
 
 def crop_of(ep: str, cid: str) -> dict:
@@ -153,9 +179,58 @@ def stage_part(c: dict) -> str:
     return path
 
 
+def job_graph(part: str, with_: dict, c: dict, creativity: float = 0) -> dict:
+    """Crop `c`'s job (crop_of) on what `pick` answered (`creativity`: Kandinsky's only)."""
+    if with_.get("file"):
+        return kandinsky_graph(part, with_["file"], with_["vae"], *c["size"], c["want"]["zoom"],
+                               creativity)
+    return upscale_graph(part, with_["model"], *c["size"])
+
+
+def kandinsky_graph(part: str, model: str, vae: str, width: int, height: int, zoom: float,
+                    creativity: float = 0) -> dict:
+    """The job on Kandinsky ImageSR: the part stretched (bicubic, as it was
+    trained) to the plate's size, redrawn in overlapping tiles in one step, merged, saved. Sides
+    are rounded up to 16, which the VAE works in; collect_upscale fits the picture back."""
+    from seriesmith.backends import File
+    w, h = (-(-int(x) // 16) * 16 for x in (width, height))
+    return {
+        "load": {"class_type": "LoadImage", "inputs": {"image": File(part)},
+                 "_meta": {"title": "The crop's part of the plate"}},
+        "size": {"class_type": "ImageScale",
+                 "inputs": {"image": ["load", 0], "upscale_method": "bicubic", "width": w,
+                            "height": h, "crop": "disabled"}},
+        "tiles": {"class_type": "SplitImageToTileList",
+                  "inputs": {"image": ["size", 0], "tile_width": TILE, "tile_height": TILE,
+                             "overlap": OVERLAP}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": vae}},
+        "encode": {"class_type": "VAEEncode", "inputs": {"pixels": ["tiles", 0], "vae": ["vae", 0]}},
+        "model": {"class_type": "UNETLoader",
+                  "inputs": {"unet_name": model, "weight_dtype": "default"}},
+        "empty": {"class_type": "ConditioningEmpty", "inputs": {}},
+        "guider": {"class_type": "BasicGuider",
+                   "inputs": {"model": ["model", 0], "conditioning": ["empty", 0]}},
+        "sigmas": {"class_type": KANDINSKY_NODE,
+                   "inputs": {"scale": round(min(max(float(zoom), 1.0), 4.0), 2), 
+                              "creativity": float(creativity)}},
+        "sampler": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+        "noise": {"class_type": "DisableNoise", "inputs": {}},
+        "up": {"class_type": "SamplerCustomAdvanced",
+               "inputs": {"noise": ["noise", 0], "guider": ["guider", 0], "sampler": ["sampler", 0],
+                          "sigmas": ["sigmas", 0], "latent_image": ["encode", 0]}},
+        "decode": {"class_type": "VAEDecode", "inputs": {"samples": ["up", 0], "vae": ["vae", 0]}},
+        "merge": {"class_type": "ImageMergeTileList",
+                  "inputs": {"image_list": ["decode", 0], "final_width": w, "final_height": h,
+                             "overlap": OVERLAP}},
+        "save": {"class_type": "SaveImage",
+                 "inputs": {"images": ["merge", 0], "filename_prefix": "seriesmith/crop"},
+                 "_meta": {"title": "The crop, upscaled"}},
+    }
+
+
 def upscale_graph(part: str, model: str, width: int, height: int) -> dict:
-    """The job: the part loaded (uploaded by the backend), through `model`, scaled to the
-    plate's size, saved."""
+    """The job on an upscale model asked for by name: the part loaded (uploaded by the backend),
+    through `model`, scaled to the plate's size, saved."""
     from seriesmith.backends import File
     return {
         "load": {"class_type": "LoadImage", "inputs": {"image": File(part)},
@@ -172,10 +247,11 @@ def upscale_graph(part: str, model: str, width: int, height: int) -> dict:
     }
 
 
-def collect_upscale(ep: str, c: dict, model: str, run, status: str) -> str:
+def collect_upscale(ep: str, c: dict, model: str, run, status: str,
+                    creativity: float | None = None) -> str:
     """The run, ended with `status`: its picture written as the crop's, with its record
-    (`upscaled`: the model). Kept only while the crop is still what was upscaled (the same
-    master's plate, part and zoom). Returns the path; RuntimeError otherwise."""
+    (`upscaled`: the model; `creativity`, Kandinsky's). Kept only while the crop is still what
+    was upscaled (the same master's plate, part and zoom). Returns the path; RuntimeError otherwise."""
     import tempfile
     if status != "succeeded":
         raise RuntimeError(getattr(run, "error", None) or f"the job ended {status}")
@@ -204,47 +280,63 @@ def collect_upscale(ep: str, c: dict, model: str, run, status: str) -> str:
         os.remove(raw)
     F.write_bytes(c["path"], buf.getvalue())
     F.write_json(record_path(c["path"]), dict(c["want"], sha1=F.file_digest(c["path"]),
-                                              upscaled=model))
+                                              upscaled=model,
+                                              **({"creativity": creativity} if model == KANDINSKY else {})))
     return c["path"]
 
 
 def upscaled(path: str) -> str | None:
     """The upscale model crop picture `path` was made with, when it's the one seriesmith made
     and it was upscaled; None when stretched (or not seriesmith's)."""
+    return (upscale_record(path) or {}).get("upscaled")
+
+
+def upscale_record(path: str) -> dict | None:
+    """Crop picture `path`'s record when seriesmith upscaled it and it's still that picture."""
     rec = F.read_json_or(record_path(path), None, want=dict)
     if not rec or not rec.get("upscaled"):
         return None                        # stretched: no need to read the picture
     from seriesmith import takes as T
     # its sha1 kept while the file is unchanged: a Refs listing asks for every crop
     sha = T.file_sha1(path)
-    return rec["upscaled"] if sha and rec.get("sha1") == sha else None
+    return rec if sha and rec.get("sha1") == sha else None
 
 
-def upscale(backend, ep: str, cid: str, model: str | None = None, progress=None) -> str:
+def upscale(backend, ep: str, cid: str, model: str | None = None, progress=None,
+            creativity: float = 0) -> str:
     """Crop `cid` upscaled now on `backend` (submitted and watched here): its path."""
     make_crops(ep, [cid])
     c = crop_of(ep, cid)
-    m = pick_model(backend_models(backend), model)
+    m = pick(backend, model)
     part = stage_part(c)
     try:
-        run = backend.submit(upscale_graph(part, m, *c["size"]))
+        run = backend.submit(job_graph(part, m, c, creativity))
         status = run.watch(on_progress=progress)
-        return collect_upscale(ep, c, m, run, status)
+        return collect_upscale(ep, c, m["model"], run, status, creativity)
     finally:
         os.remove(part)
 
 
-def backend_models(backend) -> list[str] | None:
-    """The upscale models `backend`'s ComfyUI lists, None when it can't say."""
+def _listed(backend, ctype: str, field: str) -> list[str] | None:
+    """The files `backend`'s ComfyUI lists in a loader's combo, None when it can't say."""
     try:
         ask = getattr(backend, "choices", None)
         if ask is not None:
-            return ask("UpscaleModelLoader", "model_name")
+            return ask(ctype, field)
         info = getattr(backend, "object_info", None)
         if info is None:
             return None
         from seriesmith.jobs import choices_in
-        return choices_in(info(), "UpscaleModelLoader", "model_name")
+        return choices_in(info(), ctype, field)
+    except Exception:                                    # noqa: BLE001  it can't say: the job will
+        return None
+
+
+def _has_node(backend, ctype: str) -> bool | None:
+    """Whether `backend`'s ComfyUI has node class `ctype`, None when it can't say."""
+    try:
+        info = backend.object_info()
+        return ctype in info if info else None
     except Exception:                                    # noqa: BLE001  it can't say: the job will
         return None
 

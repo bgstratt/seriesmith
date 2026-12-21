@@ -1146,8 +1146,9 @@ script call for is listed here.
   picture.
 - **A crop** (a place that is one part of another's plate, closer: its row says "↳ left of
   vending_alcove_night, 1.6×") gets its picture by itself, the part cut and stretched. **Upscale**
-  on its row queues that part through an upscale model (RealESRGAN x4, else x2 or 4x-UltraSharp) on this
-  machine's ComfyUI for the detail a stretch can't give; the row then says "upscaled", and the
+  on its row queues that part through Kandinsky ImageSR 2.0 on this machine's
+  ComfyUI (the Features window has it, under Upscaling) for the detail a stretch can't give, at the **creativity** picked beside it: 0 keeps closest
+  to the plate, up to 8 draws in more of its own, which a shot on that plate then copies; the row then says "upscaled", and the
   button **Upscale again**. When the plate it's cut from changes, it's stretched again at once,
   ready to upscale again. **Generate** instead asks the edit model to draw that part anew.
 - **uncropped N** on a place's row: N medium and close shots play on its whole plate, and

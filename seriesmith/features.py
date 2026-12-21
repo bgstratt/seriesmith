@@ -117,6 +117,7 @@ PACKS: dict[str, dict] = {
 # that is neither one of these, seriesmith's own, nor a pack's above.
 CORE_CLASSES = frozenset({
     "AceMusicFlashGenerateABC", "AudioEncoderLoader", "BasicGuider", "BasicScheduler", "BlockSparseAttention", "CFGGuider",
+    "ConditioningEmpty", "DisableNoise", "ImageMergeTileList", "KandinskyImageSRScheduler", "SplitImageToTileList",
     "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ComfySwitchNode",
     "ConditioningZeroOut", "CreateVideo", "DualCLIPLoader", "EmptyAceMusicFlashLatentAudio", "EmptyAceStep1.5LatentAudio",
     "EmptyFlux2LatentImage", "EmptyHiDreamO1LatentImage", "EmptyImage", "EmptyLTXVLatentVideo", "EmptyLatentAudio",
@@ -404,6 +405,7 @@ def catalog() -> list[Feature]:
     from seriesmith import post as P
     from seriesmith import refs as R
     from seriesmith import sdk as SDK
+    from seriesmith import plates as PL
     from seriesmith import upscale as U
     from seriesmith import targets as TG
     from seriesmith import track as K
@@ -683,6 +685,13 @@ def catalog() -> list[Feature]:
                 "Pick it as the pixel model. Non-commercial licence (CC BY-NC-SA 4.0).",
                 [Item("model", U.ULTRASHARP, folder="upscale_models", url=U.ULTRASHARP_URL,
                       sha256=U.ULTRASHARP_SHA256)]),
+        Feature("upscale.crops", "upscale", "Kandinsky ImageSR 2.0 (crops)",
+                "Upscale on a crop in the Refs tab: a closer part of a plate, redrawn at the "
+                "plate's size. Pictures only. Needs a ComfyUI newer than 0.49.0. "
+                "MIT licence; its VAE is FLUX.1's (Apache 2.0).",
+                [Item("model", PL.KANDINSKY, folder="diffusion_models", url=PL.KANDINSKY_URL,
+                      sha256=PL.KANDINSKY_SHA256),
+                 Item("model", PL.KANDINSKY_VAE, folder="vae", url=PL.KANDINSKY_VAE_URL)]),
         Feature("upscale.rtx_vsr", "upscale", "RTX Video Super Resolution (pixel)",
                 "NVIDIA RTX cards: fast, no model file. Comfy-Org's RTX nodes and nvidia-vfx "
                 "(needs CUDA PyTorch cu130 or newer).",

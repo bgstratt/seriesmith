@@ -2100,12 +2100,12 @@ for a source with no plate yet, an unknown sequence or location, a suffix other 
 letters, digits and `_`, or an id already taken by another location.
 
 ### `POST /seriesmith/refs/upscale-crop`
-Body `{"ep", "crops"? | "all"?, "redo"?, "model"?, "backend"?}`: crops' pictures upscaled
+Body `{"ep", "crops"? | "all"?, "redo"?, "model"?, "creativity"?, "backend"?}`: crops' pictures upscaled
 (`seriesmith/plates.py`, docs/PLATE_VARIANTS.md). Give `crops` (location ids of crops in the
 episode's series config) or `all: true` (every crop not upscaled yet; `redo` every one). Each is
 queued on the backend (`local` by default) as a `ref` job: its part of the master's plate
-through an upscale model (`model`, else RealESRGAN x4 or x2, 4x-UltraSharp, else the first the
-ComfyUI lists), scaled to the plate's size, written as the crop's picture with its record.
+through Kandinsky ImageSR 2.0 at `creativity` (0, the default, to 8; or the upscale model `model` names, a file in
+`models/upscale_models`), at the plate's size, written as the crop's picture with its record.
 `seriesmith.ref` (`view` and `take` null) is sent as each is queued and ends. Returns
 `{"queued": [{"id", "job"}], "skipped": [{"id", "why"}]}` (a picture of yours, a master with no
 plate yet, already upscaled). 404 for an id that isn't a crop; 409 without the queue.

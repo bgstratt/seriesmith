@@ -5008,13 +5008,12 @@ def undescribed_shots(s: Series) -> dict[str, list[list[str]]]:
     return _place_checks(s)[1]
 
 
-def _crop_upscaled(path: str | None) -> str | None:
-    """The upscale model a crop's picture was made with (plates.upscaled), None when it's
-    stretched, not there, or a picture of yours."""
-    if not path:
-        return None
+def _crop_upscaled(path: str | None) -> dict:
+    """The upscale model a crop's picture was made with and its creativity
+    (plates.upscale_record), None each when it's stretched, not there, or a picture of yours."""
     from seriesmith import plates as PL
-    return PL.upscaled(path)
+    rec = (PL.upscale_record(path) if path else None) or {}
+    return {"upscaled": rec.get("upscaled"), "creativity": rec.get("creativity")}
 
 
 def ref_json(s: Series, ref: Ref, usage: dict | None = None,
@@ -5042,7 +5041,7 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
         "relight": ref.entry.get("relight") or None,
         # a crop of its place's plate (docs/PLATE_VARIANTS.md): which part, how much closer
         **({"crop": ref.entry["crop"], "zoom": float(ref.entry.get("zoom") or SC.ZOOM),
-            "upscaled": _crop_upscaled(live),
+            **_crop_upscaled(live),
             # its inserts, when it has no description of its own (build.undescribed)
             "undescribed": undescribed_shots(s).get(ref.subject or ref.id.split(":", 1)[1], [])}
            if ref.kind == "location" and ref.entry.get("crop") else {}),
