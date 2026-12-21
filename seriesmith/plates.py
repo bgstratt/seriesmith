@@ -92,7 +92,7 @@ def make_crops(ep: str, only: list[str] | None = None) -> list[dict]:
 # render never uses a crop of the old picture) and can be upscaled again. The master is never
 # touched.
 
-UPSCALERS = ("4x-UltraSharp.pth", "RealESRGAN_x4.pth", "RealESRGAN_x2.pth")   # preferred first
+UPSCALERS = ("4x-UltraSharp.safetensors", "4x-UltraSharp.pth", "RealESRGAN_x4.pth", "RealESRGAN_x2.pth")   # preferred first
 
 
 def pick_model(listed: list[str] | None, wanted: str | None = None) -> str:
