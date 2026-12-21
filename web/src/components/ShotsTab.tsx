@@ -67,21 +67,55 @@ export function EpisodeSelect({ compact }: { compact?: boolean }) {
 Switch episode (the Shots tab, Refs and the timeline follow it)` : "Pick an episode"}
     >
       {!ep && <option value="">{episodes?.length ? "Pick an episode…" : episodes ? "No episodes found" : "Loading…"}</option>}
-      {episodes?.map((e) => (
-        <option key={e.ep} value={e.ep} title={e.ep}>
-          {e.series ? `${e.series} · ` : ""}{e.name}{e.title && e.title !== e.series ? ` — ${e.title}` : ""}
-          {!e.built.proxy && !e.built.final ? " (not built)" : ""}
-        </option>
-      ))}
+      {episodes && <EpisodeOptions episodes={episodes} />}
       <option value={BROWSE}>Browse and add new…</option>
     </select>
   );
 }
 
-/** An episode as its dropdown lists it. */
-function episodeLabel(e: EpisodeSummary): string {
-  return `${e.series ? `${e.series} · ` : ""}${e.name}${e.title && e.title !== e.series ? ` — ${e.title}` : ""}`
+/** An episode as its dropdown lists it: with its series title, or without when its group says it. */
+function episodeLabel(e: EpisodeSummary, grouped = false): string {
+  return `${e.series && !grouped ? `${e.series} · ` : ""}${e.name}${e.title && e.title !== e.series ? ` — ${e.title}` : ""}`
     + (!e.built.proxy && !e.built.final ? " (not built)" : "");
+}
+
+/** The folder an episode sits in, the show's, by its name ("02_pickett_hollow_1957"). */
+export function showFolder(ep: string): string {
+  const parts = ep.split(/[\\/]+/).filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 2] : "";
+}
+
+/**
+ * The episodes by the folder each sits in, when they come from more than one: a show split into
+ * folders (an arc each, 500 episodes) carries one series title throughout, so the folder is what
+ * tells them apart. One folder (or none found): one group, unlabelled, listed as before.
+ */
+export function episodeGroups(episodes: EpisodeSummary[]): { label: string | null; items: EpisodeSummary[] }[] {
+  const by = new Map<string, EpisodeSummary[]>();
+  for (const e of episodes) {
+    const k = e.ep.replace(/[\\/]+[^\\/]*[\\/]*$/, "").toLowerCase();
+    by.set(k, [...(by.get(k) ?? []), e]);
+  }
+  if (by.size < 2) return [{ label: null, items: episodes }];
+  return [...by.values()].map((items) => {
+    const series = items.find((e) => e.series)?.series;
+    const folder = showFolder(items[0].ep);
+    return { label: series ? `${series} · ${folder}` : folder, items };
+  });
+}
+
+/** The episodes as a dropdown's options, under their folders when there are several. */
+function EpisodeOptions({ episodes }: { episodes: EpisodeSummary[] }) {
+  return (
+    <>
+      {episodeGroups(episodes).map((g) => {
+        const options = g.items.map((e) => (
+          <option key={e.ep} value={e.ep} title={e.ep}>{episodeLabel(e, g.label != null)}</option>
+        ));
+        return g.label == null ? options : <optgroup key={g.label + g.items[0].ep} label={g.label}>{options}</optgroup>;
+      })}
+    </>
+  );
 }
 
 /** The open episode among the ones found, and its title as a head shows it. */
@@ -112,13 +146,15 @@ export function TopEpisode() {
     <>
       <span className="sm-project sm-top-ep" title={ep ? `${ep}
 Switch episode (the Shots tab, Refs and the timeline follow it)` : undefined}>
-        {cur?.series && <span className="sm-top-series">{cur.series}</span>}
+        {cur?.series && <span className="sm-top-series">
+          {cur.series}{episodes && episodeGroups(episodes).length > 1 ? ` · ${showFolder(cur.ep)}` : ""}
+        </span>}
         <span className="sm-project-name">{name}</span>
         <i className="pi pi-chevron-down sm-caret" />
         <select aria-label="Episode" className="sm-project-select" value={ep ?? ""}
           onChange={(e) => (e.target.value === ADD_NEW ? openBrowse({ purpose: "roots" }) : selectEpisode(e.target.value || null))}>
           {!(episodes ?? []).some((e) => e.ep === ep) && <option value={ep ?? ""}>{name}</option>}
-          {(episodes ?? []).map((e) => <option key={e.ep} value={e.ep} title={e.ep}>{episodeLabel(e)}</option>)}
+          {episodes && <EpisodeOptions episodes={episodes} />}
           <option value={ADD_NEW}>Browse and add new…</option>
         </select>
       </span>
