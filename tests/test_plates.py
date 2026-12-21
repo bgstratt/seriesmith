@@ -306,6 +306,44 @@ class UpscaleTest(_Episode):
         g = PL.job_graph(__file__, {"model": "a.pth"}, c)                # one asked for by name
         self.assertEqual(g["model"]["inputs"]["model_name"], "a.pth")
 
+    def test_steppe(self):
+        # Steppe 2.0, by its upscaler's file: its nodes asked of the backend, its files not (its
+        # loaders list them whether there or not); compared 2026-12-21 against Kandinsky
+        from PIL import Image
+        from seriesmith import features as FT
+        base, one = list(PL.STEPPE)
+        info = {PL.STEPPE_NODE: {}}
+        b = type("B", (), {"object_info": lambda self: info})()
+        self.assertEqual(PL.pick(b, base), {"model": base, "steppe": base, "vae": PL.STEPPE_VAE})
+        self.assertEqual(PL.part_side(PL.pick(b, base)), 8)
+        self.assertEqual(PL.part_side({"model": PL.KANDINSKY, "file": "k", "vae": "v"}), 1)
+        with self.assertRaises(ValueError) as cm:
+            PL.pick(self.backend(), one)
+        self.assertIn("Features", str(cm.exception))
+        PL.make_crops(self.ep)
+        c = PL.crop_of(self.ep, "alcove_left")
+        self.assertEqual(PL.part_size(c), (100, 56))
+        part = PL.stage_part(c, 8)                     # padded to sides of 8, the edge repeated
+        try:
+            with Image.open(part) as im:
+                self.assertEqual(im.size, (104, 56))
+                self.assertEqual(im.getpixel((103, 10)), im.getpixel((99, 10)))
+        finally:
+            os.remove(part)
+        for name, scale, fit in ((base, 2, "bicubic"), (one, 4, "lanczos")):
+            g = PL.job_graph(__file__, PL.pick(b, name), dict(c, size=(300, 160)))
+            ups = [k for k in g if k.startswith("up")]
+            self.assertEqual(len(ups), len(PL.STEPPE[name]["passes"]))
+            self.assertEqual((g["cut"]["inputs"]["width"], g["cut"]["inputs"]["height"]), (100 * scale, 56 * scale))
+            self.assertEqual(g["fit"]["inputs"]["upscale_method"], fit)
+            self.assertEqual(g["model"]["inputs"]["model_name"], name)
+            self.assertEqual(g["save"]["inputs"]["images"], ["fit", 0])
+            pack = set(FT.PACKS["ComfyUI-Steppe"]["classes"])
+            self.assertEqual({n["class_type"] for n in g.values()} - FT.CORE_CLASSES - pack, set())
+        PL.collect_upscale(self.ep, c, base, _Run(_Out("blue")), "succeeded", 0)
+        from seriesmith import refs as R
+        self.assertEqual(R._crop_upscaled(self.crop), {"upscaled": base, "creativity": None})
+
     def test_the_part_and_the_graph(self):
         from PIL import Image
         PL.make_crops(self.ep)

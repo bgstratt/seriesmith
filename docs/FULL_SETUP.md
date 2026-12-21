@@ -462,6 +462,18 @@ Apache 2.0:
 | `kandinsky_imagesr_2.0_bf16.safetensors` | `diffusion_models` | [kandinskylab/Kandinsky-ImageSR-2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/main/transformer/diffusion_pytorch_model.safetensors), saved under this name |
 | `ae.safetensors` | `vae` | [Comfy-Org/Lumina_Image_2.0_Repackaged](https://huggingface.co/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/split_files/vae/ae.safetensors) (FLUX.1's VAE) |
 
+Steppe 2.0 is the other choice for a crop, picked in the same list on its row: **Steppe 2x** and
+**Steppe 4x**. It needs TensorForger's [ComfyUI-Steppe](https://github.com/TensorForger/ComfyUI-Steppe)
+node pack and three files, all under the MIT licence; the Features window installs them
+(Upscaling, Steppe 2.0), then restart ComfyUI. Its loaders fetch a missing file from Hugging Face
+by themselves when a job runs.
+
+| File | Folder | Download |
+|---|---|---|
+| `steppe_ayvae_2d_500M_base.safetensors` (Steppe 2x) | `latent_upscale_models` | [TensorForger/Steppe-AyVAE-2D](https://huggingface.co/TensorForger/Steppe-AyVAE-2D/resolve/main/steppe_ayvae_2d_500M_base.safetensors) |
+| `steppe_ayvae_2d_500M_1step.safetensors` (Steppe 4x) | `latent_upscale_models` | [TensorForger/Steppe-AyVAE-2D](https://huggingface.co/TensorForger/Steppe-AyVAE-2D/resolve/main/steppe_ayvae_2d_500M_1step.safetensors) |
+| `ayvae_2d.safetensors` | `vae` | [TensorForger/AyVAE-2D](https://huggingface.co/TensorForger/AyVAE-2D/resolve/main/ayvae_2d.safetensors) |
+
 **Any take, with SeedVR2**, which adds real detail and is slower. It runs on ComfyUI's
 own nodes. You need the VAE and at least one model:
 

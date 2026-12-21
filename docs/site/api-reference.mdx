@@ -2104,8 +2104,9 @@ Body `{"ep", "crops"? | "all"?, "redo"?, "model"?, "creativity"?, "backend"?}`: 
 (`seriesmith/plates.py`, docs/PLATE_VARIANTS.md). Give `crops` (location ids of crops in the
 episode's series config) or `all: true` (every crop not upscaled yet; `redo` every one). Each is
 queued on the backend (`local` by default) as a `ref` job: its part of the master's plate
-through Kandinsky ImageSR 2.0 at `creativity` (0, the default, to 8; or the upscale model `model` names, a file in
-`models/upscale_models`), at the plate's size, written as the crop's picture with its record.
+through Kandinsky ImageSR 2.0 at `creativity` (0, the default, to 8), or what `model` names: Steppe 2.0's
+`steppe_ayvae_2d_500M_base.safetensors` (2x) or `steppe_ayvae_2d_500M_1step.safetensors` (4x, then shrunk),
+or an upscale model, a file in `models/upscale_models` (`creativity` is Kandinsky's only), at the plate's size, written as the crop's picture with its record.
 `seriesmith.ref` (`view` and `take` null) is sent as each is queued and ends. Returns
 `{"queued": [{"id", "job"}], "skipped": [{"id", "why"}]}` (a picture of yours, a master with no
 plate yet, already upscaled). 404 for an id that isn't a crop; 409 without the queue.

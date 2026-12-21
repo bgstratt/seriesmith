@@ -90,8 +90,10 @@ def make_crops(ep: str, only: list[str] | None = None) -> list[dict]:
 # ImageSR 2.0 on this machine's ComfyUI, at the plate's size. Its creativity is 0 unless the job
 # asks for more, up to 8 (0 adds the least of its own: a plate is what the video model copies,
 # so what an upscaler invents is drawn into the place). Without it the crop stays stretched and
-# the job says what to install; an upscale model (models/upscale_models) runs only when it's
-# asked for by name. The record says which model ("upscaled") and creativity; when the master's
+# the job says what to install. Steppe 2.0 (its AyVAE-2D upscalers) is the other choice, by its
+# file's name: the base model once (2x), or the one-step model twice (4x) and shrunk, then fitted
+# to the plate's size. An upscale model (models/upscale_models) runs only when it's asked for by
+# name. The record says which model ("upscaled") and creativity; when the master's
 # plate changes the crop is stretched again at once (a render never uses a crop of the old
 # picture) and can be upscaled again. The master is never
 # touched. The comparison: docs/PLATE_VARIANTS.md.
@@ -109,6 +111,30 @@ KANDINSKY_NODE = "KandinskyImageSRScheduler"
 MAX_CREATIVITY = 8
 TILE, OVERLAP = 1024, 256              # as the node asks: tiles of 1024, a quarter overlapped
 
+# Steppe 2.0 (TensorForger's ComfyUI-Steppe, MIT; its models MIT): the part encoded by AyVAE-2D,
+# upscaled in its latent, decoded. Each upscaler file is a recipe of passes, each 2x at
+# (hff, guidance) as the pack's own example workflows set them (checked 2026-12-21, v2.0.0).
+# Its loaders list their models whether downloaded or not and fetch a missing one from Hugging
+# Face as the job runs: the Features window downloads them first. The sha256s are the repos'.
+STEPPE_HF = "https://huggingface.co/TensorForger/"
+STEPPE = {
+    "steppe_ayvae_2d_500M_base.safetensors": {
+        "passes": ((0.78, 1.1),), "label": "Steppe 2x",
+        "sha256": "fa0f913edc29c702d5ec99161e60a43ab2cea2864a714f6eee19c7a3cdae673a"},
+    "steppe_ayvae_2d_500M_1step.safetensors": {
+        "passes": ((0.88, 1.2), (0.73, 1.1)), "label": "Steppe 4x",
+        "sha256": "8d58824e5727f25df2a0ec50215f5b83e2164bdf6cab868eb53abea33bbe297e"},
+}
+STEPPE_VAE = "ayvae_2d.safetensors"
+STEPPE_VAE_SHA256 = "a11885cc512098dccb8320ca52ae1e77c26775cf0dfed03bc5d0c9a6de08c927"
+STEPPE_NODE = "SteppeUpscaleLatent"
+STEPPE_SIDE = 8                        # AyVAE-2D works in sides of 8: the part is padded to them
+
+
+def steppe_url(name: str) -> str:
+    """Where Steppe's file `name` is downloaded from."""
+    return STEPPE_HF + ("AyVAE-2D" if name == STEPPE_VAE else "Steppe-AyVAE-2D") + "/resolve/main/" + name
+
 
 def _named(listed: list[str] | None, name: str) -> str | None:
     """`name` as the backend lists it (in a subfolder too); `name` itself when it can't say;
@@ -120,8 +146,14 @@ def _named(listed: list[str] | None, name: str) -> str | None:
 
 def pick(backend, wanted: str | None = None) -> dict:
     """What upscales a crop on `backend`: {"model", "file", "vae"} for Kandinsky ImageSR (the
-    default), {"model"} for an upscale model `wanted` by name. ValueError when the backend
+    default), {"model", "steppe", "vae"} for one of Steppe's (STEPPE), {"model"} for an upscale model `wanted` by name. ValueError when the backend
     hasn't got it: what's missing, and where to get it."""
+    if wanted in STEPPE:
+        if _has_node(backend, STEPPE_NODE) is False:
+            raise ValueError("this ComfyUI doesn't have Steppe's nodes: get Steppe 2.0 in the "
+                             "Features window, under Upscaling, and restart ComfyUI (the crop "
+                             "stays as it is)")
+        return {"model": wanted, "steppe": wanted, "vae": STEPPE_VAE}
     if wanted and wanted != KANDINSKY:
         listed = _listed(backend, "UpscaleModelLoader", "model_name")
         if listed is not None and wanted not in listed:
@@ -163,9 +195,10 @@ def crop_of(ep: str, cid: str) -> dict:
                      "master_sha1": F.file_digest(src)}}
 
 
-def stage_part(c: dict) -> str:
+def stage_part(c: dict, side: int = 1) -> str:
     """The crop's part of the master's plate, cut and not enlarged, as a temporary PNG (the
-    job's input; the caller removes it)."""
+    job's input; the caller removes it). `side`: its sides padded up to a multiple of it, the
+    edge pixels repeated on the right and at the bottom (part_size is its size before)."""
     import tempfile
 
     from PIL import Image
@@ -173,14 +206,40 @@ def stage_part(c: dict) -> str:
     with Image.open(c["master"]) as im:
         im.load()
         part = im.crop(crop_box(im.size[0], im.size[1], w["crop"], w["zoom"])).convert("RGB")
+    pw, ph = (-(-x // side) * side for x in part.size)
+    if (pw, ph) != part.size:
+        big = Image.new("RGB", (pw, ph))
+        big.paste(part, (0, 0))
+        if pw > part.width:
+            big.paste(part.crop((part.width - 1, 0, part.width, part.height))
+                      .resize((pw - part.width, part.height)), (part.width, 0))
+        if ph > part.height:
+            big.paste(big.crop((0, part.height - 1, pw, part.height))
+                      .resize((pw, ph - part.height)), (0, part.height))
+        part = big
     fd, path = tempfile.mkstemp(prefix="seriesmith-crop-", suffix=".png")
     os.close(fd)
     part.save(path, format="PNG")
     return path
 
 
+def part_size(c: dict) -> tuple[int, int]:
+    """The size of crop `c`'s part of the master's plate (crop_of), before any padding."""
+    from PIL import Image
+    with Image.open(c["master"]) as im:
+        x0, y0, x1, y1 = crop_box(im.size[0], im.size[1], c["want"]["crop"], c["want"]["zoom"])
+    return x1 - x0, y1 - y0
+
+
+def part_side(with_: dict) -> int:
+    """What the part's sides are padded to for what `pick` answered (stage_part's `side`)."""
+    return STEPPE_SIDE if with_.get("steppe") else 1
+
+
 def job_graph(part: str, with_: dict, c: dict, creativity: float = 0) -> dict:
     """Crop `c`'s job (crop_of) on what `pick` answered (`creativity`: Kandinsky's only)."""
+    if with_.get("steppe"):
+        return steppe_graph(part, with_["steppe"], with_["vae"], part_size(c), *c["size"])
     if with_.get("file"):
         return kandinsky_graph(part, with_["file"], with_["vae"], *c["size"], c["want"]["zoom"],
                                creativity)
@@ -226,6 +285,48 @@ def kandinsky_graph(part: str, model: str, vae: str, width: int, height: int, zo
                  "inputs": {"images": ["merge", 0], "filename_prefix": "seriesmith/crop"},
                  "_meta": {"title": "The crop, upscaled"}},
     }
+
+
+def steppe_graph(part: str, model: str, vae: str, size: tuple[int, int], width: int,
+                 height: int) -> dict:
+    """The job on Steppe: the part (padded to sides of 8 by stage_part) encoded by AyVAE-2D,
+    through `model`'s passes (STEPPE), decoded, the padding cut off, fitted to the plate's size
+    (lanczos when it shrinks, bicubic when it grows), saved."""
+    from seriesmith.backends import File
+    passes = STEPPE[model]["passes"]
+    s = 2 ** len(passes)
+    g = {
+        "load": {"class_type": "LoadImage", "inputs": {"image": File(part)},
+                 "_meta": {"title": "The crop's part of the plate"}},
+        "vae": {"class_type": "SteppeLoadAyVAE", "inputs": {"vae_name": vae, "dtype": "auto"}},
+        "encode": {"class_type": "SteppeAyVAEEncode",
+                   "inputs": {"ayvae": ["vae", 0], "image": ["load", 0], "encode_alpha": False,
+                              "tiled": True, "tile_size": 0}},
+        "model": {"class_type": "SteppeLoadUpscaler",
+                  "inputs": {"model_name": model, "dtype": "auto", "compile": False}},
+    }
+    last = ["encode", 0]
+    for i, (hff, guidance) in enumerate(passes):
+        g[f"up{i}"] = {"class_type": STEPPE_NODE,
+                       "inputs": {"upscaler": ["model", 0], "latent": last, "spatial": True,
+                                  "temporal": False, "hff": hff, "guidance": guidance, "steps": 0,
+                                  "seed": 132 + i}}
+        last = [f"up{i}", 0]
+    w, h = (int(x) * s for x in size)
+    g.update({
+        "decode": {"class_type": "SteppeAyVAEDecode",
+                   "inputs": {"ayvae": ["vae", 0], "samples": last, "effort": "high",
+                              "decode_alpha": False, "tiled": True, "tile_size": 0, "preview": False}},
+        "cut": {"class_type": "ImageCrop",
+                "inputs": {"image": ["decode", 0], "width": w, "height": h, "x": 0, "y": 0}},
+        "fit": {"class_type": "ImageScale",
+                "inputs": {"image": ["cut", 0], "upscale_method": "lanczos" if w > width else "bicubic",
+                           "width": int(width), "height": int(height), "crop": "disabled"}},
+        "save": {"class_type": "SaveImage",
+                 "inputs": {"images": ["fit", 0], "filename_prefix": "seriesmith/crop"},
+                 "_meta": {"title": "The crop, upscaled"}},
+    })
+    return g
 
 
 def upscale_graph(part: str, model: str, width: int, height: int) -> dict:
@@ -308,7 +409,7 @@ def upscale(backend, ep: str, cid: str, model: str | None = None, progress=None,
     make_crops(ep, [cid])
     c = crop_of(ep, cid)
     m = pick(backend, model)
-    part = stage_part(c)
+    part = stage_part(c, part_side(m))
     try:
         run = backend.submit(job_graph(part, m, c, creativity))
         status = run.watch(on_progress=progress)
