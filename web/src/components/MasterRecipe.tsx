@@ -96,11 +96,12 @@ export function MasterRecipe({ ep, raw, onChange }: { ep: string; raw: Raw; onCh
               <select className="h3-in" value={through ? `through:${through}` : method} onChange={(e) => {
                 const m = e.target.value;
                 const clear = { through: undefined, scale: undefined, then: undefined, then_scale: undefined, detail: undefined,
-                                pixel_model: undefined, seedvr2_model: undefined, ltx_lora: undefined };
-                if (m.startsWith("through:")) { set({ method: "latent", through: m.slice(8), pixel_model: undefined, seedvr2_model: undefined, ltx_lora: undefined }); return; }
-                set(m === "latent" ? { method: m, through: undefined, pixel_model: undefined, seedvr2_model: undefined, ltx_lora: undefined }
+                                pixel_model: undefined, seedvr2_model: undefined, ltx_lora: undefined, steppe_model: undefined };
+                if (m.startsWith("through:")) { set({ method: "latent", through: m.slice(8), pixel_model: undefined, seedvr2_model: undefined, ltx_lora: undefined, steppe_model: undefined }); return; }
+                set(m === "latent" ? { method: m, through: undefined, pixel_model: undefined, seedvr2_model: undefined, ltx_lora: undefined, steppe_model: undefined }
                   : m === "pixel" ? { ...clear, method: m, pixel_model: (sec.pixel_model as string) || opts?.pixel.default || "RealESRGAN_x2.pth" }
                     : m === "ltx" ? { ...clear, method: m, ltx_lora: (sec.ltx_lora as string) || "refine" }
+                    : m === "steppe" ? { ...clear, method: m, steppe_model: (sec.steppe_model as string) || "fast" }
                       : { ...clear, method: m, seedvr2_model: (sec.seedvr2_model as string) || "7b" });
               }}>
                 <option value="latent" disabled={!canResample}>re-sampling with its own model{canResample ? "" : " (it can't)"}</option>
@@ -108,6 +109,7 @@ export function MasterRecipe({ ep, raw, onChange }: { ep: string; raw: Raw; onCh
                 <option value="pixel">an upscale model</option>
                 <option value="seedvr2">SeedVR2</option>
                 <option value="ltx">the LTX-2.5 detail pass</option>
+                <option value="steppe">Steppe (H3 and Wan 2.2 14B)</option>
               </select>
               <span className="h3-grow" />
               <button className="h3-link" title="Remove this row" onClick={() => write(Object.fromEntries(keys.filter((k) => k !== key).map((k) => [k, secs[k]])))}>×</button>
@@ -158,6 +160,20 @@ export function MasterRecipe({ ep, raw, onChange }: { ep: string; raw: Raw; onCh
                 <select className="h3-in" value={(sec.ltx_lora as string) ?? "refine"} onChange={(e) => set({ ltx_lora: e.target.value })}>
                   <option value="refine">Refine Details</option>
                   <option value="restore">Restore</option>
+                </select>
+              </div>
+            )}
+            {method === "steppe" && (
+              <div className="h3-row h3-wrap" style={{ gap: 6 }}>
+                <span className="h3-small">model</span>
+                <select className="h3-in" value={(sec.steppe_model as string) ?? "fast"} onChange={(e) => set({ steppe_model: e.target.value })}>
+                  <option value="fast">Fast</option>
+                  <option value="base">Base (slower)</option>
+                </select>
+                <span className="h3-small">at</span>
+                <select className="h3-in" value={scale && scale !== "auto" ? scale : ""} onChange={(e) => set({ scale: e.target.value === "" ? undefined : Number(e.target.value) })}>
+                  <option value="">2x</option>
+                  {SCALES.filter((s) => s !== "auto" && s !== "2").map((s) => <option key={s} value={s}>{s}x</option>)}
                 </select>
               </div>
             )}

@@ -483,6 +483,20 @@ own nodes. You need the VAE and at least one model:
 | `seedvr2_7b_int8_convrot.safetensors` | `diffusion_models` | [Comfy-Org/SeedVR2](https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_7b_int8_convrot.safetensors) |
 | `seedvr2_3b_int8_convrot.safetensors` | `diffusion_models` | [Comfy-Org/SeedVR2](https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_3b_int8_convrot.safetensors) |
 
+**H3 and Wan 2.2 14B takes, with Steppe**: TensorForger's
+[ComfyUI-Steppe](https://github.com/TensorForger/ComfyUI-Steppe) node pack and its video
+upscalers; the Features window installs them (Upscaling, Steppe 2.0 video), then restart
+ComfyUI. Its loader fetches a missing file from Hugging Face by itself when a job runs. H3's
+files are under the MiniMax H3 Community licence, Wan's under MIT. Wan takes also need Wan 2.1's
+VAE, `wan_2.1_vae.safetensors`, which the Wan 2.2 14B models already use.
+
+| File | Folder | Download |
+|---|---|---|
+| `steppe_h3_video_259M_4step.safetensors` (H3, fast) | `latent_upscale_models` | [TensorForger/Steppe-H3-Video](https://huggingface.co/TensorForger/Steppe-H3-Video/resolve/main/steppe_h3_video_259M_4step.safetensors) |
+| `steppe_h3_video_259M_base.safetensors` (H3, base) | `latent_upscale_models` | [TensorForger/Steppe-H3-Video](https://huggingface.co/TensorForger/Steppe-H3-Video/resolve/main/steppe_h3_video_259M_base.safetensors) |
+| `steppe_wan_2_1_200M_1step.safetensors` (Wan, fast) | `latent_upscale_models` | [TensorForger/Steppe-Wan2.1](https://huggingface.co/TensorForger/Steppe-Wan2.1/resolve/main/steppe_wan_2_1_200M_1step.safetensors) |
+| `steppe_wan_2_1_200M_base.safetensors` (Wan, base) | `latent_upscale_models` | [TensorForger/Steppe-Wan2.1](https://huggingface.co/TensorForger/Steppe-Wan2.1/resolve/main/steppe_wan_2_1_200M_base.safetensors) |
+
 **Any take, with the LTX-2.5 detail pass** (slow; up to 8K): ComfyUI-LTXVideo from
 2026-11-12 or later (its Tiled Fusion sampler), LTX-2.5's distilled transformer, text encoder
 and video VAE (the same files as the `ltx2` model), and the detail LoRAs. LTX-2.5's files are

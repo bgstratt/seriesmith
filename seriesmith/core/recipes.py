@@ -45,7 +45,10 @@ def parse_deliver(v) -> tuple | None:
 
 
 AUTO = "auto"                           # a recipe's `scale`: the smallest that covers `deliver`
-UPSCALE_METHODS = ("latent", "pixel", "seedvr2", "ltx")
+UPSCALE_METHODS = ("latent", "pixel", "seedvr2", "ltx", "steppe")
+# Steppe 2.0's video upscalers (upscale.STEPPE_VIDEO): fast (one-step for Wan, four-step for H3)
+# or base; or a file name
+STEPPE_CHOICES = ("fast", "base")
 
 # SeedVR2's files, as ComfyUI's own templates record them (upscale: the rest)
 SEEDVR2_MODELS = {"7b": "seedvr2_7b_int8_convrot.safetensors",
@@ -72,7 +75,7 @@ MAX_SCALE = 4.0                         # the H3 latent upscaler's limit; the pi
 UPSCALE_GLOBAL = ("deliver", "fit", "quality", "encoder")
 # a target section's, or a shot's
 UPSCALE_FIELDS = ("method", "through", "scale", "detail", "start_step", "vae", "pixel_model",
-                  "seedvr2_model", "ltx_lora", "then", "then_scale", "precision",
+                  "seedvr2_model", "ltx_lora", "steppe_model", "then", "then_scale", "precision",
                   "frequency_split", "keep_soft", "grain", "window", "upscaler", "windowing")
 WINDOW_RANGE = (2.0, 30.0)          # a re-sample window, seconds (0: off)
 QUALITIES = ("review", "master")
@@ -149,6 +152,9 @@ def check_upscale_fields(sec: dict) -> list[str]:
         out.append("then: only after a re-sample (method latent)")
     if sec.get("ltx_lora") is not None and (not isinstance(sec["ltx_lora"], str) or not sec["ltx_lora"]):
         out.append(f"ltx_lora {sec['ltx_lora']!r}: refine, restore or a LoRA file name")
+    if sec.get("steppe_model") is not None and (not isinstance(sec["steppe_model"], str)
+                                                or not sec["steppe_model"]):
+        out.append(f"steppe_model {sec['steppe_model']!r}: fast, base or a Steppe upscaler's file name")
     w = sec.get("window")
     if w is not None and (isinstance(w, bool) or not isinstance(w, (int, float))
                           or not (w == 0 or WINDOW_RANGE[0] <= w <= WINDOW_RANGE[1])):

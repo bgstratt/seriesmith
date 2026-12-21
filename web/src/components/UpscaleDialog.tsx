@@ -105,6 +105,11 @@ function UpscaleBody() {
   const sv2Ready = opts?.seedvr2?.status === "ready";
   const ltxReady = opts?.ltx?.status === "ready";
   const ltxLora = f.ltxLora ?? opts?.ltx?.default ?? "refine";
+  // Steppe: its pack, and every one of these takes' targets one whose latents it takes
+  const steppeOf = (id: string) => opts?.steppe?.targets[id] ?? null;
+  const steppeAll = targets.length > 0 && targets.every((id) => !!steppeOf(id));
+  const steppeReady = opts?.steppe?.status === "ready" && steppeAll;
+  const steppeModel = f.steppeModel ?? opts?.steppe?.default ?? "fast";
   // Wan's re-sample starts by running the frames through an upscale model
   const refineModel = targets.some((id) => latentOf(id)?.mode === "pixel_refine");
   const count = ask.takes ? ask.takes.length : takes.filter(Boolean).length;
@@ -115,7 +120,7 @@ function UpscaleBody() {
   const parsed = parseDeliver(f.deliver);
   const D = parsed === "bad" ? null : parsed;
   // a method that sizes to the output itself (any scale), and the controls only a re-sample has
-  const pixelish = f.method === "pixel" || f.method === "seedvr2" || f.method === "ltx";
+  const pixelish = f.method === "pixel" || f.method === "seedvr2" || f.method === "ltx" || f.method === "steppe";
   const latentish = f.method === "auto" || f.method === "latent";
   const plan = (t: TakeSummary, scale: number, withThen: boolean): { method: UpscaleMethod; first: SizeCheck; out: SizeCheck } => {
     const li = latentOf(t.target || "minimax_h3_ref2va");
@@ -136,7 +141,7 @@ function UpscaleBody() {
     }
     // a delivery size: the last step that can make any size covers (crop) or fits in it
     const fit = f.fit ?? "crop";
-    if (m === "pixel" || m === "seedvr2" || m === "ltx") {
+    if (m === "pixel" || m === "seedvr2" || m === "ltx" || m === "steppe") {
       const w = base.width ?? 0, h = base.height ?? 0;
       if (!w || !h || !first.ok && first.why?.includes("fresh upscale")) return { method: m, first, out: first };
       const [iw, ih] = fitSize(w, h, D.w, D.h, fit);
@@ -168,7 +173,7 @@ function UpscaleBody() {
   const one = real.length === 1 ? now[0] : null;
   const summary = one
     ? (one.out.ok
-      ? `${(f.method === "pixel" || f.method === "seedvr2") && f.fromUpscale ? `its upscale ${real[0].upscale?.width}×${real[0].upscale?.height}` : `${real[0].width}×${real[0].height}`} → ${one.first.w}×${one.first.h} ${one.method === "pixel" ? `(${f.pixelModel})` : one.method === "seedvr2" ? `(SeedVR2 ${f.seedvr2Model ?? opts?.seedvr2?.default ?? ""})` : one.method === "ltx" ? `(LTX-2.5 detail pass, ${ltxLora})` : goesThrough(real[0].target || "minimax_h3_ref2va") ? `(re-sample through ${through!.label})` : "(re-sample)"}`
+      ? `${(f.method === "pixel" || f.method === "seedvr2") && f.fromUpscale ? `its upscale ${real[0].upscale?.width}×${real[0].upscale?.height}` : `${real[0].width}×${real[0].height}`} → ${one.first.w}×${one.first.h} ${one.method === "pixel" ? `(${f.pixelModel})` : one.method === "seedvr2" ? `(SeedVR2 ${f.seedvr2Model ?? opts?.seedvr2?.default ?? ""})` : one.method === "ltx" ? `(LTX-2.5 detail pass, ${ltxLora})` : one.method === "steppe" ? `(Steppe ${steppeModel})` : goesThrough(real[0].target || "minimax_h3_ref2va") ? `(re-sample through ${through!.label})` : "(re-sample)"}`
         + (one.method === "latent" && f.thenModel ? ` → ${one.out.w}×${one.out.h} (${thenLabel})` : "")
         + (D && one.out.w && one.out.h && (one.out.w !== D.w || one.out.h !== D.h)
           ? ` → ${D.w}×${D.h} (${fitWords(one.out.w, one.out.h, D.w, D.h, f.fit ?? "crop")})` : "")
@@ -202,7 +207,8 @@ function UpscaleBody() {
   const canQueue = byRecipe ? !!ep && count > 0 && recipeTargets.some(([, v]) => !!v)
     : !!ep && !!opts && count > 0 && bad.length < real.length && parsed !== "bad"
     && (f.method === "latent" ? latentSome : f.method === "pixel" ? pixelReady && !!f.pixelModel
-      : f.method === "seedvr2" ? sv2Ready : f.method === "ltx" ? ltxReady : latentSome || pixelReady);
+      : f.method === "seedvr2" ? sv2Ready : f.method === "ltx" ? ltxReady : f.method === "steppe" ? steppeReady
+      : latentSome || pixelReady);
 
   return (
     <Dialog
@@ -275,6 +281,13 @@ function UpscaleBody() {
               <input type="radio" name="up-method" disabled={!ltxReady} checked={f.method === "ltx"} onChange={() => set({ method: "ltx" })} />
               LTX-2.5 detail pass{!ltxReady ? " — not ready" : ""}
             </label>
+            <label className="h3-check" title="Steppe 2.0 upscales the take's latent 2x a pass (H3's kept latent, or the frames through its model's VAE) and decodes it, with no sampler: fast. H3 and Wan 2.2 14B takes">
+              <input type="radio" name="up-method" disabled={!steppeReady} checked={f.method === "steppe"} onChange={() => set({ method: "steppe" })} />
+              Steppe (latent upscaler){!opts.steppe ? " — not offered by this server" : opts.steppe.status !== "ready" ? " — not ready" : !steppeAll ? ` — not for ${targets.filter((id) => !steppeOf(id)).join(", ")}` : ""}
+            </label>
+            {opts.steppe && opts.steppe.status === "not_ready" && opts.steppe.missing.length > 0 && (
+              <div className="h3-muted h3-small">Steppe needs: {opts.steppe.missing.join("; ")}</div>
+            )}
             {!ltxReady && (opts.ltx?.missing.length ?? 0) > 0 && (
               <div className="h3-muted h3-small">The LTX detail pass needs: {opts.ltx!.missing.join("; ")}</div>
             )}
@@ -314,7 +327,16 @@ function UpscaleBody() {
               </select>
             </label>
           )}
-          {f.method !== "seedvr2" && f.method !== "ltx" && (f.method !== "latent" || refineModel) && pixelReady && (
+          {f.method === "steppe" && steppeReady && (
+            <label className="h3-col" style={{ gap: 2 }} title="Fast: Steppe's one-step (Wan) or four-step (H3) model. Base: its full model, slower">
+              <span className="h3-h">Steppe model</span>
+              <select className="h3-in" value={steppeModel} onChange={(e) => set({ steppeModel: e.target.value })}>
+                <option value="fast">Fast{opts.steppe!.default === "fast" ? " (default)" : ""}</option>
+                <option value="base">Base{opts.steppe!.default === "base" ? " (default)" : ""}</option>
+              </select>
+            </label>
+          )}
+          {f.method !== "seedvr2" && f.method !== "ltx" && f.method !== "steppe" && (f.method !== "latent" || refineModel) && pixelReady && (
             <label className="h3-col" style={{ gap: 2 }}>
               <span className="h3-h">Upscale model{f.method === "pixel" ? "" : refineModel ? " (pixel takes, and Wan's re-sample starts with it)" : " (for takes without a re-sample)"}</span>
               <select className="h3-in" value={f.pixelModel ?? ""} onChange={(e) => set({ pixelModel: e.target.value })}>
@@ -440,7 +462,7 @@ function UpscaleBody() {
                 <option value="master">Master</option>
               </select>
             </label>
-            {f.method !== "seedvr2" && f.method !== "ltx" && (f.method === "latent" ? !!f.thenModel && !thenSv2 && !isVsr(f.thenModel) : !isVsr(f.pixelModel)) && (
+            {f.method !== "seedvr2" && f.method !== "ltx" && f.method !== "steppe" && (f.method === "latent" ? !!f.thenModel && !thenSv2 && !isVsr(f.thenModel) : !isVsr(f.pixelModel)) && (
               <label className="h3-col" style={{ gap: 2 }} title="The upscale model's precision: 16-bit is about twice as fast and looks the same; 32-bit is how ComfyUI's own node runs it">
                 <span className="h3-h">Model precision</span>
                 <select className="h3-in" value={f.precision} onChange={(e) => set({ precision: e.target.value as UpscaleForm["precision"] })}>
@@ -450,9 +472,9 @@ function UpscaleBody() {
               </label>
             )}
           </div>
-          {(f.method === "ltx" ? ltxReady : f.method === "seedvr2" || thenSv2 ? sv2Ready : (f.method !== "latent" || !!f.thenModel || refineModel) && pixelReady) && (
+          {(f.method === "ltx" ? ltxReady : f.method === "steppe" ? steppeReady : f.method === "seedvr2" || thenSv2 ? sv2Ready : (f.method !== "latent" || !!f.thenModel || refineModel) && pixelReady) && (
             <div className="h3-col" style={{ gap: 3 }}>
-              <span className="h3-h">Finish ({f.method === "ltx" ? "LTX" : f.method === "seedvr2" || thenSv2 ? "SeedVR2" : "upscale model"})</span>
+              <span className="h3-h">Finish ({f.method === "ltx" ? "LTX" : f.method === "steppe" ? "Steppe" : f.method === "seedvr2" || thenSv2 ? "SeedVR2" : "upscale model"})</span>
               <label className="h3-check" title="Colour and tone from the original frames, only the fine detail from the model: upscale models shift colour a little, and this keeps an upscaled clip matching its neighbours in the cut">
                 <input type="checkbox" checked={f.frequencySplit} onChange={(e) => set({ frequencySplit: e.target.checked })} />
                 Keep the original's colour

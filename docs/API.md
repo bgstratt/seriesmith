@@ -1552,7 +1552,7 @@ no recipe at all is 409.
 ```
 
 A section's fields: `method`, `scale`, `detail`, `start_step`, `vae`, `pixel_model`,
-`seedvr2_model`, `ltx_lora`, `upscaler` and `windowing` (`"pack"`: the node pack's in place of ComfyUI's own), `then` (an upscale model file, or `"seedvr2"`), `then_scale`, `precision`,
+`seedvr2_model`, `ltx_lora`, `steppe_model`, `upscaler` and `windowing` (`"pack"`: the node pack's in place of ComfyUI's own), `then` (an upscale model file, or `"seedvr2"`), `then_scale`, `precision`,
 `frequency_split`, `keep_soft`, `grain`. `quality` (`review` | `master`) is read by Phase
 13e3. The build warns about anything else (upscale.check_recipe).
 
@@ -1667,6 +1667,13 @@ SeedVR2 (its size is rounded up onto a 32 grid, then cropped or padded to the de
 `from_upscale`; options lists it as `ltx: {status, missing, loras (of refine and restore, the
 installed ones), default}`. Its record has `ltx_lora`, `ltx_files` (the transformer, text
 encoder and VAE it loaded), `tiles` and `window` (the frames a temporal window samples).
+`method: "steppe"` runs Steppe 2.0's video upscaler (TensorForger's ComfyUI-Steppe; H3 takes
+and Wan 2.2 14B takes, no prompt): `steppe_model` is `"fast"` (the default), `"base"` or a file
+name; it takes `scale`, `deliver` and the finish like SeedVR2, not `from_upscale`. Its `route`
+is `latent` (an H3 take's kept latent) or `vae` (the frames encoded); its record has
+`steppe_model` and `passes` (1 up to 2x, 2 past it). Options lists it as `steppe: {status,
+missing, default, families ({h3, wan}: {fast, base} file names), targets (the video targets
+it upscales: id -> family)}`.
 `latent[target]` is null for a target with no latent upscale; otherwise it also has `mode`
 (`resample` | `second_stage`), `align` and `fixed_scale` (second_stage's only scale), and
 the answer has `max_scale`, `recipe` (with `?ep=`: the episode's master recipe, null

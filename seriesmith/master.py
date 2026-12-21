@@ -396,6 +396,8 @@ def load_key(job: U.UpscaleJob) -> tuple:
         return (job.method, job.seedvr2_model)
     if job.method == "ltx":
         return (job.method, job.ltx_lora)
+    if job.method == "steppe":
+        return (job.method, job.steppe_model)
     return (job.method, job.pixel_model)
 
 

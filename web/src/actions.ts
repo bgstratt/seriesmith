@@ -1645,7 +1645,9 @@ export async function loadMasterJob(): Promise<void> {
 
 /** The Upscale dialog's choices. `method` "auto" leaves each take's default. */
 export interface UpscaleForm {
-  method: "auto" | "latent" | "pixel" | "seedvr2" | "ltx";
+  method: "auto" | "latent" | "pixel" | "seedvr2" | "ltx" | "steppe";
+  /** the Steppe method's upscaler: fast or base (null: the server's default, fast) */
+  steppeModel?: string | null;
   /** the SeedVR2 method's model (null: the server's default, 7b) */
   seedvr2Model?: string | null;
   /** the LTX detail pass's LoRA: refine or restore (null: the server's default, refine) */
@@ -1689,7 +1691,8 @@ export function upscaleRequestOf(f: UpscaleForm, ask: { pass: Pass; takes: { sho
   if (f.method !== "auto") req.method = f.method;
   // the controls only a re-sample has (each take's default may be one)
   const latentish = f.method === "auto" || f.method === "latent";
-  if (f.method !== "seedvr2" && f.method !== "ltx" && (f.method !== "latent" || refineNeedsModel) && f.pixelModel) req.pixel_model = f.pixelModel;
+  if (f.method !== "seedvr2" && f.method !== "ltx" && f.method !== "steppe" && (f.method !== "latent" || refineNeedsModel) && f.pixelModel) req.pixel_model = f.pixelModel;
+  if (f.method === "steppe" && f.steppeModel) req.steppe_model = f.steppeModel;
   if (f.method === "seedvr2" && f.seedvr2Model) req.seedvr2_model = f.seedvr2Model;
   if (f.method === "ltx" && f.ltxLora) req.ltx_lora = f.ltxLora;
   if ((f.method === "pixel" || f.method === "seedvr2") && f.fromUpscale) req.from_upscale = true;

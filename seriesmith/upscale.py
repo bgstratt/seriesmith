@@ -30,7 +30,9 @@ over the take's frames and copies its audio on: fast, adds no generated detail.
 card and Comfy-Org's RTX nodes; no model file), wherever a pixel model goes.
 `seedvr2` (any target) restores the frames with SeedVR2. `ltx` (any target) is the
 LTX-2.5 detail pass: the frames as an IC-LoRA's guide, redrawn at the new size in
-tiles (docs/LTX_UPSCALE.md).
+tiles (docs/LTX_UPSCALE.md). `steppe` (H3's and Wan 2.1's VAE) is Steppe 2.0's video
+upscaler: the take's latent (kept, or its frames encoded) 2x per pass, decoded, no
+sampler (docs/STEPPE_UPSCALE.md).
 
 Stdlib only.
 """
@@ -48,8 +50,8 @@ from dataclasses import dataclass, field
 from seriesmith.core import fileio as F
 from seriesmith.core.recipes import (  # noqa: F401  (the recipe's checks live in core, for the skill)
     AUTO, DEFAULT_PIXEL_MODEL, DELIVER, DETAILS, ENCODERS, FITS, MAX_SCALE, PACK, PRECISIONS,
-    QUALITIES, SEEDVR2_DEFAULT, SEEDVR2_MODELS, WINDOW_RANGE, UpscaleError, parse_deliver,
-    seedvr2_file)
+    QUALITIES, SEEDVR2_DEFAULT, SEEDVR2_MODELS, STEPPE_CHOICES, WINDOW_RANGE, UpscaleError,
+    parse_deliver, seedvr2_file)
 from seriesmith.core.recipes import UPSCALE_FIELDS as RECIPE_FIELDS  # noqa: F401
 from seriesmith.core.recipes import UPSCALE_GLOBAL as RECIPE_GLOBAL  # noqa: F401
 from seriesmith.core.recipes import UPSCALE_METHODS as METHODS  # noqa: F401
@@ -75,7 +77,7 @@ class UpscaleJob:
     width: int
     height: int
     action: str = "upscale"             # upscale | skip | error
-    method: str = "latent"              # latent | pixel | seedvr2 | ltx
+    method: str = "latent"              # latent | pixel | seedvr2 | ltx | steppe
     # a re-sample through another model than the take's (`through`): that shot's
     # shotlist compiled for it, the size its frames are fitted to, and how many to
     # keep of the frames it samples
@@ -84,6 +86,7 @@ class UpscaleJob:
     keep_frames: int = 0
     pixel_model: str = ""
     seedvr2_model: str = ""             # the SeedVR2 method's model file
+    steppe_model: str = ""              # the Steppe method's upscaler file (STEPPE_VIDEO)
     # the LTX detail pass: its IC-LoRA file, and the base files this ComfyUI has
     # (not_ready chooses them; the ltx2 target's int8 ones until it has)
     ltx_lora: str = ""
@@ -345,6 +348,79 @@ def seedvr2_readiness(object_info: dict | None, want: str | None = None) -> dict
     default = seedvr2_file(None) if seedvr2_file(None) in models else (models or [seedvr2_file(None)])[0]
     return {"status": "not_ready" if missing else "ready", "missing": missing,
             "models": models, "default": default}
+
+
+# Steppe 2.0's video upscalers (docs/STEPPE_UPSCALE.md): TensorForger's ComfyUI-Steppe and
+# a model per VAE, each 2x a pass with no sampler. H3's take its kept latent (or its frames
+# encoded by H3's video VAE); Wan 2.1's (Wan 2.2 14B's VAE) its frames encoded by that VAE.
+# Their loader lists them whether downloaded or not and fetches a missing one from Hugging
+# Face as the job runs: the Features window downloads them first. The sha256s are the repos'
+# (checked 2026-12-21). H3's weights are under the MiniMax H3 Community licence; Wan's MIT.
+STEPPE_HF = "https://huggingface.co/TensorForger/"
+STEPPE_VIDEO = {
+    "h3": {"repo": "Steppe-H3-Video",
+           "fast": "steppe_h3_video_259M_4step.safetensors",
+           "base": "steppe_h3_video_259M_base.safetensors",
+           "sha256": {"steppe_h3_video_259M_4step.safetensors":
+                      "1cf8f2460b16106a50d7d87d0640bc1f5e0c6a74612ce6e9a2f11dada689d31c",
+                      "steppe_h3_video_259M_base.safetensors":
+                      "5c2901bfaab76f02b6832e45e0abbc2ef68d76b48ebc28d829525e80042366df"}},
+    "wan": {"repo": "Steppe-Wan2.1", "vae": "wan_2.1_vae.safetensors",
+            "fast": "steppe_wan_2_1_200M_1step.safetensors",
+            "base": "steppe_wan_2_1_200M_base.safetensors",
+            "sha256": {"steppe_wan_2_1_200M_1step.safetensors":
+                       "ee61db8a6b754d690bdbd0deac31633beb1e0b2c46e14779133ba5f9230c0ce0",
+                       "steppe_wan_2_1_200M_base.safetensors":
+                       "85503d7004174431d40aa57ebeb3bfeb4501cbb5449800905c412fd73159f55e"}},
+}
+STEPPE_DEFAULT = "fast"
+STEPPE_NODES = ("SeriesmithLoadTakeVideo", "SeriesmithLoadTakeLatent", "LTXVSeparateAVLatent", "SteppeLoadUpscaler", "SteppeUpscaleLatent", "VAELoader",
+                "VAEEncode", "VAEDecodeTiled", "ImageScale", "SeriesmithFinishUpscale",
+                "SeriesmithSaveUpscale")
+
+
+def steppe_url(family: str, name: str) -> str:
+    """Where Steppe's video upscaler `name` (of `family`) is downloaded from."""
+    return f"{STEPPE_HF}{STEPPE_VIDEO[family]['repo']}/resolve/main/{name}"
+
+
+def steppe_family(target: "TG.Target") -> str | None:
+    """Which of Steppe's video upscalers takes this target's latents: "h3" (its video VAE is
+    H3's), "wan" (its workflow loads Wan 2.1's VAE: Wan 2.2 14B), None (neither)."""
+    want = (TG.wanted_files(target, "final").get("video_vae") or "").lower()
+    if "h3" in want and "video" in want:
+        return "h3"
+    vae = STEPPE_VIDEO["wan"]["vae"]
+    if vae in str(target.spec):
+        return "wan"
+    try:
+        with open(os.path.join(target.folder, "workflow.json"), encoding="utf-8") as f:
+            return "wan" if vae in f.read() else None
+    except OSError:
+        return None
+
+
+def steppe_file(family: str, name: str | None) -> str:
+    """A Steppe video upscaler: "fast" / "base" (STEPPE_VIDEO), or a file name as it is."""
+    name = name or STEPPE_DEFAULT
+    return STEPPE_VIDEO[family].get(name, name) if name in STEPPE_CHOICES else name
+
+
+def steppe_readiness(object_info: dict | None) -> dict:
+    """Whether this ComfyUI can run the Steppe method: its node pack and our nodes (its
+    models aren't asked: its loader lists them whether there or not). {"status",
+    "missing", "default", "families": {h3, wan: {fast, base}}}."""
+    fams = {k: {c: v[c] for c in STEPPE_CHOICES} for k, v in STEPPE_VIDEO.items()}
+    if object_info is None:
+        return {"status": "unknown", "missing": [], "default": STEPPE_DEFAULT, "families": fams}
+    missing = []
+    if "SteppeUpscaleLatent" not in object_info:
+        missing.append("Steppe 2.0's node pack (Features, Upscaling: Steppe 2.0 video), then "
+                       "restart ComfyUI")
+    missing += [f"node {c} (update ComfyUI and seriesmith's node pack, and restart it)"
+                for c in STEPPE_NODES if c not in object_info and not c.startswith("Steppe")]
+    return {"status": "not_ready" if missing else "ready", "missing": missing,
+            "default": STEPPE_DEFAULT, "families": fams}
 
 
 # The LTX-2.5 detail pass (docs/LTX_UPSCALE.md): the take's frames as the guide of
@@ -642,7 +718,7 @@ def choose_vae(jobs: list["UpscaleJob"], object_info: dict | None) -> None:
     names. Unknown (no answer from ComfyUI): as it was."""
     families: dict = {}
     for j in jobs:
-        spec = j.target.models.get("video_vae") if j.method == "latent" else None
+        spec = j.target.models.get("video_vae") if j.method in ("latent", "steppe") else None
         if not spec or not spec.get("prefer"):
             continue
         have = J.choices_in(object_info, spec["class_type"], spec["field"], strict=True)
@@ -793,7 +869,7 @@ def recipe_kwargs(fields: dict, recipe: dict | None = None) -> dict:
     """RECIPE_FIELDS (and the master's RECIPE_GLOBAL) as plan_upscale's kwargs."""
     g = recipe or {}
     kw = {k: fields[k] for k in ("method", "through", "scale", "detail", "start_step", "pixel_model",
-                                 "seedvr2_model", "ltx_lora", "then_scale", "precision",
+                                 "seedvr2_model", "ltx_lora", "steppe_model", "then_scale", "precision",
                                  "frequency_split", "keep_soft", "grain", "window",
                                  "upscaler", "windowing")
           if k in fields}
@@ -815,7 +891,8 @@ def recipe_from_request(body: dict) -> dict:
     per-shot recipe (RECIPE_FIELDS): what the dialog saves for one shot."""
     out = {}
     for k in ("method", "through", "scale", "detail", "start_step", "pixel_model", "seedvr2_model",
-              "ltx_lora", "then_scale", "precision", "frequency_split", "keep_soft", "grain", "window",
+              "ltx_lora", "steppe_model", "then_scale", "precision", "frequency_split", "keep_soft",
+              "grain", "window",
               "upscaler", "windowing"):
         if body.get(k) is not None:
             out[k] = body[k]
@@ -846,6 +923,8 @@ def describe_recipe(fields: dict, recipe: dict | None = None) -> str:
         s = f"SeedVR2 {fields.get('seedvr2_model') or SEEDVR2_DEFAULT}"
     elif m == "ltx":
         s = f"LTX-2.5 detail pass ({fields.get('ltx_lora') or LTX_LORA_DEFAULT})"
+    elif m == "steppe":
+        s = f"Steppe {fields.get('steppe_model') or STEPPE_DEFAULT} {fields.get('scale', 2):g}x"
     else:
         s = f"pixel {fields.get('pixel_model') or DEFAULT_PIXEL_MODEL}"
     g = recipe or {}
@@ -1198,7 +1277,8 @@ def _plan(root: str, take: T.Take, *, scale: float | None = None,
                  then_model: str | None = None, then_scale: float | None = None,
                  then_method: str | None = None,
                  from_upscale: bool = False, seedvr2_model: str | None = None,
-                 ltx_lora: str | None = None, through: str | None = None) -> UpscaleJob:
+                 ltx_lora: str | None = None, through: str | None = None,
+                 steppe_model: str | None = None) -> UpscaleJob:
     """What upscaling `take` would do. action "error" (with `why`) when it
     can't: not final, not usable, a latent upscale on a target without
     `upscale`, a size that doesn't scale evenly; "skip" when it already has a
@@ -1230,6 +1310,9 @@ def _plan(root: str, take: T.Take, *, scale: float | None = None,
     if m == "ltx":
         return _plan_ltx(root, take, target, spec, float(scale or 2), w, h, ltx_lora,
                          redo, from_upscale)
+    if m == "steppe":
+        return _plan_steppe(root, take, target, spec, float(scale or 2), w, h, steppe_model,
+                            redo, from_upscale)
     if m in ("pixel", "seedvr2"):
         job = UpscaleJob(root, take, target, spec, m, float(scale or 2), None, w, h,
                          method=m, pixel_model=pixel_model or DEFAULT_PIXEL_MODEL)
@@ -1335,6 +1418,46 @@ def _plan(root: str, take: T.Take, *, scale: float | None = None,
     return job
 
 
+def _plan_steppe(root: str, take: T.Take, target: "TG.Target", spec: dict, scale: float,
+                 w: int, h: int, model: str | None, redo: bool, from_upscale: bool) -> UpscaleJob:
+    """The Steppe method (docs/STEPPE_UPSCALE.md): the take's latent, 2x a pass (one pass
+    up to 2x, two up to 4x), decoded and fitted to the size."""
+    job = UpscaleJob(root, take, target, spec, "steppe", scale, None, w, h, method="steppe")
+    try:
+        fam = steppe_family(target)
+        if fam is None:
+            raise UpscaleError(f"{target.short}'s takes aren't a latent Steppe upscales "
+                               f"(H3's or Wan 2.1's VAE)")
+        job.steppe_model = steppe_file(fam, model)
+        if from_upscale:
+            raise UpscaleError("Steppe upscales the take's own latent, not its upscale")
+        if not take.usable:
+            raise UpscaleError(f"{job.label} isn't a finished take ({take.status})")
+        if not w or not h:
+            raise UpscaleError(f"{job.label}'s sidecar doesn't say its size")
+        if not 1 < scale <= MAX_SCALE:
+            raise UpscaleError(f"scale {scale:g}: it's more than 1, up to {MAX_SCALE:g}")
+        job.width, job.height = scaled(w, h, scale, 2)
+        job.route = "latent" if fam == "h3" and steppe_latent(take) else "vae"
+    except UpscaleError as e:
+        job.action, job.why = "error", str(e)
+        return job
+    up = T.upscale_of(take)
+    if up and up["fresh"] and not redo:
+        job.action, job.why = "skip", "already upscaled"
+    return job
+
+
+def steppe_latent(take: T.Take) -> bool:
+    """Whether an H3 take kept its latent (what Steppe takes; otherwise its frames, encoded)."""
+    return bool((take.sidecar or {}).get("latent")) and os.path.isfile(take.paths.latent)
+
+
+def steppe_passes(scale: float) -> int:
+    """Steppe's 2x passes a scale takes: one up to 2x, two past it."""
+    return 1 if scale <= 2 else 2
+
+
 def ltx_take_frames(take: T.Take) -> int:
     """How many frames a take has, by its sidecar (0: it doesn't say)."""
     sc = take.sidecar or {}
@@ -1386,7 +1509,7 @@ def deliver_to(job: UpscaleJob, size: tuple | None, fit: str) -> None:
         return
     job.deliver = size
     W, H = size
-    if job.method in ("pixel", "seedvr2"):
+    if job.method in ("pixel", "seedvr2", "steppe"):
         # the step's input: the take, or the upscale it runs on
         src = job.previous or job.take.sidecar or {}
         w, h = int(src.get("width") or 0), int(src.get("height") or 0)
@@ -1862,6 +1985,56 @@ def seedvr2_chain(g: dict, images: list, model: str, width: int, height: int, se
     return [p + "finish", 0]
 
 
+def steppe_graph(up: UpscaleJob) -> dict:
+    """Steppe 2.0 (docs/STEPPE_UPSCALE.md): the take's latent (an H3 take's kept one, its
+    video part; else its frames through its model's video VAE) 2x a pass by Steppe's
+    upscaler (no sampler, the pack's defaults), decoded in tiles, fitted to the size, then
+    finished against the take's frames as after SeedVR2, saved with its audio copied on."""
+    take, root = up.take, up.root
+    fam = steppe_family(up.target) or "h3"
+    vae = (STEPPE_VIDEO[fam].get("vae") or up.video_vae
+           or TG.wanted_files(up.target, "final").get("video_vae") or "")
+    seed = int((take.sidecar or {}).get("seed") or 0) % (1 << 50)
+    g = {
+        "up_video": {"class_type": "H3LoadTakeVideo", "inputs": {
+            "project_root": root, "audio_file": "", "video_file": rel(root, take.paths.mp4)}},
+        "up_vae": {"class_type": "VAELoader", "inputs": {"vae_name": vae}},
+        "up_model": {"class_type": "SteppeLoadUpscaler", "inputs": {
+            "model_name": up.steppe_model, "dtype": "auto", "compile": False,
+            **({"h3_tiling": "auto"} if fam == "h3" else {})}},
+    }
+    if up.route == "latent":
+        g["up_source"] = {"class_type": "H3LoadTakeLatent", "inputs": {
+            "project_root": root, "latent_file": rel(root, take.paths.latent)}}
+        g["up_split"] = {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": ["up_source", 0]}}
+        last = ["up_split", 0]
+    else:
+        g["up_enc"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["up_video", 0], "vae": ["up_vae", 0]}}
+        last = ["up_enc", 0]
+    for i in range(steppe_passes(up.scale)):
+        g[f"up_steppe{i}"] = {"class_type": "SteppeUpscaleLatent", "inputs": {
+            "upscaler": ["up_model", 0], "latent": last, "spatial": True, "temporal": False,
+            "hff": -1.0, "guidance": 1.0, "steps": 0, "seed": seed + i}}
+        last = [f"up_steppe{i}", 0]
+    g.update({
+        "up_dec": {"class_type": "VAEDecodeTiled", "inputs": {
+            "samples": last, "vae": ["up_vae", 0], "tile_size": 512, "overlap": 64,
+            "temporal_size": 64, "temporal_overlap": 8}},
+        "up_fit": {"class_type": "ImageScale", "inputs": {
+            "image": ["up_dec", 0], "upscale_method": "lanczos", "width": up.width,
+            "height": up.height, "crop": "disabled"}},
+        "up_finish": {"class_type": "SeriesmithFinishUpscale", "inputs": {
+            "images": ["up_fit", 0], "source": ["up_video", 0], "chunk": 8, **up.finish_inputs()}},
+        "up_save": {"class_type": "H3SaveUpscale", "inputs": {
+            "images": ["up_finish", 0], "project_root": root,
+            "source_mp4": rel(root, take.paths.mp4), "out_mp4": rel(root, take.paths.up_mp4),
+            "fps": float((take.sidecar or {}).get("fps") or 24),
+            "sidecar": rel(root, take.paths.up_sidecar), "encoder": up.encoder,
+            **up.save_inputs()}},
+    })
+    return g
+
+
 def ltx_graph(up: UpscaleJob) -> dict:
     """The LTX-2.5 detail pass (docs/LTX_UPSCALE.md): ComfyUI-LTXVideo's
     LTX-2.5_V2V_TiledFusion_Upscale.json flattened, with the take's frames held to
@@ -1991,6 +2164,14 @@ def not_ready(jobs: list[UpscaleJob], object_info: dict | None) -> list[str]:
         r = seedvr2_readiness(object_info, want)
         if r["status"] == "not_ready":
             out += [f"SeedVR2: {m}" for m in r["missing"]]
+    if any(j.method == "steppe" for j in jobs):
+        r = steppe_readiness(object_info)
+        out += [f"Steppe: {m}" for m in r["missing"]]
+        vaes = J.choices_in(object_info, "VAELoader", "vae_name") if object_info else None
+        wan = STEPPE_VIDEO["wan"]["vae"]
+        if vaes is not None and wan not in vaes and any(
+                j.method == "steppe" and steppe_family(j.target) == "wan" for j in jobs):
+            out.append(f"Steppe: {wan} in models/vae/")
     lj = [j for j in jobs if j.method == "ltx"]
     for want in sorted({j.ltx_lora for j in lj}):
         r = ltx_readiness(object_info, want)
@@ -2017,6 +2198,8 @@ def graph_of(up: UpscaleJob, bases: dict, comfy_url: str) -> dict:
         return seedvr2_graph(up)
     if up.method == "ltx":
         return ltx_graph(up)
+    if up.method == "steppe":
+        return steppe_graph(up)
     if up.target.id not in bases:
         bases[up.target.id] = J.target_workflow(up.target, None, comfy_url)[0]
     return upscale_graph(bases[up.target.id], up)
@@ -2037,6 +2220,9 @@ def describe(up: UpscaleJob) -> str:
 
 
 def _describe(up: UpscaleJob) -> str:
+    if up.method == "steppe":
+        return (f"Steppe ({up.steppe_model}, from its {'latent' if up.route == 'latent' else 'frames'}), "
+                f"{up.scale:g}x -> {up.width}x{up.height}")
     if up.method == "ltx":
         return f"LTX-2.5 detail pass ({up.ltx_lora}), {up.scale:g}x -> {up.width}x{up.height}"
     if up.method == "seedvr2":
@@ -2085,6 +2271,8 @@ def settings_of(up: UpscaleJob) -> dict:
         d["seedvr2_model"] = up.seedvr2_model
     if up.method == "ltx":
         d["ltx_lora"] = up.ltx_lora
+    if up.method == "steppe":
+        d["steppe_model"] = up.steppe_model
     if up.then_model:
         d["then"] = {"method": up.then_method, "model": up.then_model, "scale": up.then_scale}
         model = model or up.then_method == "pixel"
@@ -2184,6 +2372,15 @@ def _queued_record(up: UpscaleJob) -> dict:
                 "tiles": [t["tile_width"], t["tile_height"]], "window": t["window"],
                 "encoder_asked": up.encoder, "finish": up.finish_record(),
                 **deliver_record(up),
+                "width": up.out_size[0], "height": up.out_size[1], **T.source_stamp(up.take.paths.mp4)}
+    if up.method == "steppe":
+        return {"shot": up.shot, "take": up.take.take, "status": "queued", "queued": T.now(),
+                "comfy_prompt_id": None, "target": up.target.id, "route": up.route,
+                "method": "steppe", "mode": "steppe", "scale": up.scale, "start_step": None,
+                "steps": None, "seed": (up.take.sidecar or {}).get("seed"),
+                "upscaler": up.steppe_model, "steppe_model": up.steppe_model,
+                "passes": steppe_passes(up.scale), "encoder_asked": up.encoder,
+                "finish": up.finish_record(), **deliver_record(up),
                 "width": up.out_size[0], "height": up.out_size[1], **T.source_stamp(up.take.paths.mp4)}
     if up.method == "seedvr2":
         return {"shot": up.shot, "take": up.take.take, "status": "queued", "queued": T.now(),
@@ -2317,14 +2514,17 @@ def main(argv=None) -> int:
                          "performance; 6 or 5 of 8 add detail and change more)")
     ap.add_argument("--method", choices=METHODS,
                     help="latent (re-sample; the default where the target has one), pixel "
-                         "(an upscale model over the frames; any target), seedvr2 or ltx "
-                         "(the LTX-2.5 detail pass; any target)")
+                         "(an upscale model over the frames; any target), seedvr2, ltx "
+                         "(the LTX-2.5 detail pass; any target) or steppe (Steppe 2.0; H3 "
+                         "and Wan 2.2 14B takes)")
     ap.add_argument("--ltx-lora", help="the LTX detail pass's IC-LoRA: refine (Refine Details, "
                                        "the default) or restore, or a LoRA file name")
     ap.add_argument("--pixel-model", help=f"the pixel method's model (default {DEFAULT_PIXEL_MODEL}), "
                                           f"or {VSR} for NVIDIA RTX Video Super Resolution "
                                           f"({VSR}:HIGHBITRATE_ULTRA, say, for another level)")
     ap.add_argument("--seedvr2-model", help="the SeedVR2 method's model: 7b (default) or 3b, or a file name")
+    ap.add_argument("--steppe-model", help="the Steppe method's upscaler: fast (default) or base, "
+                                           "or a file name")
     ap.add_argument("--encoder", choices=ENCODERS, default="auto",
                     help="auto: H.264, on the GPU (NVENC) up to 4096 wide, x264 past it; "
                          "nvenc forces the GPU (HEVC past 4096); x264 the CPU")
@@ -2432,7 +2632,7 @@ def main(argv=None) -> int:
                               precision=args.precision, frequency_split=args.frequency_split,
                               keep_soft=args.keep_soft, grain=args.grain,
                               seedvr2_model=args.seedvr2_model, ltx_lora=args.ltx_lora,
-                              deliver=args.deliver, fit=args.fit,
+                              steppe_model=args.steppe_model, deliver=args.deliver, fit=args.fit,
                               quality=args.quality, upscaler=args.upscaler, windowing=args.windowing)
         mark = {"upscale": "..", "skip": "= ", "error": "!!"}[up.action]
         what = describe(up) if up.action == "upscale" else up.why
