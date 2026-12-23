@@ -1,5 +1,19 @@
 # Steppe as an upscale method
 
+**Dropped 2026-12-23.** The user doesn't want a node that calls out every time it runs. Steppe's
+loader node does: on every model load it calls `catalog.report_updates()`, which fetches the
+repository's `config.json` from Hugging Face (`hf_hub_download(..., etag_timeout=5)`), even when
+the model is already on disk. Its download of a missing model on first use would have been fine.
+
+Both commits were reverted:
+- 8019a942: the take's `method: "steppe"`;
+- 32bbce34: Steppe as a crop's upscale, beside Kandinsky ImageSR.
+
+The pack is in ComfyUI's `custom_nodes\.disabled`. Nothing had used Steppe but the one live test
+below, and the comparison had already ruled it out as a default.
+
+What follows is the record as it stood.
+
 Steppe 2.0 (TensorForger's ComfyUI-Steppe, v2.0.0) as a take's upscale: `method: "steppe"`.
 Its video upscalers enlarge a latent 2x without a sampler, and the result is decoded by the
 model's own VAE. Started 2026-12-21, after the comparison below; the user wanted it as an

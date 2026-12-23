@@ -926,7 +926,7 @@ class Runner:
     def enqueue_crop_upscale(self, ep: str, cid: str, backend_name: str = "local",
                              model: str | None = None, creativity: float = 0) -> str:
         """Crop `cid`'s picture upscaled (plates.py): its part of the master's plate through
-        Kandinsky ImageSR on the backend's ComfyUI (or Steppe's, or the upscale model `model` names), at the
+        Kandinsky ImageSR on the backend's ComfyUI (or the upscale model `model` names), at the
         plate's size, written as the crop's picture with its record. `seriesmith.ref` is sent as it's queued and as it
         ends. Returns the queue's job id; ValueError when `cid` isn't a crop or its master has
         no plate."""
@@ -949,7 +949,7 @@ class Runner:
             try:
                 now = PL.crop_of(ep, cid)
                 m = PL.pick(backend, model)
-                part = PL.stage_part(now, PL.part_side(m))
+                part = PL.stage_part(now)
                 run = backend.submit(PL.job_graph(part, m, now, creativity))
                 self.started(qjob, run, backend, report)
                 status = run.watch(on_progress=progress_to(report))

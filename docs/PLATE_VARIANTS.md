@@ -61,8 +61,7 @@ shots plays in one part of a wide plate, that part becomes a crop, and those sho
   tab, `POST /seriesmith/refs/upscale-crop`): the crop's part of the master's plate, cut and not
   enlarged, through Kandinsky ImageSR 2.0 on this machine's ComfyUI, at the
   plate's size, at creativity 0 unless its row (or the request's `creativity`) says more, up to 8
-  (Features, Upscaling: 7.9 GB and FLUX.1's VAE; ComfyUI newer than 0.49.0); or through Steppe
-  2x or 4x, picked in the same list (`model`, below). Without
+  (Features, Upscaling: 7.9 GB and FLUX.1's VAE; ComfyUI newer than 0.49.0). Without
   it the crop stays stretched and the job says what to install; an upscale model runs only when
   the request names it (`model`). The record says which model
   (`upscaled`) and its `creativity`. The master is never touched. When the master's plate changes the crop is
@@ -88,18 +87,6 @@ shots plays in one part of a wide plate, that part becomes a crop, and those sho
   to be the crop's doing.
   Creativity became a choice the same day. On a 1344x768 clay bedroom (The Green Stuff, 2.2x) 4
   and 8 drew crisper wood grain and canvas weave than 0, and 8 redrew the light switch's markings.
-  **Steppe 2.0** (TensorForger's ComfyUI-Steppe, AyVAE-2D upscalers, MIT) became the other choice
-  the same day, by its file's name in `model`: Steppe 2x is the base model once (hff 0.78,
-  guidance 1.1), Steppe 4x the one-step model twice (0.88/1.2, then 0.73/1.1) and shrunk, both
-  with the High decoder, as the pack's example workflows set them. AyVAE-2D works in sides of 8:
-  the part is padded with its edge pixels, the padding cut off after. Compared on the same four
-  crops at 2688x1536: 4–10 s each; closer to the stretch's colour and cleaner on plain glass than
-  Kandinsky at 0 (whose glass took faint speckle), softer or grainier on hay, grass and wicker;
-  the user called 2x and 4x "pretty solid", Kandinsky the sharpest. Its loaders list their models
-  whether downloaded or not, and fetch a missing one (and on loading, its config) from Hugging
-  Face: the Features window downloads them first. Steppe-H3-Video as a take's upscale (one
-  What's Your 20? take, against H3's own latent upscale): faster (16–20 s against 40 s), but it
-  redrew earrings, a ring, pearls and teeth; not added.
 - A crop of a crop isn't one: `of` names a location with a plate of its own that isn't a crop.
 
 ## Checklist

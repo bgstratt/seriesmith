@@ -12,11 +12,6 @@ describe("upscaleSize (Phase 13, the Upscale dialog)", () => {
     expect(upscaleSize(take(448, 256), "pixel", 5, null).ok).toBe(false);
     expect(upscaleSize(take(448, 256), "pixel", 1, null).ok).toBe(false);
   });
-  it("Steppe: any scale on even sides (its 2x passes fitted to the size)", () => {
-    expect(upscaleSize(take(768, 1344), "steppe", 2, null)).toEqual({ ok: true, w: 1536, h: 2688 });
-    expect(upscaleSize(take(768, 1344), "steppe", 1.5, null)).toEqual({ ok: true, w: 1152, h: 2016 });
-    expect(upscaleSize(take(768, 1344), "steppe", 5, null).ok).toBe(false);
-  });
   it("the LTX detail pass: any scale, the sides up onto its 32 grid", () => {
     expect(upscaleSize(take(1344, 768), "ltx", 2, null)).toEqual({ ok: true, w: 2688, h: 1536 });
     expect(upscaleSize(take(1000, 562), "ltx", 2, null)).toEqual({ ok: true, w: 2016, h: 1152 });

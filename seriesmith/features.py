@@ -75,10 +75,6 @@ PACKS: dict[str, dict] = {
     "Comfyui_Minimax_h3_latent_Upscaler": {
         "repo": "https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler",
         "classes": ["MinimaxH3LatentUpscaler3D"]},
-    "ComfyUI-Steppe": {
-        "repo": "https://github.com/TensorForger/ComfyUI-Steppe",
-        "classes": ["SteppeLoadAyVAE", "SteppeAyVAEEncode", "SteppeLoadUpscaler",
-                    "SteppeUpscaleLatent", "SteppeAyVAEDecode"]},
     "comfyui-obvpm-timeline": {
         "repo": "https://github.com/chanon/comfyui-obvpm-timeline",
         "classes": ["H3ContextWindows"]},
@@ -696,23 +692,6 @@ def catalog() -> list[Feature]:
                 [Item("model", PL.KANDINSKY, folder="diffusion_models", url=PL.KANDINSKY_URL,
                       sha256=PL.KANDINSKY_SHA256),
                  Item("model", PL.KANDINSKY_VAE, folder="vae", url=PL.KANDINSKY_VAE_URL)]),
-        Feature("upscale.crops_steppe", "upscale", "Steppe 2.0 (crops)",
-                "Another choice for Upscale on a crop in the Refs tab: Steppe 2x (its base model) "
-                "or Steppe 4x (its one-step model twice, then shrunk to the plate's size). "
-                "Pictures only. TensorForger's ComfyUI-Steppe and its AyVAE-2D files; MIT licence.",
-                [_pack("ComfyUI-Steppe")]
-                + [Item("model", n, folder="latent_upscale_models", url=PL.steppe_url(n),
-                        sha256=v["sha256"]) for n, v in PL.STEPPE.items()]
-                + [Item("model", PL.STEPPE_VAE, folder="vae", url=PL.steppe_url(PL.STEPPE_VAE),
-                        sha256=PL.STEPPE_VAE_SHA256)], restart=True),
-        Feature("upscale.steppe_video", "upscale", "Steppe 2.0 (video)",
-                "The Steppe method: an H3 or Wan 2.2 14B take's latent upscaled 2x a pass, then "
-                "decoded, with no sampler. TensorForger's ComfyUI-Steppe and its upscalers: fast and "
-                "base, for H3 (MiniMax H3 Community licence) and for Wan 2.1's VAE (MIT).",
-                [_pack("ComfyUI-Steppe")]
-                + [Item("model", v[c], folder="latent_upscale_models", url=U.steppe_url(k, v[c]),
-                        sha256=v["sha256"][v[c]])
-                   for k, v in U.STEPPE_VIDEO.items() for c in ("fast", "base")], restart=True),
         Feature("upscale.rtx_vsr", "upscale", "RTX Video Super Resolution (pixel)",
                 "NVIDIA RTX cards: fast, no model file. Comfy-Org's RTX nodes and nvidia-vfx "
                 "(needs CUDA PyTorch cu130 or newer).",

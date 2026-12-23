@@ -699,7 +699,7 @@ TOOLS: list[Tool] = [
     Tool("upscale", "QUEUES JOBS (GPU or credits): the final cut's takes upscaled (the "
          "whole cut when shots and takes are left out; fresh ones skipped unless redo). "
          "Common fields below; every other field of POST /seriesmith/upscale passes "
-         "through (then_pixel_model, then_method, seedvr2_model, ltx_lora, steppe_model, detail, encoder, ...). "
+         "through (then_pixel_model, then_method, seedvr2_model, ltx_lora, detail, encoder, ...). "
          "upscale_options says what can run.",
          {"ep": EP, "pass": _s("final when left out", enum=["proxy", "final"]),
           "shots": {"type": "array", "items": SHOT},

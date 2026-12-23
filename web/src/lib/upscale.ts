@@ -12,7 +12,7 @@ import type { UpscaleOptions } from "../types";
 export const SCALES = [1.5, 2, 3, 4];
 
 export type LatentInfo = NonNullable<UpscaleOptions["latent"][string]>;
-export type UpscaleMethod = "latent" | "pixel" | "seedvr2" | "ltx" | "steppe";
+export type UpscaleMethod = "latent" | "pixel" | "seedvr2" | "ltx";
 
 export interface SizeCheck {
   ok: boolean;
@@ -41,8 +41,8 @@ export function upscaleSize(
   // no size on record (an older server): the server judges it
   if (!w || !h) return { ok: true };
   if (!(scale > 1 && scale <= maxScale)) return { ok: false, why: `scale is more than 1, up to ${maxScale}` };
-  // SeedVR2 pads what it needs, and Steppe's result is fitted to the size: any even size
-  if (method === "pixel" || method === "seedvr2" || method === "steppe") return onGrid(w, h, scale, 2);
+  // SeedVR2 pads what it needs: any even size, as the pixel method
+  if (method === "pixel" || method === "seedvr2") return onGrid(w, h, scale, 2);
   if (method === "ltx") return { ok: true, ...ltxGrid(w * scale, h * scale) };
   if (!latent) return { ok: false, why: "its target has no re-sample" };
   if (latent.fixed_scale != null && scale !== latent.fixed_scale) {

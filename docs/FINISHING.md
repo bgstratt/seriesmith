@@ -123,18 +123,6 @@ slow: about 10 s a frame to 4K on an RTX 5090, and a 4.5 s take used 30 GB of it
 a take longer than about 5 s is sampled in 97-frame windows. It needs ComfyUI-LTXVideo from
 2026-11-12 or later and LTX-2.5's files (the Features window's LTX-2.5 detail pass).
 
-**Steppe** is the fifth method, for H3 takes and Wan 2.2 14B takes (`wan22_i2v`, `wan22_vace`):
-Steppe 2.0's video upscaler enlarges the take's latent 2x a pass, with no sampler, and decodes
-it. An H3 take starts from the latent it kept (or, without one, its frames through H3's video
-VAE); a Wan take from its frames through Wan 2.1's VAE. Up to 2x is one pass, more than 2x two,
-and the result is fitted to the size asked for. `seriesmith upscale <ep> --method steppe`
-(the dialog's Steppe); `--steppe-model base` for Steppe's base model instead of its fast one
-(four steps for H3, one for Wan). The take's audio is copied on, and the colour finish runs
-after it as after SeedVR2. It has no prompt and no references, and Wan 2.2's 5B model and LTX
-have no Steppe upscaler. It needs TensorForger's ComfyUI-Steppe and its models (the Features
-window's Steppe 2.0 video, then restart ComfyUI); H3's model is under the MiniMax H3 Community
-licence, Wan's under MIT. For an H3 take of 768×1344, 56 frames, 2x took 16 s on an RTX 5090.
-
 `--scale` is any number above 1, up to 4 (a pixel upscale lands on even sides, an H3
 re-sample on the 32 grid, so 1.5x, 2x, 3x of 1024×576 all work; the LTX targets' is 2x
 only). For 4x with generated detail, re-sample then upscale in one go:
@@ -191,8 +179,7 @@ The series config says how, once, in `upscale.master` (the **recipe**):
   most specific glob, then `"*"`). A take is always upscaled through its own target: an H3
   shot re-samples with H3, an LTX shot with LTX. FastH3 Omni (`fasth3_omni`) re-samples as H3
   does but isn't `minimax_h3_*`: give it its own section, or its shots fall to `"*"`. A section takes `method` (latent, pixel,
-  seedvr2, ltx, steppe), `scale`, `detail`, `upscaler`, `windowing`, `pixel_model`, `seedvr2_model`,
-  `ltx_lora`, `steppe_model` (`fast` or `base`), `then` (an upscale model
+  seedvr2), `scale`, `detail`, `upscaler`, `windowing`, `pixel_model`, `seedvr2_model`, `then` (an upscale model
   file, or `"seedvr2"`, after a re-sample), `then_scale`, and the finish (`keep_soft`,
   `grain`); `finish` sets those for every section. `"scale": "auto"` (a re-sample alone)
   picks, per take, the smallest scale on the target's grid that covers `deliver`: 2x for a

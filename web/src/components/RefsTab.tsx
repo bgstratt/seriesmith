@@ -74,9 +74,9 @@ const NO_FILE = "series.json names no file for this (e.g. a voice-only character
  */
 
 /** A crop's picture upscaled: queued (plates.py); the row updates as the job ends. */
-async function upscaleCrop(ep: string, id: string, how: CropHow): Promise<void> {
+async function upscaleCrop(ep: string, id: string, creativity: number): Promise<void> {
   try {
-    const res = await api().refsUpscaleCrop({ ep, crops: [id], ...how });
+    const res = await api().refsUpscaleCrop({ ep, crops: [id], creativity });
     if (res.queued.length) host().toast("success", `${id}: upscale queued`, "Its picture is replaced when the job ends.");
     else host().toast("warn", `${id} wasn't upscaled`, res.skipped.map((x) => x.why).join("; "));
   } catch (e) {
@@ -84,36 +84,23 @@ async function upscaleCrop(ep: string, id: string, how: CropHow): Promise<void> 
   }
 }
 
-/** What upscales a crop: Kandinsky ImageSR at a creativity, or one of Steppe's (plates.STEPPE). */
-type CropHow = { creativity: number; model?: string };
-const STEPPE: Record<string, string> = {
-  "steppe_ayvae_2d_500M_base.safetensors": "Steppe 2x",
-  "steppe_ayvae_2d_500M_1step.safetensors": "Steppe 4x",
-};
-const howKey = (h: CropHow) => (h.model ? h.model : `k${h.creativity}`);
-const keyHow = (k: string): CropHow => (k in STEPPE ? { creativity: 0, model: k } : { creativity: Number(k.slice(1)) });
-
-/** A crop's Upscale and what it runs on: what its picture was made with, else Kandinsky at 0. */
+/** A crop's Upscale and the creativity it runs at: the one its picture was made at, else 0. */
 function CropUpscale({ ep, r }: { ep: string; r: Ref }) {
-  const [how, setHow] = useState<CropHow>(
-    r.upscaled && r.upscaled in STEPPE ? { creativity: 0, model: r.upscaled } : { creativity: r.creativity ?? 0 });
-  const made = r.upscaled ? (STEPPE[r.upscaled] ?? r.upscaled) + (r.creativity != null ? `, creativity ${r.creativity}` : "") : "";
-  const runsOn = how.model ? STEPPE[how.model] : "Kandinsky ImageSR";
+  const [creativity, setCreativity] = useState(r.creativity ?? 0);
   return (
     <>
       <button className="h3-btn h3-small"
         title={r.upscaled
-          ? `Upscaled with ${made}. Upscale again: queue its part of ${r.of}'s plate through ${runsOn} once more.`
-          : `Stretched from ${r.of}'s plate. Upscale: queue its part of that plate through ${runsOn} (Features, Upscaling) on this machine's ComfyUI, for the detail a stretch can't give. ${r.of} itself isn't touched.`}
-        onClick={(e) => { e.stopPropagation(); void upscaleCrop(ep, r.id.replace(/^location:/, ""), how); }}>
+          ? `Upscaled with ${r.upscaled}${r.creativity != null ? `, creativity ${r.creativity}` : ""}. Upscale again: queue its part of ${r.of}'s plate through Kandinsky ImageSR once more.`
+          : `Stretched from ${r.of}'s plate. Upscale: queue its part of that plate through Kandinsky ImageSR (Features, Upscaling) on this machine's ComfyUI, for the detail a stretch can't give. ${r.of} itself isn't touched.`}
+        onClick={(e) => { e.stopPropagation(); void upscaleCrop(ep, r.id.replace(/^location:/, ""), creativity); }}>
         {r.upscaled ? "Upscale again" : "Upscale"}
       </button>
-      <select className="h3-in h3-small" value={howKey(how)} aria-label="Upscaler"
-        title="What upscales it. Kandinsky's creativity, 0 to 8: how much detail of its own it adds; 0 keeps closest to the plate, higher draws in more that isn't there, and a shot copies what its plate shows. Steppe 2x and 4x: Steppe 2.0 (Features, Upscaling)."
-        onClick={(e) => e.stopPropagation()} onChange={(e) => setHow(keyHow(e.target.value))}>
-        {Array.from(new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, how.model ? 0 : how.creativity])).sort((a, b) => a - b)
-          .map((n) => <option key={n} value={`k${n}`}>Kandinsky, creativity {n}</option>)}
-        {Object.entries(STEPPE).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+      <select className="h3-in h3-small" value={creativity} aria-label="Creativity"
+        title="Creativity, 0 to 8: how much detail of its own the upscale adds. 0 keeps closest to the plate; higher draws in more that isn't there, and a shot copies what its plate shows."
+        onClick={(e) => e.stopPropagation()} onChange={(e) => setCreativity(Number(e.target.value))}>
+        {Array.from(new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, creativity])).sort((a, b) => a - b)
+          .map((n) => <option key={n} value={n}>creativity {n}</option>)}
       </select>
     </>
   );
