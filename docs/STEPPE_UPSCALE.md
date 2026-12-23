@@ -76,6 +76,8 @@ and the clips' sound.
       - faithful to the take: edges a little crisper, nothing redrawn. The shot is mostly
         shallow focus, so there was little to sharpen.
 
-      The pack checked its config on Hugging Face as the job ran (a HEAD request), as noted
-      above.
+      Loading a model, the pack read its repository's `config.json` on Hugging Face (a HEAD
+      request). That is only an update notice (`catalog.report_updates`), and it never
+      downloads anything. A failure is caught, with a 5 s timeout, so offline it costs up to
+      5 s and the job runs.
 - [ ] Run live on a Wan 2.2 14B take
