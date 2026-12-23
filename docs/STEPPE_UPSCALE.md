@@ -69,4 +69,13 @@ and the clips' sound.
       upscale badge
 - [x] Tests: `tests/test_phase13.py::PixelUpscaleTest::test_steppe`, the editor's upscale and
       request tests
-- [ ] Run live on an H3 take and a Wan 2.2 14B take (after a ComfyUI restart loads the pack)
+- [x] Run live on an H3 take (2026-12-23, What's Your 20? arc 1 ep03 sh015 t01, from the editor;
+      torch 2.16, Triton 3.9):
+      - route `latent`, the 4-step model, 2x: 768x1344 to 1536x2688, 39 frames;
+      - 22 s in ComfyUI, the take's audio copied on;
+      - faithful to the take: edges a little crisper, nothing redrawn. The shot is mostly
+        shallow focus, so there was little to sharpen.
+
+      The pack checked its config on Hugging Face as the job ran (a HEAD request), as noted
+      above.
+- [ ] Run live on a Wan 2.2 14B take
