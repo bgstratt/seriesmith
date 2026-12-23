@@ -174,6 +174,26 @@ class PresetTest(unittest.TestCase):
         with self.assertRaises(TG.TargetError):
             t.preset("draft", {"series": {}})
 
+    def test_turbo_off_carries_to_another_target(self):
+        """`lora: none` on the series is the show's choice to render without the turbo, not a
+        file written for the series model: a shot on another model of the family (a one-off
+        `target`, a `target:` line) keeps it; a LoRA file and the steps stay the series
+        model's own (2026-12-22: Ref2VA wides on a Hybrid show rendered on the turbo)."""
+        r2v = TG.load_target(H3)
+        for off in ("none", "off", "-"):
+            with self.subTest(off=off):
+                p = r2v.preset("final", {"series": {"target": "h3_hybrid", "lora": off, "steps": 20}})
+                self.assertEqual((p.lora, p.steps), (off, 8))       # turbo-off renders the base's 20
+        p = r2v.preset("final", {"series": {"target": "h3_hybrid", "lora": "other.safetensors"}})
+        self.assertEqual(p.lora, r2v.presets["final"].lora)
+        p = r2v.preset("proxy", {"series": {"target": "h3_hybrid"}, "proxy": {"lora": "none"}})
+        self.assertEqual(p.lora, "none")
+        # where `none` means something else (LTX MSR: no reference sheet) it stays behind
+        msr = TG.load_target("ltx2_msr")
+        p = msr.preset("final", {"series": {"target": "h3_hybrid", "lora": "none"}})
+        self.assertEqual(p.lora, msr.presets["final"].lora)
+        self.assertNotEqual(p.lora, "none")
+
     def test_reference_size_is_the_shows_to_set(self):
         t = TG.load_target(H3)
         size = lambda pass_, cfg: t.preset(pass_, cfg).extra["ref_image_size"]

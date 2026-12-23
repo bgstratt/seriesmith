@@ -1085,9 +1085,17 @@ class Target:
         if (s.get("target") or machine_default("video")) != self.id and self.kind == "video":
             # Not the series target (a shot or profile picked this one): the
             # pass block's model / LoRA / steps were written for another model,
-            # so only its picture size carries over (made legal by fit_size).
-            s = {k: v for k, v in s.items() if k in ("width", "height")}
-            block = {k: v for k, v in block.items() if k in ("width", "height")}
+            # so only its picture size carries over (made legal by fit_size). A `lora`
+            # naming no file (none / off / -) on a model whose own LoRA for the pass is a
+            # turbo is the show's choice to render without the turbo, not another model's
+            # file: it carries over too, and the turbo-off render takes this model's base
+            # preset (its steps and sampler). Where the pass's LoRA is something else (LTX
+            # MSR's reference sheet) it doesn't: no turbo was what the show turned off.
+            turbo = any(lora_spec(self, n, True)["tier"] == "accelerator"
+                        for n in _lora_names(base.lora))
+            keep = lambda b: {k: v for k, v in b.items() if k in ("width", "height") or (
+                turbo and k == "lora" and isinstance(v, str) and not _lora_names(v))}
+            s, block = keep(s), keep(block)
         # evaluated in this order so a bad value is reported as it always was
         width, height = int(block.get("width", base.width)), int(block.get("height", base.height))
         steps = int(block.get("steps", base.steps))
