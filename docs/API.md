@@ -2963,7 +2963,9 @@ URL is only given when it comes from a trustworthy record: a ComfyUI template's 
 
 ### `GET /seriesmith/targets?ready=1`
 Each target gains `readiness` (cached briefly; computed off the event loop from
-`/object_info` and the model folders):
+`/object_info/<class>` for each node class it looks up, and the model folders; never the
+whole `/object_info`, which runs every node pack's INPUT_TYPES and holds up ComfyUI's
+other answers while it does):
 ```json
 {"status": "ready" | "degraded" | "not_ready" | "unknown",
  "missing": [{"param": "loras", "tier": "accelerator", "want": "…safetensors",

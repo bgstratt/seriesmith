@@ -901,6 +901,11 @@ class Comfy:
         """/object_info: every node class the running ComfyUI knows."""
         return self._json("/object_info", timeout=120)
 
+    def node_info(self, ctype: str) -> dict:
+        """/object_info/<ctype>: {ctype: its info}, or {} when ComfyUI hasn't that class."""
+        from urllib.parse import quote
+        return self._json(f"/object_info/{quote(ctype, safe='')}", timeout=30) or {}
+
     def delete_queued(self, pids) -> None:
         """Drop pending prompts from the queue (a running one is not affected)."""
         self._json("/queue", {"delete": list(pids)}, timeout=10)
@@ -926,6 +931,78 @@ class Comfy:
             self._json("/interrupt", {"prompt_id": prompt_id} if prompt_id else {})
         except Exception:
             pass
+
+
+class ComfyAskFailed(RuntimeError):
+    """NodeInfo couldn't ask ComfyUI about a node class (it stopped answering)."""
+
+
+class NodeInfo(dict):
+    """/object_info as a mapping that asks ComfyUI for a node class the first time it's
+    looked up (`fetch(ctype)`: /object_info/<ctype>'s answer), never for the whole list.
+    The whole list is one request that runs every node's INPUT_TYPES in ComfyUI's own
+    loop: with a node pack that walks the output folder for its menu it took 17 s, and
+    ComfyUI answered no other node question meanwhile. For what looks classes up by
+    name (readiness); something that walks every class gets the whole list (`full()`)."""
+
+    def __init__(self, fetch, full, known: dict | None = None):
+        super().__init__()
+        self._fetch, self._full, self._asked, self._whole = fetch, full, set(), False
+        for ctype, answer in (known or {}).items():     # {ctype: fetch(ctype)} already asked
+            self._asked.add(ctype)
+            if (answer or {}).get(ctype) is not None:
+                dict.__setitem__(self, ctype, answer[ctype])
+
+    def _ask(self, ctype) -> None:
+        if self._whole or ctype in self._asked or not isinstance(ctype, str):
+            return
+        try:
+            got = (self._fetch(ctype) or {}).get(ctype)
+        except Exception as e:                            # noqa: BLE001  said as one kind
+            raise ComfyAskFailed(f"/object_info/{ctype}: {e}") from e
+        self._asked.add(ctype)
+        if got is not None:
+            dict.__setitem__(self, ctype, got)
+
+    def _all(self) -> None:
+        if not self._whole:
+            dict.update(self, self._full())
+            self._whole = True
+
+    def __contains__(self, ctype) -> bool:
+        self._ask(ctype)
+        return dict.__contains__(self, ctype)
+
+    def __getitem__(self, ctype):
+        self._ask(ctype)
+        return dict.__getitem__(self, ctype)
+
+    def get(self, ctype, default=None):
+        self._ask(ctype)
+        return dict.get(self, ctype, default)
+
+    def __iter__(self):
+        self._all()
+        return dict.__iter__(self)
+
+    def __len__(self) -> int:
+        self._all()
+        return dict.__len__(self)
+
+    def __bool__(self) -> bool:
+        return True
+
+    def keys(self):
+        self._all()
+        return dict.keys(self)
+
+    def values(self):
+        self._all()
+        return dict.values(self)
+
+    def items(self):
+        self._all()
+        return dict.items(self)
 
 
 def choices_in(object_info: dict, ctype: str, field_name: str,

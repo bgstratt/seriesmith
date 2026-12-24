@@ -98,6 +98,30 @@ class PathsTest(unittest.TestCase):
         self.assertEqual(P.safe_id("", "shot"), "shot")
         self.assertEqual(P.safe_id(""), "")
 
+    def test_one_resolve_resolves_each_path_once(self):
+        from unittest import mock
+        calls = []
+        real = os.path.realpath
+
+        def counted(p, *a, **kw):
+            calls.append(p)
+            return real(p, *a, **kw)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(os.path, "realpath", counted):
+            f = os.path.join(d, "a.png")
+            P.real(f), P.real(f)
+            self.assertEqual(len(calls), 2)                      # outside it: every time
+            calls.clear()
+            with P.one_resolve():
+                a = P.real(f)
+                self.assertEqual(P.real(f), a)
+                P.real(f, iter([d]))                             # a generator's roots are kept whole
+                with P.one_resolve():                            # nested: the same memo
+                    P.real(f)
+            self.assertEqual(len(calls), 2)
+            calls.clear()
+            P.real(f)
+            self.assertEqual(len(calls), 1)                      # forgotten after it
+
 
 class SharedSeriesConfigCommandTest(unittest.TestCase):
     """`seriesmith build <episode>` and `--each` with the series config in the

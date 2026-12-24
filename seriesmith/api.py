@@ -5932,18 +5932,36 @@ def _make_readiness(ctx: Context, fresh: bool = False, locked: bool = False) -> 
             return _make_readiness(ctx, fresh, locked=True)
     gen = _GEN[0]
     try:
-        info, error = comfy_object_info(ctx, fresh=fresh), ""
+        info, error = readiness_info(ctx, fresh), ""
     except Exception as e:
         info, error = None, f"ComfyUI didn't answer /object_info: {e}"
-    rd = E.readiness(TG.list_targets(), info, ctx.model_resolve, ctx.model_cache,
-                     error=error, graph_of=E.graph_lookup(target_graphs(ctx, refresh=fresh)),
-                     hub_has=_hub_check(ctx) if info is not None else None)
+    try:
+        rd = E.readiness(TG.list_targets(), info, ctx.model_resolve, ctx.model_cache,
+                         error=error, graph_of=E.graph_lookup(target_graphs(ctx, refresh=fresh)),
+                         hub_has=_hub_check(ctx) if info is not None else None)
+    except J.ComfyAskFailed as e:                         # stopped answering part way
+        info = None
+        rd = E.readiness(TG.list_targets(), None, error=f"ComfyUI didn't answer /object_info: {e}")
     # an unanswered ComfyUI isn't worth remembering, nor one from before an install
     if info is not None and gen == _GEN[0]:
         _READY[ctx.comfy_url] = (time.monotonic(), rd)
         if DETECT_DEFAULTS:
             remember_defaults(rd)
     return rd
+
+
+def readiness_info(ctx: Context, fresh: bool = False):
+    """What readiness judges against: for a ComfyUI of its own client, a J.NodeInfo that
+    asks for each node class readiness looks up (a millisecond each), after one ask that
+    shows it answers; never the whole /object_info, which runs every node pack's
+    INPUT_TYPES and held up ComfyUI's other answers (17 s with a pack walking the output
+    folder, the Refs tab and the episode waiting on it). A fake client given in (the
+    tests) answers comfy_object_info as before."""
+    if ctx._comfy is not None and not isinstance(ctx._comfy, J.Comfy):
+        return comfy_object_info(ctx, fresh=fresh)
+    comfy = ctx.comfy
+    known = {"KSampler": comfy.node_info("KSampler")}     # raises when ComfyUI doesn't answer
+    return J.NodeInfo(comfy.node_info, comfy.object_info, known)
 
 
 def _hub_check(ctx: Context):
