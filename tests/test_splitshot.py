@@ -110,6 +110,13 @@ class BoardSplitTest(unittest.TestCase):
         self.assertIn("dur: 3\n", right)
         self.assertIn("dur: 2\n", doc["blocks"][1]["lines"])
 
+    def test_the_new_id_is_as_wide_as_the_script_s(self):
+        # a script numbered sh0180, sh0190 gets sh0185, not sh185
+        doc = BD.read("## sh0180\ndur: 5\nA.\n\n## sh0190\ndur: 2\nB.\n")
+        self.assertEqual(BD.split_shot(doc, BD.shot_block(doc, "sh0180"), 3, 5), "sh0185")
+        doc = BD.read("## sh010\ndur: 5\nA.\n\n## sh020\ndur: 2\nB.\n")
+        self.assertEqual(BD.split_shot(doc, BD.shot_block(doc, "sh010"), 3, 5), "sh015")
+
     def test_refusals(self):
         doc = BD.read(SCRIPT)
         with self.assertRaises(BD.BoardError):
