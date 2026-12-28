@@ -293,7 +293,11 @@ def continuity_rows(plan: Plan, recipe: dict, shots: dict, mode: str | None,
             remake(src, f"made again so {r.shot} can start from its last frame")
         if r.status in ("ok", "kept") and not U.kept(r.take):
             rec = T.upscale_of(r.take) or {}
-            if not (rec.get("recipe") or {}).get("first_from"):
+            # only a re-sample starts from a frame (set_continuity): a pixel
+            # upscale works on the take's own frames and never has one, so
+            # asking it for one made it again on every pass
+            if (rec.get("mode", U.RESAMPLE) == U.RESAMPLE
+                    and not (rec.get("recipe") or {}).get("first_from")):
                 remake(r, f"made again from {src_take.shot}'s upscaled last frame "
                           f"(it started from the low-res one)")
 
