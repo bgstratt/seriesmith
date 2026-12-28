@@ -44,6 +44,12 @@ def _crop(master: str, where: str, zoom: float) -> bytes:
 def make_crops(ep: str, only: list[str] | None = None) -> list[dict]:
     """Each crop's plate, made when it's missing or out of date (see the module). Never raises
     for one crop: its entry says why."""
+    from seriesmith.core import paths as P
+    with P.one_resolve():                     # the show folder's links resolved once, not per crop
+        return _make_crops(ep, only)
+
+
+def _make_crops(ep: str, only: list[str] | None) -> list[dict]:
     from seriesmith import refs as R
     s = R.load_series(ep)
     locs = s.series_cfg.get("locations") or {}
@@ -63,10 +69,10 @@ def make_crops(ep: str, only: list[str] | None = None) -> list[dict]:
             out.append(dict(item, status="waiting", why=f"'{e['of']}' has no plate yet"))
             continue
         want = {"of": e["of"], "crop": e["crop"], "zoom": float(e.get("zoom") or ZOOM),
-                "master_sha1": F.file_digest(src)}
+                "master_sha1": F.file_digest_kept(src)}
         rec = F.read_json_or(record_path(path), None, want=dict)
         if os.path.isfile(path):
-            if rec is None or rec.get("sha1") != F.file_digest(path):
+            if rec is None or rec.get("sha1") != F.file_digest_kept(path):
                 out.append(dict(item, status="yours"))      # not the picture made here: kept
                 continue
             if all(rec.get(k) == v for k, v in want.items()):
@@ -78,7 +84,7 @@ def make_crops(ep: str, only: list[str] | None = None) -> list[dict]:
             out.append(dict(item, status="waiting", why=f"the master's plate can't be read: {err}"))
             continue
         F.write_bytes(path, data)
-        F.write_json(record_path(path), dict(want, sha1=F.file_digest(path)))
+        F.write_json(record_path(path), dict(want, sha1=F.file_digest_kept(path)))
         out.append(dict(item, status="made"))
     return out
 
@@ -160,7 +166,7 @@ def crop_of(ep: str, cid: str) -> dict:
         size = im.size
     return {"id": cid, "path": R.ref_file(s.ep, e["plate"]), "master": src, "size": size,
             "want": {"of": e["of"], "crop": e["crop"], "zoom": float(e.get("zoom") or ZOOM),
-                     "master_sha1": F.file_digest(src)}}
+                     "master_sha1": F.file_digest_kept(src)}}
 
 
 def stage_part(c: dict) -> str:
@@ -263,7 +269,7 @@ def collect_upscale(ep: str, c: dict, model: str, run, status: str,
         raise RuntimeError("the crop changed while it was upscaled (its master's plate, part or "
                            "zoom): upscale it again")
     rec = F.read_json_or(record_path(c["path"]), None, want=dict)
-    if os.path.isfile(c["path"]) and (rec is None or rec.get("sha1") != F.file_digest(c["path"])):
+    if os.path.isfile(c["path"]) and (rec is None or rec.get("sha1") != F.file_digest_kept(c["path"])):
         raise RuntimeError("the crop's picture is one of yours now: kept, not replaced")
     fd, raw = tempfile.mkstemp(suffix=os.path.splitext(outs[0].name)[1] or ".png")
     os.close(fd)
@@ -279,7 +285,7 @@ def collect_upscale(ep: str, c: dict, model: str, run, status: str,
     finally:
         os.remove(raw)
     F.write_bytes(c["path"], buf.getvalue())
-    F.write_json(record_path(c["path"]), dict(c["want"], sha1=F.file_digest(c["path"]),
+    F.write_json(record_path(c["path"]), dict(c["want"], sha1=F.file_digest_kept(c["path"]),
                                               upscaled=model,
                                               **({"creativity": creativity} if model == KANDINSKY else {})))
     return c["path"]

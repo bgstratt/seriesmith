@@ -145,6 +145,16 @@ class FileioTest(unittest.TestCase):
         self.assertEqual(F.file_digest(self.p("v.bin"), "sha256"),
                          hashlib.sha256(data).hexdigest())
 
+    def test_digest_kept_reads_once_until_the_file_changes(self):
+        path = self.p("plate.png")
+        F.write_bytes(path, b"one")
+        self.assertEqual(F.file_digest_kept(path), hashlib.sha1(b"one").hexdigest())
+        with mock.patch.object(F, "file_digest", side_effect=AssertionError("read again")):
+            self.assertEqual(F.file_digest_kept(path), hashlib.sha1(b"one").hexdigest())
+        F.write_bytes(path, b"two")                              # same size, written again
+        self.assertEqual(F.file_digest_kept(path), hashlib.sha1(b"two").hexdigest())
+        self.assertEqual(F.file_digest_kept(path, "sha256"), hashlib.sha256(b"two").hexdigest())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

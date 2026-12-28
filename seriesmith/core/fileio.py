@@ -13,6 +13,7 @@ only: the build uses it.
     read_json_kept(path)             parsed once while the file is unchanged (shared)
     read_json_copy(path, default)    a private copy of that, to change and save
     file_digest(path, algo)          a file's hash, read in chunks
+    file_digest_kept(path, algo)     the same, read again only when the file changes
 """
 from __future__ import annotations
 
@@ -220,3 +221,29 @@ def file_digest(path: str, algo: str = "sha1") -> str:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+# path -> ((algo, size, mtime_ns, inode), digest): a show's 1,655 crop plates and their
+# masters were hashed in full on every render request (20 s); a file written again, or
+# replaced by another (os.replace gives it another inode), is hashed afresh
+_DIGESTS: dict = {}
+_DIGESTS_LOCK = threading.Lock()
+_DIGESTS_MAX = 50_000
+
+
+def file_digest_kept(path: str, algo: str = "sha1") -> str:
+    """file_digest(path), kept while the file's size, modified time and file id stay as they
+    were: for files checked over and over that seldom change (a show's plates)."""
+    st = os.stat(path)
+    key = os.path.normcase(os.path.abspath(path))
+    stamp = (algo, st.st_size, st.st_mtime_ns, st.st_ino)
+    with _DIGESTS_LOCK:
+        got = _DIGESTS.get(key)
+    if got is not None and got[0] == stamp:
+        return got[1]
+    digest = file_digest(path, algo)
+    with _DIGESTS_LOCK:
+        if len(_DIGESTS) >= _DIGESTS_MAX:
+            _DIGESTS.clear()
+        _DIGESTS[key] = (stamp, digest)
+    return digest

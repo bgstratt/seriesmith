@@ -2090,8 +2090,10 @@ def continuity_before_render(ep: str, pass_: str, shots) -> dict:
         s = R.load_series(ep)
     except Exception:
         return {"live": {}, "cut": [], "wait": [], "errors": []}
-    # seriesmith's queue cuts a first frame as the render starts (runner.enqueue_render)
-    return R.refresh_continuity(s, pass_, shots, cut_at_start=True)
+    # seriesmith's queue cuts a first frame as the render starts (runner.enqueue_render);
+    # within one load, the series config is parsed once, not once per shot (3.5 s on 525)
+    with TG.one_load():
+        return R.refresh_continuity(s, pass_, shots, cut_at_start=True)
 
 
 @handler
