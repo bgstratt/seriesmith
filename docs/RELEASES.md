@@ -244,3 +244,19 @@ they moved here when PLAN.md was retired (2026-11-11).
       Fibo 2 no longer pick a Qwen3-VL text encoder they can't load, and Fibo 2 no longer
       downloads one. Fish Audio Drama 3 passes the node pack's new pin_experts and
       voice_guidance inputs (#142 to #148).
+- [x] **0.1.28** (2026-12-29, `release-0.1.28`): a held picture can voice its own lines: on
+      a voice model, as an H3 dub track, or as a take per line, laid as it came and fitted
+      inside the hold; it moves with its camera line and renders at your show's size, and a
+      whole-episode render queues the end hold. H3 is a voice model in the Refs tab, MOSS-TTS
+      v1.5 is a new one, and a line's acting note tells the voice model how to say it.
+      Reference pictures are made on a flat white backdrop, each character view at its own
+      shape, and Generate missing also makes the master a crop or an angle comes from. A crop's
+      upscale prefers RealESRGAN x4 or 4x-UltraSharp (now in Features), or runs on Kandinsky
+      ImageSR 2.0 with its creativity your choice. The mix is measured as float, so music and
+      voices that add up past full scale are still held under the ceiling; voice stems for
+      voices-only shots are made on their own, an ambience bed with takes and none picked uses
+      its newest, and the master tells you until you pick one. Master no longer re-upscales a
+      pixel continuity shot. New song model: ACE Music V1 Flash; a one-bar theme renders a
+      one-bar sting whole. The episode list is grouped by show folder, a take's sound can be
+      laid on a lane, and a restart asks again only for what was waiting. The local LTX and
+      Wan models have no maximum render size; the count check runs offline (#152).
