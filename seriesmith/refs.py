@@ -667,12 +667,30 @@ def image_target_for(s: Series, ref: Ref, requested: str | None = None,
         if requested:
             return TG.load_target(requested, kind)
         ov = ref_override(ov_data if ov_data is not None else load_overrides(ref.home), ref.id)
-        if ov.get("target"):
+        # a voice's own video voice model (H3) makes its samples as dub tracks (voice_dub_model):
+        # what a job of the refs workflow would use is still the audio one
+        if ov.get("target") and not (ref.kind == "voice" and TG.voice_kind(ov["target"]) == "video"):
             return TG.load_target(ov["target"], kind)
         d = defaults if defaults is not None else image_defaults(s, ready)
         return TG.load_target(d[key], kind)
     except (TG.TargetError, ValueError) as e:
         raise RefError(str(e)) from None
+
+
+def voice_dub_model(s: Series, ref: Ref, requested: str | None = None,
+                    ov_data: dict | None = None, defaults: dict | None = None) -> str | None:
+    """The video voice model (H3) a voice ref's samples are made on, or None for an audio one:
+    the request's `target`, else the ref's own, else the episode's voice model when it's a video
+    one. On one, a sample is a dub track of one of the character's lines, sound only
+    (api._voice_ref_dub), not a job of the refs workflow."""
+    if ref.kind != "voice":
+        return None
+    for v in (requested, ref_override(ov_data if ov_data is not None else load_overrides(ref.home),
+                                      ref.id).get("target")):
+        if v:
+            return v if TG.voice_kind(v) == "video" else None
+    d = defaults if defaults is not None else image_defaults(s)
+    return d["dub_target"] if d.get("dub_target_source") != "default" else None
 
 
 DEFAULT_FIELDS = (("target", "refs_target", "image"),
@@ -1077,6 +1095,29 @@ def gen_size(ref: Ref, view_size: tuple[int, int] | None = None, target=None,
     if ref.kind == "location":
         return tuple(own("plate_size") or tpl.get("plate_size") or PLATE_SIZE)
     return tuple(own("object_size") or tpl.get("object_size") or OBJECT_SIZE)
+
+
+# A character view's shape (width / height): what it holds, so the figure fills the picture. The
+# show's view_size (or the model's) is a pixel budget: each view has about as many pixels, in its
+# own shape (1024x1024 -> 768x1344, 896x1152, 1024x1024). Square full-length views were
+# two-thirds empty wall, trimmed off at the pick anyway (docs/CHARACTER_VIEWS.md), and the model
+# spent its pixels on it.
+VIEW_ASPECT = {"01_threequarter": 9 / 16, "02_side": 9 / 16, "03_back": 9 / 16,
+               "05_medium": 3 / 4, "04_face": 1.0}
+VIEW_GRID = 64                       # the common image sizes (768x1344): every model's grid divides it
+
+
+def view_shape(view: str | None, w: int, h: int, target=None) -> tuple[int, int]:
+    """(w, h) for one view of a character: about w*h pixels in the view's shape (VIEW_ASPECT),
+    each side on a 64-pixel grid (or the target's, when coarser). Anything else unchanged."""
+    import math
+    aspect = VIEW_ASPECT.get(view or "")
+    if aspect is None:
+        return w, h
+    tpl = (target.spec.get("template") or {}) if target is not None else {}
+    m = max(VIEW_GRID, int(tpl.get("size_multiple") or 0))
+    height = max(m, int(round(math.sqrt(w * h / aspect) / m)) * m)
+    return max(m, int(round(height * aspect / m)) * m), height
 
 
 def scaled_size(target, w: int, h: int) -> tuple[int, int]:
@@ -1511,10 +1552,12 @@ def set_ref_override(data: dict, ref: Ref, view: str | None, fields: dict,
         kind = ref_target_kind(ref)                       # audio for a voice, else image
         if view:
             raise RefError(f"an {kind} target override is per ref, not per view")
-        try:
-            TG.load_target(fields["target"], kind)
-        except TG.TargetError as e:
-            raise RefError(str(e)) from None
+        # a voice's may be a video voice model too: its samples are dub tracks (voice_dub_model)
+        if not (ref.kind == "voice" and TG.voice_kind(fields["target"]) == "video"):
+            try:
+                TG.load_target(fields["target"], kind)
+            except TG.TargetError as e:
+                raise RefError(str(e)) from None
     refs = data.setdefault("refs", {})
     block = refs.setdefault(ref.id, {})
     if "target" in fields and fields["target"] != block.get("target"):
@@ -1803,7 +1846,7 @@ def set_provider_voice(s: Series, subject: str, service: str, voice: dict | None
 
 def pick_take(s: Series, ref: Ref, view: str | None, take: int,
               force: bool = False, panel_height: int | None = None,
-              mksheet: str | None = None) -> PickResult:
+              mksheet: str | None = None, auto: bool = False) -> PickResult:
     """Make `take` the live one: copy it into place (a character's view is
     recorded, and the sheet stitched once all four views are picked) and write
     _picks.json. Raises UnknownRef, NotUsable (unless `force` for a finished
@@ -1833,6 +1876,7 @@ def pick_take(s: Series, ref: Ref, view: str | None, take: int,
     picks = load_picks(ref.home)
     block = picks["refs"].setdefault(ref.id, {})
     block.pop("cleared", None)                          # a pick ends a clear
+    block.pop("auto", None)                             # and a pick of yours ends an auto-pick
     res = PickResult(t)
     if view == SHEET_VIEW:
         # a supplied sheet IS the live file: copied as it is, never stitched.
@@ -1876,9 +1920,17 @@ def pick_take(s: Series, ref: Ref, view: str | None, take: int,
         return res
     _atomic_copy(t.paths.image, ref.file)
     block.update(take=take, sha1=T.file_sha1(ref.file), picked=T.now())
+    if auto:
+        block["auto"] = True                            # nobody chose it: the master says so
     save_picks(ref.home, picks)
     res.live = ref.file
     return res
+
+
+def auto_picked(ref: Ref) -> int | None:
+    """The take an ambience bed is on when nobody chose it (auto_pick), else None."""
+    block = read_picks(ref.home).get("refs", {}).get(ref.id) or {}
+    return block.get("take") if block.get("auto") else None
 
 
 def _pick_new_voice(s: Series, ref: Ref, t: RefTake) -> PickResult:
@@ -1910,12 +1962,23 @@ def auto_pick(s: Series, ref: Ref, mksheet: str | None = None) -> list[PickResul
     pick. A ref whose live file exists is never touched (new candidates wait
     for an explicit pick), and nor is a view already picked. A voice with no live sample
     (none named in the series config, or its file missing) takes its first finished take
-    too, the series config gaining its `voice_sample` (pick_take); an ambience bed is the
-    beds' own (ambience.py). This is what kreagen has always done for a missing file, so
-    the editor and the CLI end up the same."""
+    too, the series config gaining its `voice_sample` (pick_take). An ambience bed with no
+    file takes its NEWEST finished take, marked as picked automatically (`auto` in
+    _picks.json, auto_picked) so assemble and master warn until one is chosen: a bed is
+    shared by every episode set in its place, so it's kept, never "the latest" as a shot's
+    take is. This is what kreagen has always done for a missing file, so the editor and
+    the CLI end up the same."""
     if ref.kind == "voice":
         if ref.path and os.path.isfile(ref.file):
             return []
+    elif ref.kind == "ambience":
+        if not ref.path or os.path.isfile(ref.file):
+            return []
+        picks = read_picks(ref.home)
+        if picked_take(picks, ref.id) is not None or is_cleared(picks, ref.id):
+            return []
+        ok = [t for t in list_takes(ref) if t.status == "ok" and os.path.isfile(t.paths.image)]
+        return [pick_take(s, ref, None, ok[-1].take, auto=True)] if ok else []
     elif ref.is_audio or not ref.path or os.path.isfile(ref.file):
         return []
     out = []
@@ -2558,27 +2621,27 @@ def frame_from_video(s: Series, ref: Ref, view: str | None, video: str, seconds,
 # edit model (from the view the frame went into): the same person, turned.
 VIEW_FROM = {
     "01_threequarter": "Show this same character in a three-quarter view from the front left, "
-                       "the whole figure standing, on a plain light grey background.",
+                       "the whole figure standing, on a plain white background.",
     "02_side": "Show this same character from the left side, in profile, the whole figure "
-               "standing, on a plain light grey background.",
+               "standing, on a plain white background.",
     "03_back": "Show this same character from behind, the whole figure standing, on a plain "
-               "light grey background.",
+               "white background.",
     # "nothing in their hands": Ada's face view, drawn from a cut-out holding
     # a fishing pole, had the pole across it (Second Light, 2026-10-11)
     "04_face": "Show a close-up of this same character's face, looking straight at us, on a "
-               "plain light grey background, nothing in their hands and nothing in front of "
+               "plain white background, nothing in their hands and nothing in front of "
                "their face.",
     MEDIUM_VIEW: "Show this same character from the waist up in a three-quarter view from the front "
                  "left, their head near the top of the frame and their waist at its bottom edge, on "
-                 "a plain light grey background.",
+                 "a plain white background.",
 }
-KEEP_SAME = (" Replace the entire background with flat, plain, even light grey: nothing else "
-             "at all. Keep their face, hair, build, clothes and colours exactly the same, in the "
+KEEP_SAME = (" Replace the entire background with flat, plain, evenly lit white: nothing else "
+             "at all, no texture and no shadow. Keep their face, hair, build, clothes and colours exactly the same, in the "
              "same style.")
 # the close-up keeps only what it shows: told to keep "build, clothes", the face
 # view was drawn from the whole figure with its shoes in frame
-KEEP_FACE = (" Replace the entire background with flat, plain, even light grey: nothing else "
-             "at all. Framed close on the head and shoulders and cropped at the chest, the head "
+KEEP_FACE = (" Replace the entire background with flat, plain, evenly lit white: nothing else "
+             "at all, no texture and no shadow. Framed close on the head and shoulders and cropped at the chest, the head "
              "filling most of the frame, not the whole figure. Keep their face, hair, the "
              "clothes at their neck and shoulders, and the colours exactly the same, in the "
              "same style.")
@@ -3012,6 +3075,7 @@ class GenJob:
     line: str = ""
     held_sample: str = ""            # continue this file's voice, not the ref's live one (lines.py)
     held_text: str = ""              # and the words that file says
+    delivery: str = ""               # how the line is said, its script note: told to a model that takes it (lines.py)
     line_source: str = ""            # script | neutral | request
     edit: dict = field(default_factory=dict)     # an edit: what it started from (plan_edit)
     # the prompt before any override, in this target's words (its references, a writer of
@@ -3188,6 +3252,8 @@ def plan_generate(s: Series, req: GenRequest, overrides: dict | None = None,
                 return built
 
             vrefs = refs
+            # a view's own shape (view_shape): a full figure tall, the waist up 3:4, the face square
+            vw, vh = view_shape(v, w, h, target) if ref.has_views else (w, h)
             if ref.kind == "keyframe":
                 base_prompt = keyframe_prompt(s, ref, target, refs)
             elif ref.kind == "voice":
@@ -3199,10 +3265,10 @@ def plan_generate(s: Series, req: GenRequest, overrides: dict | None = None,
                 # -- and so its wording -- is per view, not per ref
                 vrefs = (variant_reference_images(s, ref, v, target)
                          or angle_reference_images(s, ref, target) or refs)
-                base_prompt = built_prompt(s, ref, v, view_size, target, vrefs)
+                base_prompt = built_prompt(s, ref, v, (vw, vh) if ref.has_views else view_size,
+                                           target, vrefs)
             # P4: the picture's size, cfg, negative and sampler knobs, each
             # the request's, else the override's, else what the target says
-            vw, vh = w, h
             size = pick("size", None, req.size) if ref.kind not in ("voice", "keyframe", "ambience") else None
             if size:
                 vw, vh = parse_override_size(size)
@@ -3353,7 +3419,7 @@ VIEW_TURNS = {
     "03_back": "<mva> back view, eye-level shot",
     "04_face": "<mva> front view, eye-level shot close-up",
 }
-_TURN_KEEP = "same face, hair and clothes, same lighting and plain background"
+_TURN_KEEP = "same face, hair and clothes, same lighting and plain white background"
 VIEW_TURNS_PROSE = {
     "01_threequarter": ("Turn the camera around this same character to show them in a three-quarter "
                         "view, turned slightly toward the viewer's left: full body from head to feet, "
@@ -3363,7 +3429,7 @@ VIEW_TURNS_PROSE = {
                 f"relaxed at the sides; {_TURN_KEEP}."),
     "03_back": ("Turn the camera around this same character to show them from directly behind: "
                 "full body from head to feet, standing straight, arms relaxed at the sides, the face "
-                "not visible; same hair and clothes, same lighting and plain background."),
+                "not visible; same hair and clothes, same lighting and plain white background."),
     "04_face": ("Zoom in on this same character's face: a front-on head-and-shoulders close-up, "
                 f"facing the viewer, neutral expression; {_TURN_KEEP}."),
     MEDIUM_VIEW: ("Move the camera closer to this same character, to a portrait from the waist up: "
@@ -4506,12 +4572,25 @@ def missing_series(s: Series, pass_: str = "proxy", unused: bool = False
     character's five views sharing a seed; else the views still missing),
     and [{"ref", "view"?, "reason"}] for missing ones it leaves alone.
     `unused` adds the pictures no shot uses yet (the guide's, before the
-    episode has shots); a voice or a bed still waits for a shot."""
+    episode has shots); a voice or a bed still waits for a shot. A location no
+    shot names counts as used when a used crop or angle comes from it (`of`,
+    up the chain): its picture is what they're cut or drawn from (2026-12-20:
+    Pickett Hollow's sheriff office, named only by its angle, was never made)."""
     refs = series_refs(s)
     usage = used_by(s, refs)
+    locs = {r.id: r for r in refs if r.kind == "location"}
+    sources: set[str] = set()
+    for r in locs.values():
+        if not usage.get(r.id, {}).get(pass_):
+            continue
+        of = r.entry.get("of")
+        while of and f"location:{of}" in locs and f"location:{of}" not in sources:
+            sources.add(f"location:{of}")
+            of = locs[f"location:{of}"].entry.get("of")
     todo, skipped = [], []
     for ref in refs:
-        used = usage.get(ref.id, {}).get(pass_) or (unused and ref_target_kind(ref) == "image")
+        used = (usage.get(ref.id, {}).get(pass_) or ref.id in sources
+                or (unused and ref_target_kind(ref) == "image"))
         if not used or not ref.path or os.path.isfile(ref.file):
             continue
         why = cut_not_drawn(ref) or can_generate(s, ref)
@@ -4949,13 +5028,12 @@ def undescribed_shots(s: Series) -> dict[str, list[list[str]]]:
     return _place_checks(s)[1]
 
 
-def _crop_upscaled(path: str | None) -> str | None:
-    """The upscale model a crop's picture was made with (plates.upscaled), None when it's
-    stretched, not there, or a picture of yours."""
-    if not path:
-        return None
+def _crop_upscaled(path: str | None) -> dict:
+    """The upscale model a crop's picture was made with and its creativity
+    (plates.upscale_record), None each when it's stretched, not there, or a picture of yours."""
     from seriesmith import plates as PL
-    return PL.upscaled(path)
+    rec = (PL.upscale_record(path) if path else None) or {}
+    return {"upscaled": rec.get("upscaled"), "creativity": rec.get("creativity")}
 
 
 def ref_json(s: Series, ref: Ref, usage: dict | None = None,
@@ -4983,7 +5061,7 @@ def ref_json(s: Series, ref: Ref, usage: dict | None = None,
         "relight": ref.entry.get("relight") or None,
         # a crop of its place's plate (docs/PLATE_VARIANTS.md): which part, how much closer
         **({"crop": ref.entry["crop"], "zoom": float(ref.entry.get("zoom") or SC.ZOOM),
-            "upscaled": _crop_upscaled(live),
+            **_crop_upscaled(live),
             # its inserts, when it has no description of its own (build.undescribed)
             "undescribed": undescribed_shots(s).get(ref.subject or ref.id.split(":", 1)[1], [])}
            if ref.kind == "location" and ref.entry.get("crop") else {}),

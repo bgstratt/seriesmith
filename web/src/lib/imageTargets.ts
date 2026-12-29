@@ -90,12 +90,14 @@ export function refDefaults(list: TargetList | null | undefined, served?: RefDef
     edits,
     editsPerson: served?.edit_target_person || edits,
     turns: served?.turn_target || "",
-    voices: served?.voice_target || voiceFallback,
+    // the voice model is one choice of two kinds: a video one (H3, sound only) is served as dub_target
+    voices: (served?.dub_target_source && served.dub_target_source !== "default" && served.dub_target) || served?.voice_target || voiceFallback,
     refsSource: source(served?.target_source),
     keyframesSource: source(served?.keyframe_target_source),
     editsSource: source(served?.edit_target_source),
     turnsSource: source(served?.turn_target_source),
-    voicesSource: source(served?.voice_target_source),
+    voicesSource: source(served?.dub_target_source && served.dub_target_source !== "default" && served.dub_target
+      ? served.dub_target_source : served?.voice_target_source),
   };
 }
 

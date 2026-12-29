@@ -67,6 +67,12 @@ function nameOf(u: Pick<RefUsed, "id" | "role" | "path" | "slot">, refs: Ref[] |
   return u.path?.split(/[\\/]/).pop() || ROLE_LABEL[u.role] || u.role;
 }
 
+/** Two episode-relative paths to one file (Windows: either slash, any case). */
+const samePath = (a: string, b: string) => {
+  const norm = (p: string) => p.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+  return norm(a) === norm(b);
+};
+
 const isAudio = (u: Pick<RefUsed, "kind" | "role">) => u.kind === "audio" || u.role === "voice" || u.role === "recording";
 
 /** The tiles, from the server's `refs_used`, in role order (subjects, plate, first, last, sheet). */
@@ -79,7 +85,12 @@ export function refTiles(used: RefUsed[], refs?: Ref[]): RefTile[] {
     .map((u, i) => ({ u, i }))
     .sort((a, b) => rank(a.u.role) - rank(b.u.role) || a.i - b.i)
     .map(({ u: raw, i }) => {
-      const r = raw.id ? refs?.find((x) => x.id === raw.id) : undefined;
+      const found = raw.id ? refs?.find((x) => x.id === raw.id) : undefined;
+      // the slot reads another file than the ref's live one (a character's close, medium or
+      // full view, chosen by the shot's size, not its sheet): show that file, as the server
+      // sent it; the ref still names the tile and opens on a click
+      const own = !found || !raw.path || !found.path || samePath(raw.path, found.path);
+      const r = own ? found : undefined;
       // the Refs list is refreshed on every ref event: its file state is the newer one
       const u: RefUsed = r ? { ...raw, exists: r.exists, path: r.path ?? raw.path, need: raw.need ?? r.need ?? null } : raw;
       const label = nameOf(u, refs);

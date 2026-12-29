@@ -1113,7 +1113,9 @@ def render(mix: dict, origins: dict, total: int, fps: float, root: str, dialogue
         if ext.lower() == ".wav" and stem not in ks and stem not in ("me", "mix"):
             os.remove(os.path.join(stems_dir, name))
     raw_mix = os.path.join(stems_dir, "mix.wav")
-    write_wav(raw_mix, mixed)
+    # measured as float: a sum past 0 dBFS written as 24-bit clips there, and the clipped
+    # peak, brought down by the gain, looked under the hold when the real one wasn't
+    write_wav(raw_mix, mixed, "pcm_f32le")
     m = measure(raw_mix, loud["target_lufs"], loud["true_peak_db"])
     gain = 0.0
     if m and math.isfinite(m.get("input_i", float("-inf"))) and m["input_i"] > -70:

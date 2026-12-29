@@ -189,7 +189,7 @@ class JobTest(unittest.TestCase):
                   if v["class_type"] == "MiniMaxH3ReferenceToVideo")
         self.assertIn("ref_images.ref_image_0", h3["inputs"])
         self.assertIn("The reference image is Ada:", h3["inputs"]["prompt"])
-        self.assertEqual((h3["inputs"]["width"], h3["inputs"]["height"]), (1024, 1024))
+        self.assertEqual((h3["inputs"]["width"], h3["inputs"]["height"]), (768, 1344))  # a full figure is tall
         self.assertEqual(h3["inputs"]["length"], 5)
 
     def test_the_job_values_reach_the_right_nodes(self):

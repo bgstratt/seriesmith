@@ -297,6 +297,44 @@ class AssembleBedsTest(unittest.TestCase):
         self.assertGreater(level(0.1, 0.7), -40)
         self.assertLess(level(1.3, 1.9), -80)
 
+    def bed_takes(self, n: int):
+        """`n` finished takes of the diner's bed, and no bed file."""
+        os.remove(os.path.join(self.show, "refs", "_amb", "diner.wav"))
+        ref = R.find_ref(R.load_series(self.root), "ambience:diner")
+        for _ in range(n):
+            t = R.reserve_take(ref, None, {"status": "queued"}, ext=".wav")
+            tone_wav(t.paths.image, 0.6, amp=8000)
+            T.update_sidecar(t.paths.sidecar, status="ok")
+        return ref
+
+    def test_a_bed_with_takes_is_picked_automatically_and_said(self):
+        """A bed nobody picked: its newest take, kept (a bed is shared by every episode
+        in its place) and marked, so assemble (and master) say so until one is chosen."""
+        ref = self.bed_takes(2)
+        out = self.assemble()
+        self.assertIn("diner's ambience bed is t02, picked automatically", out)
+        self.assertNotIn("isn't there", out)
+        self.assertIn("1 ambience bed run(s) (diner)", out)
+        self.assertEqual(R.auto_picked(ref), 2)
+        # a third take doesn't move it: kept, not "the latest"
+        t = R.reserve_take(ref, None, {"status": "queued"}, ext=".wav")
+        tone_wav(t.paths.image, 0.6, amp=8000)
+        T.update_sidecar(t.paths.sidecar, status="ok")
+        self.assertIn("is t02, picked automatically", self.assemble())
+        # chosen, it's yours: nothing more said
+        R.pick_take(R.load_series(self.root), ref, None, 1)
+        self.assertIsNone(R.auto_picked(ref))
+        self.assertNotIn("picked automatically", self.assemble())
+
+    def test_a_cleared_bed_stays_cleared(self):
+        ref = self.bed_takes(1)
+        s = R.load_series(self.root)
+        R.pick_take(s, ref, None, 1)
+        R.clear_pick(s, ref)
+        self.assertEqual(R.auto_pick(s, ref), [])
+        self.assertNotIn("picked automatically", self.assemble())
+        self.assertFalse(os.path.isfile(ref.file))
+
     def test_muted_place_is_no_mix(self):
         MX.save(self.root, {"final": {"beds": {"diner": {"mute": True}}}})
         self.assemble()

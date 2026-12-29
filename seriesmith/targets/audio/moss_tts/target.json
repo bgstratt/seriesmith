@@ -1,0 +1,74 @@
+{
+  "id": "moss_tts",
+  "kind": "audio",
+  "label": "MOSS-TTS v1.5 (voice design and clone)",
+  "short": "MOSS-TTS",
+  "code": "target.py",
+
+  "capabilities": {
+    "_note": "OpenMOSS's MOSS-TTS v1.5 (Apache 2.0) through CloudRipple's MOSS-TTS-ComfyUI (MIT). Sent the words alone, in English. With no sample, MOSS-VoiceGenerator (1.7B, 24 kHz) makes the voice from the character's description (its design's first sentence and the series config's `voice` line, as Voice Design's instruction); with one, MOSS-TTS-Local-Transformer v1.5 (4B, 48 kHz stereo) clones it from the voice alone (the pack's Voice Clone takes no transcript), the sample cut between words to 5-15 s as the pack advises (reference_clip). Its length is the line's: the model ends at end of speech, held under about 40 s (max_new_tokens 512 at 12.5 frames a second). Not yet tried live.",
+    "mode": "voice_clone",
+    "reference_audio": true,
+    "reference_clip": [5.0, 15.0],
+    "max_seconds": 30
+  },
+
+  "template": {
+    "_note": "The model decides the length (it ends at end of speech): these only bound what a sample is asked to say.",
+    "default_seconds": 8.0,
+    "min_seconds": 1.0,
+    "max_seconds": 30.0
+  },
+
+  "recipe": {
+    "_note": "The words alone (targets/audio/common.py words_line / words_prompt). The description goes to Voice Design's own instruction, never into the words (target.py)."
+  },
+
+  "binding": {
+    "_note": "MOSS-TTS Load Model (MOSS-VoiceGenerator, dtype and attention auto, never downloading by itself: the Features window fetches the models), Voice Design and SaveAudio, as the pack's nodes take them. The pack's model is under ComfyUI's memory management, which frees it when a video render needs the VRAM. With a sample, target.py loads the Local-Transformer instead and puts Voice Clone in Voice Design's place, reading it through LoadAudio. H3SaveRefAudio takes SaveAudio's place.",
+    "workflow": "workflow.json",
+    "workflow_name": "seriesmith_moss_tts.json",
+    "env": "SERIESMITH_MOSS_TTS_WORKFLOW",
+    "saver": {"class_type": "H3SaveRefAudio",
+              "replace": {"class_type": "SaveAudio", "inputs": {"audio": "audio"}}},
+    "prune": true,
+    "params": {
+      "prompt": {"class_type": "MossTTSV15_VoiceDesign", "field": "text"},
+      "seed": {"class_type": "MossTTSV15_VoiceDesign", "field": "seed"}
+    }
+  },
+
+  "nodes": {
+    "_note": "Beyond the workflow's own classes: what a clone adds (target.py). The pack's Voice Clone, and ComfyUI's LoadAudio.",
+    "MossTTSV15_VoiceClone": {"tier": "required"},
+    "LoadAudio": {"tier": "required"}
+  },
+
+  "fetches": {
+    "_note": "The pack reads each model from models/mosstts/<the repo's name> (its loader's _resolve_dir_for), and would download what's missing by itself when a job runs: the workflow turns that off (download_if_missing) and the Features window downloads them there instead (`dir`); the target isn't ready without them. The VoiceGenerator speaks through the first audio tokenizer, the Local-Transformer through v2.",
+    "OpenMOSS-Team/MOSS-VoiceGenerator": {
+      "into": "mosstts", "dir": "MOSS-VoiceGenerator",
+      "files": ["config.json", "model.safetensors"], "extra": ["*"],
+      "label": "MOSS-VoiceGenerator 1.7B (a voice from words)"
+    },
+    "OpenMOSS-Team/MOSS-Audio-Tokenizer": {
+      "into": "mosstts", "dir": "MOSS-Audio-Tokenizer",
+      "files": ["config.json", "model.safetensors.index.json"], "extra": ["*"],
+      "label": "MOSS audio tokenizer (the VoiceGenerator's)"
+    },
+    "OpenMOSS-Team/MOSS-TTS-Local-Transformer-v1.5": {
+      "into": "mosstts", "dir": "MOSS-TTS-Local-Transformer-v1.5",
+      "files": ["config.json", "model.safetensors"], "extra": ["*"],
+      "label": "MOSS-TTS Local-Transformer v1.5 4B (cloning)"
+    },
+    "OpenMOSS-Team/MOSS-Audio-Tokenizer-v2": {
+      "into": "mosstts", "dir": "MOSS-Audio-Tokenizer-v2",
+      "files": ["config.json", "model.safetensors.index.json"], "extra": ["*"],
+      "label": "MOSS audio tokenizer v2 (the Local-Transformer's)"
+    }
+  },
+
+  "presets": {
+    "final": {"lora": "", "default_seconds": 8.0, "min_seconds": 1.0, "max_seconds": 30.0}
+  }
+}

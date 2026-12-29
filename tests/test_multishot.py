@@ -232,7 +232,7 @@ class BuildTest(unittest.TestCase):
         # ada_wet, named in sh030, is Ada: the group sends Ada's picture once
         self.assertEqual(e["subjects"], ["ada", "bo"])
         desc = e["prompt"][3]
-        self.assertIn("<Subject 1> (S1), flatly, says, <d>[English] You're late.</d>", desc)
+        self.assertIn("<Subject 1> (S1), delivering the line as directed, flatly, says, <d>[English] You're late.</d>", desc)
         self.assertIn("<Subject 2> (S2) says, <d>[English] Traffic.</d>", desc)
         self.assertIn("<Subject 1> (S1) says, <d>[English] It isn't raining.</d>", desc)
         self.assertIn("Exactly two characters appear in this video", e["prompt"][0])

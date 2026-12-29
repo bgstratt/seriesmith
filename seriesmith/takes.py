@@ -279,7 +279,8 @@ def one_look():
     times."""
     token = _LOOK.set({})
     try:
-        yield
+        with P.one_resolve():                             # and each path's links resolved once
+            yield
     finally:
         _LOOK.reset(token)
 

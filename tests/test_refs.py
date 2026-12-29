@@ -314,7 +314,7 @@ class GenerateTest(RefsTest):
         for v in R.CHARACTER_VIEWS:
             (t,) = R.list_takes(ada, v)
             self.assertTrue(t.usable, t.sidecar)
-            self.assertEqual((t.sidecar["width"], t.sidecar["height"]), (1024, 1024))
+            self.assertEqual((t.sidecar["width"], t.sidecar["height"]), R.view_shape(v, 1024, 1024))
             self.assertEqual(t.sidecar["source"], "generated")
             self.assertTrue(t.sidecar["prompt"].startswith("A single character reference view"))
             self.assertEqual(t.sidecar["ep"], self.ep)
@@ -435,7 +435,8 @@ class PickTest(RefsTest):
             self.assertEqual(res.stitched, i == 3)
             self.assertEqual(os.path.isfile(sheet), i == 3)
         with Image.open(sheet) as im:
-            self.assertEqual(im.size, (4096, 1024))
+            # three tall views and the face, at the tallest's height (the face scaled up to it)
+            self.assertEqual(im.size, (768 * 3 + 1344, 1344))
         picks = R.load_picks(self.ep)["refs"]["subject:bo"]
         self.assertEqual(sorted(picks["views"]), R.VIEW_TAGS)
         self.assertEqual(picks["sha1"], T.file_sha1(sheet))
@@ -696,7 +697,7 @@ class KreagenTest(RefsTest):
         self.assertIn("10 asset(s)", out)
         self.assertIn("built-in", out)
         self.assertIn("ada_sheet_4panel.png", out)
-        self.assertIn("1024x1024 x4  blocks 7", out)
+        self.assertIn("768x1344 896x1152 1024x1024  blocks 7", out)
         self.assertNotIn("sample.wav", out)
         r = self.run_kreagen("--dry-run", "--only", "ada,kitchen", "--comfy",
                              "http://127.0.0.1:0")

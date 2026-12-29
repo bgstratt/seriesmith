@@ -171,6 +171,9 @@ take lyrics). Set it top right in the inspector, with:
   - **MiniMax Music 3** for a song: its words come through clearest, and it's free for
     commercial use under $20M yearly revenue; its tempo follows the song, not your bpm. Also on
     Comfy Cloud (**MiniMax Music 3 Cloud**, paid per take, a Comfy API key in Settings).
+  - **ACE Music V1 Flash** for a song: it writes a score of the song first, as YuE2 plans one,
+    and sings it at your bpm, up to ten minutes; it's for commercial use too (its community
+    licence), and needs ComfyUI 0.49.
   - **Eleven Music** and **Suno v6**, for score or a song, need no GPU: each runs on your own
     account with the provider, its key in Settings, and is paid per run. Score is sent as
     instrumental. A song needs lyrics in its sections, or it's stopped before anything is paid.
@@ -217,13 +220,14 @@ of it, from the in point. Each take keeps its plan beside it (`tNN.abc`), and th
 what it planned: **Plan: 44 bars of 2/4, intro, verse, chorus · 0.6 s short of it**, with its
 sections drawn along the bottom of its waveform on the bar grid, so you see where the verse and
 chorus land against your hits. YuE2's weights are for **non-commercial** use (CC BY-NC 4.0);
-ACE-Step (MIT) and MiniMax Music 3 (its community licence) are the ones for a commercial song.
+ACE-Step (MIT), MiniMax Music 3 and ACE Music V1 Flash (their community licences) are the ones
+for a commercial song. ACE Music V1 Flash keeps its plan beside each take the same way.
 
 **Carrying a theme.** A cue can carry another's melody, the way a film's love theme comes back
 in a later scene: the inspector's **Theme** is *none*, *a series theme* (one of the show's,
 below), *another cue's take* (pick the cue; its take is **the take in the mix** unless you
 name one of its finished takes) or *a sound file* (inside the episode or the show's folder: a
-gallery item, a recording; type its path or **Browse…**). **The take in the mix** follows that cue: whichever of its takes is in this pass's
+gallery item, a recording; type its path or **Browse…**). A sound file with a steady tempo can say it in the cue's spec, `"theme": {"file": "sound/guides/riff.wav", "bpm": 100}`: it is then played at the cue's tempo from its first beat, the way a series theme's `bpm` is, and a one-bar file rendered into a one-bar cue is used whole (a sting from a guide you made). **The take in the mix** follows that cue: whichever of its takes is in this pass's
 mix (picked, muted or not) when a take of this cue is rendered, else its best finished take
 (the best measured, else the first finished) while none is picked. Each take of this cue says
 which it heard ("theme m02 t03"), and picking another take of the theme's cue makes this cue's

@@ -14,7 +14,7 @@
   {
     "path": "refs/huey/huey_sheet_4panel.png",
     "kind": "character sheet",
-    "prompt": "A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a ten-year-old boy with a rounded afro, a red long-sleeve shirt, dark blue jeans, and white sneakers, drawn with thick confident outlines. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork. Output 4096x1024 or larger.",
+    "prompt": "A character model sheet on a plain, flat, evenly lit pure white background with no texture, no shadow and no vignette: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. a ten-year-old boy with a rounded afro, a red long-sleeve shirt, dark blue jeans, and white sneakers, drawn with thick confident outlines. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork. Output 4096x1024 or larger.",
     "size_hint": "4096x1024 or larger (horizontal 4-panel strip)",
     "exists": false,
     "blocks_shots": [
@@ -28,7 +28,7 @@
   {
     "path": "refs/riley/riley_sheet_4panel.png",
     "kind": "character sheet",
-    "prompt": "A character model sheet on a plain flat background: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. an eight-year-old boy with cornrow braids, an oversized yellow hoodie, baggy grey shorts, and worn high-top sneakers, drawn with thick confident outlines. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork. Output 4096x1024 or larger.",
+    "prompt": "A character model sheet on a plain, flat, evenly lit pure white background with no texture, no shadow and no vignette: FOUR panels side by side in a single horizontal strip, left to right — three-quarter body, side profile full body, back view full body, and a head-and-shoulders facial close-up. The SAME character in all four. an eight-year-old boy with cornrow braids, an oversized yellow hoodie, baggy grey shorts, and worn high-top sneakers, drawn with thick confident outlines. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork. Output 4096x1024 or larger.",
     "size_hint": "4096x1024 or larger (horizontal 4-panel strip)",
     "exists": false,
     "blocks_shots": [
@@ -56,7 +56,7 @@
   {
     "path": "refs/props/backpack.png",
     "kind": "prop reference",
-    "prompt": "A single clean three-quarter view of one object on its own, resting on a plain flat surface against a plain background, the whole object inside the frame from end to end. a battered olive-green canvas backpack with two front buckles, a broken zipper pull replaced with a shoelace, and a faded patch on the flap. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork.",
+    "prompt": "A single clean three-quarter view of one object on its own, resting on a plain flat white surface against a plain, flat, evenly lit pure white background with no texture, no shadow and no vignette, the whole object inside the frame from end to end. a battered olive-green canvas backpack with two front buckles, a broken zipper pull replaced with a shoelace, and a faded patch on the flap. Drawn as a 2D hand-drawn cartoon animation with flat 2D illustration, clean black line art, flat solid colors, and cel-shaded artwork.",
     "size_hint": "1024x1024 or larger",
     "exists": false,
     "blocks_shots": [

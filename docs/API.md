@@ -2097,6 +2097,19 @@ Queues one candidate per call. It returns without waiting, like `/render`.
 - A character with `view: null` queues all five of its views (the sheet's four and the waist up), sharing one
   seed (as `kreagen` does).
 - `count` greater than 1 queues that many candidates, each with a new seed.
+- A voice whose model is a video voice model (H3 Ref2VA: the request's `target`, else the
+  ref's own, else the episode's voice model when it's a video one) is made as a dub track
+  instead (`refs.voice_dub_model`). The shot is the character's longest line in a shot no one
+  else speaks in, else its longest line in the episode. It renders tiny, for its sound only,
+  the voice made from the character's description (`dub_voice: generate`, missing refs
+  allowed), `count` tracks on new seeds. It says `prompt` when given, else that line, in a
+  calm, natural, everyday voice whatever the script's delivery note (`jobs.said_instead`:
+  the render's `dub_line` and `dub_line_by`, the other speakers' lines dropped, the track as
+  long as the words take). A step per track (`voiceref`) lands its sound as a
+  candidate (source `imported`) once it's made. The answer is `{"queued": [], "dub_tracks":
+  [{shot, take, prompt_id, seed}], "shot", "line", "target", "steps", "errors"}`; **400** for a
+  character with no lines in the episode. A voice ref's own `target` override may be such a
+  model.
 - The workflow is `krea2_refs_t2i.json`, found through `resolve_workflow`. (Phase 7: the
   `krea2` image target's binding; the repo copy is `seriesmith/targets/image/krea2/workflow.json`.)
 - Each take is a job (`Runner.enqueue_ref`): the workflow keeps its own `SaveImage`
@@ -2239,12 +2252,12 @@ for a source with no plate yet, an unknown sequence or location, a suffix other 
 letters, digits and `_`, or an id already taken by another location.
 
 ### `POST /seriesmith/refs/upscale-crop`
-Body `{"ep", "crops"? | "all"?, "redo"?, "model"?, "backend"?}`: crops' pictures upscaled
+Body `{"ep", "crops"? | "all"?, "redo"?, "model"?, "creativity"?, "backend"?}`: crops' pictures upscaled
 (`seriesmith/plates.py`, docs/PLATE_VARIANTS.md). Give `crops` (location ids of crops in the
 episode's series config) or `all: true` (every crop not upscaled yet; `redo` every one). Each is
 queued on the backend (`local` by default) as a `ref` job: its part of the master's plate
-through an upscale model (`model`, else 4x-UltraSharp, RealESRGAN x4 or x2, else the first the
-ComfyUI lists), scaled to the plate's size, written as the crop's picture with its record.
+through Kandinsky ImageSR 2.0 at `creativity` (0, the default, to 8; or the upscale model `model` names, a file in
+`models/upscale_models`), at the plate's size, written as the crop's picture with its record.
 `seriesmith.ref` (`view` and `take` null) is sent as each is queued and ends. Returns
 `{"queued": [{"id", "job"}], "skipped": [{"id", "why"}]}` (a picture of yours, a master with no
 plate yet, already upscaled). 404 for an id that isn't a crop; 409 without the queue.
@@ -2411,7 +2424,7 @@ belongs to one video target, the series config's `series.target` (default
 `ltx2` is the second video target. See **Phase 8 as built** at the end. Today seriesmith
 ships two dozen video targets and about twenty image targets, the Comfy Router models
 among them, plus the voice models (audio: `ltx2_voice`, `drama3`, `qwen3_tts`,
-`fishaudio_drama3`, and a provider's); a show adds its own: **Hosted models, limits and
+`moss_tts`, `fishaudio_drama3`, and a provider's); a show adds its own: **Hosted models, limits and
 your own workflows**.)
 
 ### `GET /seriesmith/targets[?kind=video|image|audio][&ep=…][&ready=1]`
@@ -2512,9 +2525,35 @@ top-level `sound`, beside the script's `policy:` and `audio.mode`, which it beat
 - A take's record keeps the `sound` it was made with; one made with another sound than the
   shot's now is stale `sound`.
 
+- A held picture (`hold`) dubs a take, a dub track or its lines too, keeping its own
+  length: the sound laid as it is, from the cut. One longer than the hold is cut at its
+  end, and the take's notes say so. Where it sits is the cut's to adjust (the clip's
+  `audio`: offset, start, gain).
+
 ### `PUT /seriesmith/sound`
 Body `{"ep", "shots": [...], "sound": {...} | null}` (null: back to the script's). A dub of a
 take or a dub track is one shot's. Returns `{shots, sound}`; emits `seriesmith.episode`.
+
+### `POST /seriesmith/hold/voice`
+A held shot's lines voiced, then the picture held over them (docs/HOLD_VOICES.md). Body
+`{"ep", "pass", "shot", "model"?, "confirm_chars"?, "backend"?}`.
+
+- `model`: a voice model (`TG.voice_targets`); absent, the episode's dub-track model (H3
+  Ref2VA unless the episode's voice model is another video one).
+- A video model renders the shot tiny for its sound (a dub track, its voices cloned when
+  every speaker has a sample, else made from their `voice` words). A step (`dub`) then sets
+  the shot's sound to that track and holds it again.
+- An audio model makes a take of each of the shot's lines (as `POST /lines/generate`). A
+  step (`lines`) then picks those takes, sets the shot to dub its lines, and holds it again.
+  A model on a provider is paid: **409** with `chars` until `confirm_chars` matches.
+- **400** for a shot that isn't held or has no lines; **404** for one not in the pass.
+
+Returns `{"voice": "dub" | "lines", "model", "queued", "errors", "skipped", "steps"}`.
+
+`POST /seriesmith/render` does the same on its own for a held shot with lines whose sound
+isn't set: it isn't held silent but voiced first. Its answer's `voiced` lists those shots
+(`{shot, voice, model, queued}`), their steps in `steps`. Setting the hold's sound to anything
+keeps it as set: `generate` holds it silent.
 
 ### `GET /seriesmith/dubs?ep=…&shot=…`
 What the shot can be dubbed to: `{"shot", "sound", "track": {"file", "in", "out"} | null,
@@ -2924,7 +2963,9 @@ URL is only given when it comes from a trustworthy record: a ComfyUI template's 
 
 ### `GET /seriesmith/targets?ready=1`
 Each target gains `readiness` (cached briefly; computed off the event loop from
-`/object_info` and the model folders):
+`/object_info/<class>` for each node class it looks up, and the model folders; never the
+whole `/object_info`, which runs every node pack's INPUT_TYPES and holds up ComfyUI's
+other answers while it does):
 ```json
 {"status": "ready" | "degraded" | "not_ready" | "unknown",
  "missing": [{"param": "loras", "tier": "accelerator", "want": "…safetensors",
@@ -3252,7 +3293,7 @@ that is `queued` (cancel it first).
 - **`POST /seriesmith/refs/generate-missing`** `{ep, pass?, kinds?: ["series", "keyframe"],
   target?, keyframe_target?, dry_run?: false, unused?: false}`: queues one candidate for every
   series ref a shot in the pass uses that is missing (no live file, not cleared, no queued
-  candidate); `unused` adds the pictures no shot uses yet (the guide's **Make the pictures**,
+  candidate), and every location a used crop or angle comes from (`of`, up the chain); `unused` adds the pictures no shot uses yet (the guide's **Make the pictures**,
   before a new episode has shots; a voice or a bed still waits for a shot), and fills every needed
   keyframe as `seriesmith keyframe --missing` does (continuity when the previous shot has a usable
   take in the pass's cut, else a still; a script path is imported and picked). Returns

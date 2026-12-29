@@ -512,7 +512,11 @@ def main(argv: list[str] | None = None) -> int:
             size = f"{args.voice_seconds:g}s" if args.voice_seconds else "preset s"
         else:
             w, h = R.gen_size(r, view_size, tgt, s)
-            size = f"{w}x{h} x4" if r.has_views else f"{w}x{h}"
+            # a character's views each have their own shape (refs.view_shape): full length,
+            # waist up, face, as the Refs tab orders them
+            size = (" ".join(dict.fromkeys("x".join(map(str, R.view_shape(v, w, h, tgt)))
+                                           for v in ("01_threequarter", R.MEDIUM_VIEW, "04_face")))
+                    if r.has_views else f"{w}x{h}")
         print(f"  [{mark}] {j['out']:<44} {size:>12}  blocks {j['blocks']}")
         if not have or args.redo:
             todo_now.append(j)

@@ -203,8 +203,8 @@ class LtxTargetTest(unittest.TestCase):
         self.assertEqual(tp.fit_size(768, 512), (768, 512))
         self.assertEqual(tp.fit_size(480, 272), (448, 256))          # H3's proxy size
         self.assertEqual(tp.fit_size(1344, 768), (1344, 768))
-        self.assertEqual(tp.fit_size(1920, 1080), (1344, 768))       # under 1 MP, /64
-        self.assertEqual(tp.fit_size(2048, 2048), (1024, 1024))
+        self.assertEqual(tp.fit_size(1920, 1080), (1920, 1024))      # /64, no maximum
+        self.assertEqual(tp.fit_size(2560, 1440), (2560, 1408))
         with self.assertRaises(ValueError):
             tp.snap(500)
 

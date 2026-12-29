@@ -100,27 +100,56 @@ class SkillBundleTest(unittest.TestCase):
                            capture_output=True, text=True, encoding="utf-8", env=self.env, cwd=self.tmp, timeout=120)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_the_demo_checks_with_its_recipes_passed_over(self):
-        """The demo's series config (as the skill wrote it) has an upscale recipe:
-        checked with a note, not a crash."""
-        r = self.run_check(os.path.join(DEMO, "series.json"), os.path.join(DEMO, "ep01.md"))
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("27 shots", r.stdout)
-        self.assertIn("upscale.master isn't checked by this copy", r.stdout)
-        self.assertNotIn("Traceback", r.stderr)
-
-    def test_a_post_recipe_is_passed_over_too(self):
+    def write_demo(self, **changes) -> tuple[str, str]:
+        """The demo's series config with `changes` over its top-level blocks, and its script."""
         with open(os.path.join(DEMO, "series.json"), encoding="utf-8") as f:
             cfg = json.load(f)
-        cfg["post"] = {"master": {"enhance": "production", "motion_blur": 0.3}}
+        for k, v in changes.items():
+            if k == "target":
+                cfg["series"]["target"] = v
+            else:
+                cfg[k] = v
         series = os.path.join(self.tmp, "series.json")
         with open(series, "w", encoding="utf-8") as f:
             json.dump(cfg, f)
         script = os.path.join(self.tmp, "ep01.md")
         shutil.copy(os.path.join(DEMO, "ep01.md"), script)
+        return series, script
+
+    def test_the_demo_checks_with_its_recipe(self):
+        """The demo's series config (as the skill wrote it) has an upscale recipe: checked
+        here as `seriesmith check` checks it (its checks are core's), and it's clean."""
+        r = self.run_check(os.path.join(DEMO, "series.json"), os.path.join(DEMO, "ep01.md"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("27 shots", r.stdout)
+        self.assertNotIn("isn't checked", r.stdout)
+        self.assertNotIn("upscale.master", r.stdout)
+        self.assertNotIn("Traceback", r.stderr)
+
+    def test_a_wrong_recipe_is_caught_by_the_bundle(self):
+        series, script = self.write_demo(
+            upscale={"master": {"deliver": "5k", "targets": {"*": {"method": "seedvr2"}}}},
+            post={"master": {"enhance": "production", "motion_blur": 3}})
         r = self.run_check(series, script)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("post.master isn't checked by this copy", r.stdout)
+        self.assertIn("upscale.master: deliver '5k'", r.stdout)
+        self.assertIn("post.master: motion_blur 3", r.stdout)
+
+    def test_a_good_post_recipe_checks_clean(self):
+        series, script = self.write_demo(post={"master": {"enhance": "production", "motion_blur": 0.3}})
+        r = self.run_check(series, script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("post.master", r.stdout)
+
+    def test_a_model_with_a_prompt_profile_checks(self):
+        """LTX, Wan and the hosted models compile through presets/prompt.json: the bundle
+        carries it, so their scripts check rather than stop on a missing file."""
+        for target in ("ltx2", "seedance_2_5"):
+            series, script = self.write_demo(target=target)
+            r = self.run_check(series, script)
+            self.assertEqual(r.returncode, 0, target + r.stdout + r.stderr)
+            self.assertIn("27 shots", r.stdout, target)
+            self.assertNotIn("No such file", r.stdout + r.stderr, target)
 
     def test_the_starter_checks(self):
         starter = os.path.join(ROOT, "examples", "starter")

@@ -1321,6 +1321,500 @@
    "audio file"
   ]
  },
+ "MossTTSV15_LoadModel": {
+  "input": {
+   "required": {
+    "model": [
+     [
+      "MOSS-TTS-Local-Transformer-v1.5 (4B, 48kHz stereo)",
+      "MOSS-TTS-v1.5 (8B, 24kHz)",
+      "MOSS-VoiceGenerator (1.7B, 24kHz, voice design)"
+     ],
+     {
+      "default": "MOSS-TTS-Local-Transformer-v1.5 (4B, 48kHz stereo)",
+      "tooltip": "Local-Transformer (4B, 48kHz stereo, Qwen3-4B backbone) or Delay (8B, 24kHz) or VoiceGenerator (1.7B, 24kHz, voice design)."
+     }
+    ],
+    "dtype": [
+     [
+      "auto",
+      "bf16",
+      "fp16",
+      "fp32"
+     ],
+     {
+      "default": "auto",
+      "tooltip": "auto = bf16 on CUDA, fp32 on CPU."
+     }
+    ],
+    "attention": [
+     [
+      "auto",
+      "sdpa",
+      "flash_attention_2",
+      "eager"
+     ],
+     {
+      "default": "auto",
+      "tooltip": "auto = flash_attention_2 when the flash_attn package exists, else sdpa."
+     }
+    ],
+    "download_if_missing": [
+     "BOOLEAN",
+     {
+      "default": true,
+      "tooltip": "Resolve models from $MOSS_TTS_MODELS_DIR / HF cache / models/mosstts first; download only when missing."
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "model",
+    "dtype",
+    "attention",
+    "download_if_missing"
+   ]
+  },
+  "output": [
+   "MOSSTTS_V15_MODEL"
+  ],
+  "output_is_list": [
+   false
+  ],
+  "output_name": [
+   "mosstts_model"
+  ],
+  "name": "MossTTSV15_LoadModel",
+  "display_name": "MOSS-TTS v1.5 Load Model",
+  "description": "Load a MOSS-TTS v1.5 variant (weights + codec), integrated with ComfyUI memory management.",
+  "python_module": "custom_nodes.MOSS-TTS-ComfyUI",
+  "category": "MOSS-TTS v1.5",
+  "output_node": false
+ },
+ "MossTTSV15_VoiceClone": {
+  "input": {
+   "required": {
+    "mosstts_model": [
+     "MOSSTTS_V15_MODEL",
+     {}
+    ],
+    "reference_audio": [
+     "AUDIO",
+     {
+      "tooltip": "Voice reference (5-15 s recommended)."
+     }
+    ],
+    "text": [
+     "STRING",
+     {
+      "multiline": true,
+      "default": "This line will be spoken in the reference voice."
+     }
+    ],
+    "language": [
+     [
+      "auto",
+      "Chinese",
+      "Cantonese",
+      "English",
+      "Arabic",
+      "Czech",
+      "Danish",
+      "Dutch",
+      "Finnish",
+      "French",
+      "German",
+      "Greek",
+      "Hebrew",
+      "Hindi",
+      "Hungarian",
+      "Italian",
+      "Japanese",
+      "Korean",
+      "Macedonian",
+      "Malay",
+      "Persian (Farsi)",
+      "Polish",
+      "Portuguese",
+      "Romanian",
+      "Russian",
+      "Spanish",
+      "Swahili",
+      "Swedish",
+      "Tagalog",
+      "Thai",
+      "Turkish",
+      "Vietnamese"
+     ],
+     {
+      "default": "auto",
+      "tooltip": "Language hint. v1.5 performs best when it is set explicitly."
+     }
+    ],
+    "instruction": [
+     "STRING",
+     {
+      "multiline": true,
+      "default": "",
+      "tooltip": "Free-form style instruction, e.g. 'male, warm, elderly narrator'."
+     }
+    ],
+    "audio_temperature": [
+     "FLOAT",
+     {
+      "default": 1.7,
+      "min": 0.0,
+      "max": 3.0,
+      "step": 0.05,
+      "tooltip": "Acoustic sampling temperature (MOSS default 1.7)."
+     }
+    ],
+    "audio_top_p": [
+     "FLOAT",
+     {
+      "default": 0.8,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "tooltip": "Acoustic nucleus sampling."
+     }
+    ],
+    "audio_top_k": [
+     "INT",
+     {
+      "default": 25,
+      "min": 0,
+      "max": 1024,
+      "step": 1,
+      "tooltip": "Acoustic top-k."
+     }
+    ],
+    "audio_repetition_penalty": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 1.0,
+      "max": 2.0,
+      "step": 0.01,
+      "tooltip": "1.0 = off. Mild values (1.05-1.15) suppress droning / tempo freeze."
+     }
+    ],
+    "text_temperature": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 0.0,
+      "max": 2.0,
+      "step": 0.05,
+      "tooltip": "Text-stream (alignment/pacing) temperature."
+     }
+    ],
+    "text_top_p": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "tooltip": "Text-stream nucleus sampling."
+     }
+    ],
+    "text_top_k": [
+     "INT",
+     {
+      "default": 50,
+      "min": 0,
+      "max": 500,
+      "step": 1,
+      "tooltip": "Text-stream top-k."
+     }
+    ],
+    "target_tokens": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 45000,
+      "step": 1,
+      "tooltip": "Duration hint in audio frames (12.5 frames/s): 125 \u2248 10 s, 375 \u2248 30 s. 0 = model decides via EOS. Wire the Estimate Tokens node to compute it."
+     }
+    ],
+    "max_new_tokens": [
+     "INT",
+     {
+      "default": 4096,
+      "min": 16,
+      "max": 45000,
+      "step": 1,
+      "tooltip": "Hard generation budget in frames (12.5 fps): 4096 \u2248 5.5 min cap."
+     }
+    ],
+    "do_sample": [
+     "BOOLEAN",
+     {
+      "default": true,
+      "tooltip": "Stochastic sampling; off = greedy decode (delay variant maps this to temperature=0)."
+     }
+    ],
+    "seed": [
+     "INT",
+     {
+      "default": 42,
+      "min": 0,
+      "max": 2147483647,
+      "tooltip": "Same seed + same inputs \u2192 identical output."
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "mosstts_model",
+    "reference_audio",
+    "text",
+    "language",
+    "instruction",
+    "audio_temperature",
+    "audio_top_p",
+    "audio_top_k",
+    "audio_repetition_penalty",
+    "text_temperature",
+    "text_top_p",
+    "text_top_k",
+    "target_tokens",
+    "max_new_tokens",
+    "do_sample",
+    "seed"
+   ]
+  },
+  "output": [
+   "AUDIO",
+   "INT"
+  ],
+  "output_is_list": [
+   false,
+   false
+  ],
+  "output_name": [
+   "audio",
+   "tokens_generated"
+  ],
+  "name": "MossTTSV15_VoiceClone",
+  "display_name": "MOSS-TTS v1.5 Voice Clone",
+  "description": "Zero-shot voice cloning from a reference AUDIO input.",
+  "python_module": "custom_nodes.MOSS-TTS-ComfyUI",
+  "category": "MOSS-TTS v1.5",
+  "output_node": false
+ },
+ "MossTTSV15_VoiceDesign": {
+  "input": {
+   "required": {
+    "mosstts_model": [
+     "MOSSTTS_V15_MODEL",
+     {}
+    ],
+    "instruction": [
+     "STRING",
+     {
+      "multiline": true,
+      "default": "A warm, friendly, young female voice.",
+      "tooltip": "\u97f3\u8272\u63cf\u8ff0\uff08\u5fc5\u586b\uff09\uff1a\u6027\u522b/\u5e74\u9f84/\u60c5\u7eea/\u8bed\u901f/\u53e3\u97f3\u7b49\uff0c\u4e2d\u82f1\u6587\u5747\u53ef\u3002\u4ea7\u51fa\u97f3\u9891\u53ef\u76f4\u63a5\u5f53 Voice Clone \u7684\u53c2\u8003\u3002"
+     }
+    ],
+    "text": [
+     "STRING",
+     {
+      "multiline": true,
+      "default": "Hello! This voice was designed from a text description."
+     }
+    ],
+    "language": [
+     [
+      "auto",
+      "Chinese",
+      "Cantonese",
+      "English",
+      "Arabic",
+      "Czech",
+      "Danish",
+      "Dutch",
+      "Finnish",
+      "French",
+      "German",
+      "Greek",
+      "Hebrew",
+      "Hindi",
+      "Hungarian",
+      "Italian",
+      "Japanese",
+      "Korean",
+      "Macedonian",
+      "Malay",
+      "Persian (Farsi)",
+      "Polish",
+      "Portuguese",
+      "Romanian",
+      "Russian",
+      "Spanish",
+      "Swahili",
+      "Swedish",
+      "Tagalog",
+      "Thai",
+      "Turkish",
+      "Vietnamese"
+     ],
+     {
+      "default": "auto",
+      "tooltip": "Language hint. v1.5 performs best when it is set explicitly."
+     }
+    ],
+    "audio_temperature": [
+     "FLOAT",
+     {
+      "default": 1.5,
+      "min": 0.0,
+      "max": 3.0,
+      "step": 0.05,
+      "tooltip": "Acoustic sampling temperature (MOSS default 1.7)."
+     }
+    ],
+    "audio_top_p": [
+     "FLOAT",
+     {
+      "default": 0.6,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "tooltip": "Acoustic nucleus sampling."
+     }
+    ],
+    "audio_top_k": [
+     "INT",
+     {
+      "default": 50,
+      "min": 0,
+      "max": 1024,
+      "step": 1,
+      "tooltip": "Acoustic top-k."
+     }
+    ],
+    "audio_repetition_penalty": [
+     "FLOAT",
+     {
+      "default": 1.1,
+      "min": 1.0,
+      "max": 2.0,
+      "step": 0.01,
+      "tooltip": "1.0 = off. Mild values (1.05-1.15) suppress droning / tempo freeze."
+     }
+    ],
+    "text_temperature": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 0.0,
+      "max": 2.0,
+      "step": 0.05,
+      "tooltip": "Text-stream (alignment/pacing) temperature."
+     }
+    ],
+    "text_top_p": [
+     "FLOAT",
+     {
+      "default": 1.0,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "tooltip": "Text-stream nucleus sampling."
+     }
+    ],
+    "text_top_k": [
+     "INT",
+     {
+      "default": 50,
+      "min": 0,
+      "max": 500,
+      "step": 1,
+      "tooltip": "Text-stream top-k."
+     }
+    ],
+    "target_tokens": [
+     "INT",
+     {
+      "default": 0,
+      "min": 0,
+      "max": 45000,
+      "step": 1,
+      "tooltip": "Duration hint in audio frames (12.5 frames/s): 125 \u2248 10 s, 375 \u2248 30 s. 0 = model decides via EOS. Wire the Estimate Tokens node to compute it."
+     }
+    ],
+    "max_new_tokens": [
+     "INT",
+     {
+      "default": 4096,
+      "min": 16,
+      "max": 45000,
+      "step": 1,
+      "tooltip": "Hard generation budget in frames (12.5 fps): 4096 \u2248 5.5 min cap."
+     }
+    ],
+    "do_sample": [
+     "BOOLEAN",
+     {
+      "default": true,
+      "tooltip": "Stochastic sampling; off = greedy decode (delay variant maps this to temperature=0)."
+     }
+    ],
+    "seed": [
+     "INT",
+     {
+      "default": 42,
+      "min": 0,
+      "max": 2147483647,
+      "tooltip": "Same seed + same inputs \u2192 identical output."
+     }
+    ]
+   }
+  },
+  "input_order": {
+   "required": [
+    "mosstts_model",
+    "instruction",
+    "text",
+    "language",
+    "audio_temperature",
+    "audio_top_p",
+    "audio_top_k",
+    "audio_repetition_penalty",
+    "text_temperature",
+    "text_top_p",
+    "text_top_k",
+    "target_tokens",
+    "max_new_tokens",
+    "do_sample",
+    "seed"
+   ]
+  },
+  "output": [
+   "AUDIO",
+   "INT"
+  ],
+  "output_is_list": [
+   false,
+   false
+  ],
+  "output_name": [
+   "audio",
+   "tokens_generated"
+  ],
+  "name": "MossTTSV15_VoiceDesign",
+  "display_name": "MOSS-TTS v1.5 Voice Design",
+  "description": "\u58f0\u97f3\u8bbe\u8ba1\uff1a\u7528\u6587\u672c\u63cf\u8ff0\u97f3\u8272\u5e76\u76f4\u63a5\u53d1\u58f0\uff08MOSS-VoiceGenerator\uff09\uff0c\u65e0\u9700\u53c2\u8003\u97f3\u9891\u3002",
+  "python_module": "custom_nodes.MOSS-TTS-ComfyUI",
+  "category": "MOSS-TTS v1.5",
+  "output_node": false
+ },
  "Qwen3ASRLoader": {
   "api_node": false,
   "category": "audio/qwen3_asr",

@@ -2,7 +2,9 @@
 
 Status (2026-11-13): **the notes and their history are built** (checklist 1), and **the count
 check** (checklist 9); **the VLM review is dropped for now** (the user, 2026-11-13: no reason to
-use it; see "Set aside" below), so checklist 3-8 stay unbuilt. This file is the design record
+use it; see "Set aside" below), so checklist 3-8 stay unbuilt. 2026-12-21: Qwen4 and Muse
+Glimmer 1.5 were tried on the same takes ("Second round", below). They are much faster, and they
+catch about what Qwen3.5 did. This file is the design record
 and the checklist; the contracts go in the docstrings, `docs/API.md` and `docs/EDITOR.md` as
 they are built.
 
@@ -441,6 +443,110 @@ Still open:
 - full precision and 480p on a machine with more memory (the 4-bit loss is unmeasured);
 - prompting adherence as "the gist, not the wording";
 - more labeled misses: identity, a wrong camera move, FastH3 sh020.
+
+### Second round: Qwen4 and Muse Glimmer 1.5 (2026-12-21, RTX 5090)
+
+The same kind of throwaway script, outside the repo, run against two newer models. Each model
+had a local server with an OpenAI-style API. The review's instructions were the ones above, with
+an added list of what to look for: extra people or heads, malformed bodies, morphs, the render
+breaking, and pictures that don't match. Each model got:
+
+- the shot's prompt, in its parts;
+- the take's reference pictures, each named by role (a cast member, the location plate);
+- the take.
+
+Decoding was greedy.
+
+- **Qwen4-35B-A3B**, NVFP4, on Basalt v0.7.2:
+  - the take at 8 fps, thinking off;
+  - about 23.8 GB.
+- **Muse Glimmer 1.5 30B**, GGUF UD-Q6_K_XL with its Q8 projector, on Unsloth's llama.cpp
+  build (b13171):
+  - reasoning at `low`;
+  - about 30 GB at a 64K context.
+
+  llama.cpp samples Muse's video at a fixed 2 fps, and `--video-fps` doesn't change it, so it
+  ran twice:
+  - at 2 fps;
+  - on a copy of each take slowed to quarter speed (`setpts=4*PTS`): 2 fps of the copy is 8 fps
+    of the take. The instructions said so, and its times were divided by 4.
+
+**The takes:** 25.
+
+- Porchlights ep02: eight takes, each with a known problem:
+  - sh400 t02 (a head behind Samir) and sh420 t01 (a woman's head on his shoulder), new to this
+    round;
+  - sh1130 t02, sh1210 t02, sh1190 t02, sh1420 t02, sh1510 t01, sh1570 t02, from above.
+- LAST LIGHT: the bake-off's six misses (sh010, sh040, sh080, sh220, sh130, sh140) and eleven
+  takes labeled clean.
+
+  One of the eleven, **sh090 t06**, turned out to be a miss. Qwen4 flagged its background as "a
+  city street instead of the rooftop", and its frames confirm it: a wet street at ground level,
+  neon shop signs. That makes 15 misses and 10 clean takes.
+
+  sh130 t02's second drone is confirmed too: two drones at once, one on the snow and one flying
+  with a red beam.
+
+**Scoring by category.** Both models filed extra people under `adherence`, so the strict rule's
+split by criterion would have missed them. A take is flagged by a finding at confidence 0.8 or
+more in any category but these: `action`, `camera`, `performance` and `lipsync`. Those four are
+notes.
+
+| Model | Misses caught, for the right reason | Flagged for something else | Missed | Clean takes flagged | s/take |
+|---|---|---|---|---|---|
+| Qwen4, 8 fps | 12/15 | sh1210, sh080 | sh010 | 3/10 | **2.8** (1.3-3.7) |
+| Muse, 2 fps | 11/15 | | sh1210, sh010 (0.7), sh080, sh090 | **1/10** | 9.2 (5.1-15.0) |
+| **Muse, slowed to 8 fps** | **12/15** | sh090 | sh1210, sh080 | 2/10 | 12.0 (6.4-18.5) |
+
+What the results show:
+
+- **Every extra-person take was caught by all three runs:** sh400, sh420, sh1190, sh1420,
+  sh1510 and sh1570.
+- **Slowed Muse gave the closest times:**
+  - sh1570: Mills duplicating at 3.67 s and Crane at 4.45 s (by the user's count, 3.64 s and
+    4.23 s);
+  - sh220: the street turning into the roof at 0.25-0.75 s (the known span is 0.35-0.78 s);
+  - sh010: the building rising into the frame (morph 0.85, 1.57-1.82 s). Only Qwen3.5 at 8 fps
+    had caught sh010 before. Muse at 2 fps saw it too, at 0.7.
+- **Still missed by every model, and by Qwen3.5 before them:**
+  - **sh1210's arm from the chest**: Muse passed the take, and Qwen4 read the arm as hands held
+    against the neck;
+  - **sh080's buildings too close**: Qwen4 flagged it only for a blue ring of light.
+
+  A malformed body present from the first frame stays the video pass's blind spot.
+- **Qwen4's false flags are light and place on the snow-relit LAST LIGHT plates** (sh070,
+  sh120, sh160). It reads the neon of the prompt and the character sheet against the snowy
+  plate. That is the pattern noted above for sh130 and sh140.
+- **Muse's flags on clean takes:**
+  - at 2 fps: sh070's case seam (other, 0.85);
+  - slowed: Mara smearing as she leaves the ledge in sh070 (morph 0.85), and the case warping in
+    sh150 (morph 0.8).
+
+  Neither take has been checked frame by frame.
+- **Speed:**
+  - Qwen4 answers at once, with thinking off.
+  - Muse always reasons first, 130-700 tokens a take, and takes longer the more it finds. Making
+    the slowed copy adds 2-3 s a take.
+  - For a 280-shot episode: about 13 minutes on Qwen4, about an hour on slowed Muse. Qwen3.5 at
+    about 2 minutes a take would take over 9 hours.
+
+Running Muse, and what tripped it:
+
+- Unsloth's llama-server finds no CUDA device without CUDA 13's runtime (`cudart64_13.dll`,
+  `cublas64_13.dll`) on PATH. It falls back to the CPU at 1.8 tokens/s, and the log says only
+  that no device was found. `llama-server --list-devices` shows it.
+- `--video-ffmpeg-dir` needs a folder with both `ffmpeg` and `ffprobe`. Without `ffprobe` the
+  decode fails ("failed to decode buffer").
+- Muse's chat template defaults to `reasoning_effort: xhigh`, which spent 1500 tokens on
+  reasoning and gave no answer. Pass `chat_template_kwargs: {"reasoning_effort": "low"}`.
+- Pictures and video go in as base64 (`input_video.data`). A local path needs `--media-path`,
+  and that is one folder. Basalt takes local paths, and an fps for each video.
+
+Still open from this round:
+
+- the two models' licences, unchecked;
+- Muse's flags on sh070 and sh150, against their frames;
+- the stills pass (above) on these models, for sh1210's arm.
 
 ## Not doing (yet)
 

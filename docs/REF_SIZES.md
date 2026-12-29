@@ -18,6 +18,9 @@ larger views (made, imported, or a model's own, as Hidream O1's) lost it there.
 - `refs.view_size`, `plate_size`, `group_size`, `object_size` in the series config
   (`targets.refs_size`), in the editor's Series settings, Models. Order: the run's, the ref's
   own, the series config's, the image model's. Left out, nothing changes.
+- `view_size` is a budget, not each view's size (2026-12-18): each view has about as many
+  pixels, in its own shape (docs/CHARACTER_VIEWS.md: full length 9:16, waist up 3:4, face
+  square).
 - A group doesn't follow `plate_size`: at 2688x1536 Krea 2 drew six people for four.
 - `refs.tour_size`: a tour (`seriesmith/tour.py`) renders at exactly that size, its frame
   scaled and centre-cropped to it (rounded down onto H3's 16-pixel cells), so a hold taken as

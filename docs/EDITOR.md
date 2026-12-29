@@ -1028,6 +1028,14 @@ script call for is listed here.
   none on its way), each a candidate to listen to and pick, as Clone speaks in it. A
   character with no voice sample yet takes its first finished one as its sample (the series
   config gains its `voice_sample`); later ones wait for you to pick.
+- **A voice on H3.** The voice models (**Voices with:**, or a voice's own **Voice model**)
+  include H3 Ref2VA, marked **(sound only)**. On it, **Generate** renders a shot where the
+  character speaks, tiny and for its sound only, the voice made from the character's
+  description (never cloned from its sample): its longest line in a shot of its own, or
+  the line you type under **the line it says…**, always in a calm, natural, everyday voice (a
+  sample is their ordinary voice; each shot's note colours it when the shot renders). Each
+  read lands as a candidate when it's done. A character with no lines in the episode has
+  nothing for it to say: open an episode it speaks in.
 - **Dub tracks** (after the refs): the shots that have one, or whose sound is set to dub,
   as shot keyframes list only those there are: its lines, how many it has and its sound.
   **Generate** makes another; open a row for its dub tracks (play, **Use**, make another on
@@ -1138,8 +1146,9 @@ script call for is listed here.
   picture.
 - **A crop** (a place that is one part of another's plate, closer: its row says "↳ left of
   vending_alcove_night, 1.6×") gets its picture by itself, the part cut and stretched. **Upscale**
-  on its row queues that part through an upscale model (4x-UltraSharp, else RealESRGAN) on this
-  machine's ComfyUI for the detail a stretch can't give; the row then says "upscaled", and the
+  on its row queues that part through Kandinsky ImageSR 2.0 on this machine's
+  ComfyUI (the Features window has it, under Upscaling) for the detail a stretch can't give, at the **creativity** picked beside it: 0 keeps closest
+  to the plate, up to 8 draws in more of its own, which a shot on that plate then copies; the row then says "upscaled", and the
   button **Upscale again**. When the plate it's cut from changes, it's stretched again at once,
   ready to upscale again. **Generate** instead asks the edit model to draw that part anew.
 - **uncropped N** on a place's row: N medium and close shots play on its whole plate, and
@@ -1563,6 +1572,13 @@ The cut as an editable track, along the bottom of the page.
   want; elsewhere, its last frame) has **Frames › Hold this frame after it…**. It asks how long, adds a
   shot on the Hold model right after it (its who, with and size; no dialogue, so no line is
   said twice), that frame its first keyframe, and generates it.
+- **A held picture with lines** (a narrator over a freeze) is voiced when it's generated:
+  its lines on the episode's voice model (an H3 dub track, sound only, unless the episode
+  says otherwise), then the picture held over them, the voice as it came. Its **Sound**
+  card has **Its voice**: pick another voice model (an audio model makes a take of each
+  line; H3 "sound only" a dub track) and **Voice it again, then hold**. To move or trim the
+  voice, use **In the cut › Adjust… / another source** (its offset, start and level against
+  the picture; no render). Setting its **Next take** to Generate holds it silent.
 - **Double-click** opens the clip; **right-click** is the same context menu as the bin, so
   everything above — new takes, keyframes, locking, audio — is available here too.
 - **Ctrl + wheel** over the track zooms (or the slider).
@@ -1672,7 +1688,14 @@ with stems beside it.
   lane, or with its menu's **Track**. The ambience beds sit on the Ambience track (else the
   first ambience track), the shots' effects on Effects (likewise).
 - **Right-click a lane** for its menu (it opens above the click near the window's foot): every
-  lane can **Add a sound file here…** and open **Scoring (spotting)…**; Music and the hits lane
+  lane can **Add a sound file here…**, **Add a take's sound here…** and open **Scoring
+  (spotting)…**. A take's sound is a shot's take, dub track or line take, laid as a block of
+  its own that slides and trims like a sound file: a J or L cut, or a held picture's voice
+  moved. Put it on a track you add for it (an ADR track) to keep it apart from the clips'
+  own sound. The shot under the click gets it in sync at its clip's first frame (another
+  shot's sound goes where you clicked), and **Silence <shot>'s own sound in the cut** (on
+  by default) sets that clip's audio to silent so it isn't heard twice (Replace audio
+  gives it back). Music and the hits lane
   make a **New cue**; Dialogue has the shot's own sound (its Sound card, **Generate a dub
   track**, Replace audio), **Voices only** for the track with **Make voice stems**, and the shot's
   own way (keep its whole sound, or voices only); Effects makes the shot's effects (**Make

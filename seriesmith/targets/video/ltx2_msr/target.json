@@ -13,13 +13,12 @@
   },
 
   "template": {
-    "_note": "LTX-2 renders 8k+1 frames. Two stages, as Licon's sample: a base pass at half size, then the x2 latent upsampler and a refine, so the output is a multiple of 64. The final is 1664x960 (the base pass 832x480, the size MSR was measured at: smaller, a face in a three-shot is a few latent cells); sizes that aren't legal are snapped down, then shrunk under 1664 on the long side and 1.6 MP.",
+    "_note": "LTX-2 renders 8k+1 frames. Two stages, as Licon's sample: a base pass at half size, then the x2 latent upsampler and a refine, so the output is a multiple of 64. The final is 1664x960 (the base pass 832x480, the size MSR was measured at: smaller, a face in a three-shot is a few latent cells); sizes that aren't legal are snapped down. No maximum (2026-12-21; it was 1664 on the long side and 1.6 MP): 1920x1088 and 2560x1472 rendered on a 32 GB card, 129 frames, one person, in 124 and 255 s, the second leaving 13.5 GB of system RAM free.",
     "fps": "series",
     "default_fps": 24,
     "frames": {"step": 8, "base": 1, "max": 481},
     "size_multiple": 64,
-    "size_fit": "snap",
-    "max_size": {"long_side": 1664, "pixels": 1600000}
+    "size_fit": "snap"
   },
 
   "recipe": {

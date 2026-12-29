@@ -972,7 +972,10 @@ class Target:
                 # clone made in the graph, or sent as an audio reference)
                 "voice_reference": bool(r.get("voice_slots")) or "clone" in self.policies,
                 # it can dub a file: a take's sound, a dub track (jobs.apply_sound)
-                "dubs_tracks": self.supports("DUB_BY_FILE"),
+                "dubs_tracks": self.supports("DUB_BY_FILE") or self.spec.get("local_render") == "hold",
+                # a held picture: its lines voiced on a voice model, then held over them
+                # (POST /seriesmith/hold/voice, docs/HOLD_VOICES.md)
+                "voices_dialogue": bool(r.get("voices_dialogue")),
                 # frames of a take made again, the rest held (jobs.plan_range)
                 "remakes_frames": bool(self.spec.get("range") or (self.spec.get("continuous") or {}).get("latent")),
                 # it can make a dub track (a voice model: refs.voice_target)
@@ -1082,9 +1085,17 @@ class Target:
         if (s.get("target") or machine_default("video")) != self.id and self.kind == "video":
             # Not the series target (a shot or profile picked this one): the
             # pass block's model / LoRA / steps were written for another model,
-            # so only its picture size carries over (made legal by fit_size).
-            s = {k: v for k, v in s.items() if k in ("width", "height")}
-            block = {k: v for k, v in block.items() if k in ("width", "height")}
+            # so only its picture size carries over (made legal by fit_size). A `lora`
+            # naming no file (none / off / -) on a model whose own LoRA for the pass is a
+            # turbo is the show's choice to render without the turbo, not another model's
+            # file: it carries over too, and the turbo-off render takes this model's base
+            # preset (its steps and sampler). Where the pass's LoRA is something else (LTX
+            # MSR's reference sheet) it doesn't: no turbo was what the show turned off.
+            turbo = any(lora_spec(self, n, True)["tier"] == "accelerator"
+                        for n in _lora_names(base.lora))
+            keep = lambda b: {k: v for k, v in b.items() if k in ("width", "height") or (
+                turbo and k == "lora" and isinstance(v, str) and not _lora_names(v))}
+            s, block = keep(s), keep(block)
         # evaluated in this order so a bad value is reported as it always was
         width, height = int(block.get("width", base.width)), int(block.get("height", base.height))
         steps = int(block.get("steps", base.steps))

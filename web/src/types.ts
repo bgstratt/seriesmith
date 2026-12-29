@@ -1724,6 +1724,8 @@ export interface Ref {
   zoom?: number;
   /** a crop's picture: the upscale model it was made with, null when it's stretched */
   upscaled?: string | null;
+  /** and the creativity it was upscaled at (Kandinsky ImageSR, 0 to 8) */
+  creativity?: number | null;
   /** a wide place's medium and close shots on its whole plate: [shot, size] (build.uncropped) */
   uncropped?: [string, string][];
   /** a crop's close shots with no one named, when it has no description of its own: [shot, size] (build.undescribed) */
@@ -1894,6 +1896,11 @@ export interface RefEditRecord {
 export interface RefGenerateResult {
   queued: { ref: string; view: string | null; take: number; prompt_id: string; seed: Seed; target?: string }[];
   errors: { ref?: string; view?: string | null; error: string; take?: number }[];
+  /** a voice on a video voice model (H3): dub tracks of `shot`'s `line`, each landing as a candidate */
+  dub_tracks?: { shot: string; take: number; prompt_id?: string; seed?: Seed }[];
+  shot?: string;
+  line?: string;
+  target?: string;
 }
 
 /** POST /seriesmith/refs/generate-missing (Phase 8.6). */
@@ -2210,6 +2217,8 @@ export interface Target {
     voice_reference?: boolean;
     /** it can dub a track of its own: a take's sound, a dub track */
     dubs_tracks?: boolean;
+    /** a held picture: its lines voiced on a voice model, then held over them (POST /hold/voice) */
+    voices_dialogue?: boolean;
     /** it can make frames of a take again, the rest held (redo_range) */
     remakes_frames?: boolean;
     /** it can make a dub track (a voice model beside the audio targets: refs.voice_target) */

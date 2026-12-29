@@ -465,12 +465,15 @@ def _new_shot_id(blocks: list[dict], at: int) -> str:
     used = {b["shot"]["id"] for b in blocks if b["kind"] == "shot"}
     prev = next((n for b in reversed(blocks[:at]) if b["kind"] == "shot" for n in [_number(b)] if n is not None), 0)
     after = next((n for b in blocks[at:] if b["kind"] == "shot" for n in [_number(b)] if n is not None), None)
+    # as wide as the script's own ids (sh0180 -> sh0185), three digits at the least
+    widths = [len(m.group(1)) for i in used for m in [re.fullmatch(r"sh(\d+)", i)] if m]
+    width = max([3] + widths)
     wanted = prev + 10
     if after is not None and wanted >= after:
         wanted = (prev + after) // 2 if after - prev > 1 else 0
-    if not wanted or f"sh{wanted:03d}" in used:
+    if not wanted or f"sh{wanted:0{width}d}" in used:
         wanted = max(numbers, default=0) + 10
-    return f"sh{wanted:03d}"
+    return f"sh{wanted:0{width}d}"
 
 
 def _new_sequence_id(blocks: list[dict]) -> str:

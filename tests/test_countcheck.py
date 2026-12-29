@@ -194,6 +194,25 @@ class HelperTest(unittest.TestCase):
         finally:
             os.remove(fh.name)
 
+    def test_ultralytics_runs_offline(self):
+        """YOLO_OFFLINE is set before ultralytics is imported: no analytics event, no DNS."""
+        from seriesmith.helpers import counts as H
+        seen = []
+
+        class FakeYOLO:
+            def __init__(self, path):
+                seen.append(os.environ.get("YOLO_OFFLINE"))
+
+        fake = mock.MagicMock(YOLO=FakeYOLO)
+        with mock.patch.dict(os.environ, {}, clear=False), \
+                mock.patch.dict(sys.modules, {"ultralytics": fake}), \
+                mock.patch.object(H, "trusted", side_effect=lambda p, k: p), \
+                mock.patch.object(H, "frames", return_value=iter(())), \
+                mock.patch("builtins.print"):
+            os.environ.pop("YOLO_OFFLINE", None)
+            self.assertEqual(H.main(["v.mp4", "--person", "p.pt", "--face", "f.pt"]), 0)
+        self.assertEqual(seen, ["1", "1"])
+
 
 if __name__ == "__main__":
     unittest.main()

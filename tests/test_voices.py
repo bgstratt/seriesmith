@@ -222,6 +222,26 @@ class StateTest(unittest.TestCase):
         self.assertEqual([q["shot"] for q in queued], ["sh010"])
 
 
+    def test_follow_queues_what_voices_only_needs(self):
+        """A take the cut plays on a voices-only shot gets its stem as soon as it plays
+        (a take lands, a pick, the mix saved): not a shot voices only leaves alone."""
+        class R:
+            def __init__(self):
+                self.asked = []
+
+            def enqueue_voice(self, root, pass_, shot, take, backend):
+                self.asked.append(shot)
+                return f"job-{shot}"
+        r = R()
+        self.assertEqual(VO.follow(r, self.root, "final"), [])          # no voices only
+        MX.save(self.root, {"final": {"voices": {"sh020": {"voices_only": True},
+                                                 "sh030": {"voices_only": True}}}})
+        split(self.takes["sh030"])
+        self.assertEqual([q["shot"] for q in VO.follow(r, self.root, "final")], ["sh020"])
+        self.assertEqual(VO.follow(r, self.root, "final", ["sh010"]), [])   # not voices only
+        self.assertEqual(r.asked, ["sh020"])
+
+
 def wav_bytes(seconds: float = 1.0, rate: int = 44100) -> bytes:
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:

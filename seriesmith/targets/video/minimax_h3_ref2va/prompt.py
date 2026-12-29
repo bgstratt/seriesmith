@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from seriesmith.core import framing
 from seriesmith.core.series_config import is_animal, is_person, members, members_are
-from seriesmith.targets.prose import clause, join_and as _and  # noqa: F401
+from seriesmith.targets.prose import clause, delivery_phrase, join_and as _and  # noqa: F401
 
 
 COUNT_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
@@ -298,17 +298,21 @@ def framing_sentence(shot: dict, subjects: list[str], subj: dict, unref: list[st
 def dialogue_lines(shot: dict, speaker_label, subj: dict, copying: bool) -> list[str]:
     """The shot's lines, each `<label>, <how it's said>, says, <d>[English] ...</d>`. "says" is
     the last thing before the words: told after it, how a line is said gets read aloud as part
-    of it (a V.O. "on the truck radio"), or an off-screen line goes to whoever is on screen."""
+    of it (a V.O. "on the truck radio"), or an off-screen line goes to whoever is on screen.
+    The line's note comes last of how, as its delivery: said first, "a booming movie-trailer
+    voice" read as who the voice is, and the sample's own delivery won."""
     desc: list[str] = []
     for d in shot["dialogue"]:
         mode = d.get("mode", "")
-        how = [d["delivery"]] if d["delivery"] else []
+        how = []
         if mode == "vo":
             how.append("in an off-screen voiceover")
         elif mode == "os":
             how.append("from off-screen, outside the frame")
         if copying:
             how.append("in the recorded voice from <Audio 1>")
+        if d["delivery"]:
+            how.append(delivery_phrase(d["delivery"]))
         label = speaker_label(d["who"])
         lead = f"{label}, {', '.join(how)}," if how else label
         line = f"{lead} says{':' if mode else ','} <d>[English] {d['line']}</d>"
@@ -513,7 +517,12 @@ def build_prompt(shot: dict, seq: dict, series_cfg: dict, panels: int,
                        f"sounds described below are added around it.")
         elif shot["_policy"] == "clone":
             for i, who in enumerate(spoken, start=1):
+                # a line with a note: its delivery is the line's, the sample's only its timbre
+                noted = any(d["who"] == who and d.get("delivery") for d in shot["dialogue"])
                 ret.append(
+                    f"<Audio {i}>: reference - {spk[who]} follows its voice timbre without "
+                    f"copying the original signal, and speaks each line with the delivery the "
+                    f"dialogue gives it." if noted else
                     f"<Audio {i}>: reference - {spk[who]} follows its voice timbre and "
                     f"delivery without copying the original signal.")
         else:

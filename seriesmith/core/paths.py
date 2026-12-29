@@ -25,6 +25,8 @@ elsewhere on the disk. Importing from anywhere on the PC is unchanged: an import
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import os
 import re
 
@@ -102,10 +104,36 @@ def is_network(p: str) -> bool:
     return os.name == "nt" and isinstance(p, str) and _lexical(p).startswith("\\\\")
 
 
+# real()'s answers kept while one answer is made (one_resolve): a Refs listing of a long
+# show resolved the show folder and its files' paths 7,000 times, a second of the listing
+_RESOLVED: contextvars.ContextVar[dict | None] = contextvars.ContextVar("one_resolve", default=None)
+
+
+@contextlib.contextmanager
+def one_resolve():
+    """Within it, real() resolves a path's links once (takes.one_look enters it)."""
+    token = _RESOLVED.set({} if _RESOLVED.get() is None else _RESOLVED.get())
+    try:
+        yield
+    finally:
+        _RESOLVED.reset(token)
+
+
 def real(p: str, trusted=()) -> str:
     """`p` with its links resolved, for comparing folders. A network path is resolved only
     under a project folder or one of `trusted` that is itself on that share; any other is
     returned as written, untouched, so it compares as outside every folder on this PC."""
+    memo = _RESOLVED.get()
+    if memo is None:
+        return _real_now(p, trusted)
+    trusted = tuple(trusted or ())
+    key = (p, trusted)
+    if key not in memo:
+        memo[key] = _real_now(p, trusted)
+    return memo[key]
+
+
+def _real_now(p: str, trusted=()) -> str:
     if foreign(p, trusted):
         return _lexical(p)
     return os.path.normcase(os.path.realpath(os.path.abspath(p)))

@@ -1,8 +1,11 @@
-# Kandinsky SR 2.0: tried and dropped
+# Kandinsky SR 2.0: tried and dropped for video
 
-Dropped 2026-11-27, with nothing of it left in seriesmith. This is the record of what was
-tried and why, so it isn't tried again blind. Bring it back only if a newer version does
-better, or someone asks for it.
+Dropped 2026-11-27 as an upscaler of takes. This is the record of what was tried and why, so
+it isn't tried again blind. Bring it back for video only if a newer version does better, or
+someone asks for it.
+
+**Since 2026-12-21 ImageSR 2.0 upscales a plate's crops** (pictures only), on ComfyUI's own
+nodes, no pack: docs/PLATE_VARIANTS.md has the comparison. Nothing below about video changed.
 
 ## What it was
 

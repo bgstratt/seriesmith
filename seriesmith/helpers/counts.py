@@ -12,6 +12,10 @@ prints one JSON object on stdout: {"fps", "frames": [[t, people, faces], ...]}, 
 The weights are PyTorch pickles, which can run code as they load. So a file is loaded only
 when its sha256 is the one countcheck.WEIGHTS records (checked here, just before loading):
 another file of the same name is refused, never loaded.
+
+ultralytics runs offline (YOLO_OFFLINE, set before it's imported). Otherwise it looks up two
+DNS names as it loads, and on every predict it posts a usage event to Google Analytics when
+its settings' `sync` is on (the default). The weights are local files, so nothing is lost.
 """
 from __future__ import annotations
 
@@ -61,6 +65,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--fps", type=float, default=8.0)
     ap.add_argument("--conf", type=float, default=0.5)
     a = ap.parse_args(argv)
+    os.environ["YOLO_OFFLINE"] = "1"            # before ultralytics is imported: no analytics, no DNS
     try:
         person_pt, face_pt = trusted(a.person, "person"), trusted(a.face, "face")
         from ultralytics import YOLO

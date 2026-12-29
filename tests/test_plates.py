@@ -60,6 +60,53 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(SC.location_master(got, "alcove_back_right"), "alcove")
 
 
+class WorkOrderTest(unittest.TestCase):
+    """The build's work order (refs_todo): a crop is cut from its master's plate, so a shot on
+    a crop needs the master even when no shot names it (What's Your 20? ep01 sh030, 2026-12-18:
+    the crop listed missing, its master nowhere, and `seriesmith refs` never made it)."""
+    CROP = "../refs/_bg/alcove_left.png"
+    MASTER = "../refs/_bg/alcove.png"
+
+    def report(self, needed, blocked=None):
+        return {"needed": needed, "blocked_shots": blocked or {}}
+
+    def test_a_needed_crop_brings_its_master(self):
+        from seriesmith import build as B
+        c = SC.series_config_from(cfg())
+        r = B.with_crop_masters(self.report(
+            {self.CROP: {"kind": "background plate", "prompt": "p"}}, {self.CROP: ["sh030", "sh080"]}), c)
+        self.assertIn(self.MASTER, r["needed"])
+        self.assertEqual(r["needed"][self.MASTER]["kind"], "background plate")
+        self.assertIn("vending alcove", r["needed"][self.MASTER]["prompt"])
+        self.assertEqual(r["blocked_shots"][self.MASTER], ["sh030", "sh080"])
+
+    def test_a_master_already_listed_gets_the_crops_shots(self):
+        from seriesmith import build as B
+        c = SC.series_config_from(cfg())
+        r = B.with_crop_masters(self.report(
+            {self.CROP: {"kind": "background plate", "prompt": "p"},
+             self.MASTER: {"kind": "background plate", "prompt": "mine"}},
+            {self.CROP: ["sh170"], self.MASTER: []}), c)
+        self.assertEqual(r["needed"][self.MASTER]["prompt"], "mine")
+        self.assertEqual(r["blocked_shots"][self.MASTER], ["sh170"])
+
+    def test_unchanged_without_a_crop(self):
+        from seriesmith import build as B
+        rep = self.report({self.MASTER: {"kind": "background plate", "prompt": "p"}})
+        self.assertIs(B.with_crop_masters(rep, SC.series_config_from(cfg())), rep)
+
+    def test_the_plate_hint_is_the_series_size(self):
+        """A vertical show's plates were hinted at 1344x768, the landscape size the H3 targets'
+        `size_hints` were written with; the hint takes the series' final render size."""
+        from seriesmith import build as B
+        rep = {"size_hints": {"background plate": "1344x768 (the render resolution)",
+                              "prop reference": "1024x1024 or larger"}}
+        got = B.with_render_size(rep, "768x1344")["size_hints"]
+        self.assertEqual(got["background plate"], "768x1344 (the render resolution)")
+        self.assertEqual(got["prop reference"], "1024x1024 or larger")
+        self.assertIs(B.with_render_size(rep, "1344x768"), rep)
+
+
 class BoxTest(unittest.TestCase):
     def test_parts(self):
         self.assertEqual(SC.crop_box(1600, 900, "center", 2), (400, 225, 1200, 675))
@@ -113,6 +160,21 @@ class NotDrawnTest(_Episode):
         self.assertIn("cut from its plate", why["location:alcove_left"])
         by = {r.id: r for r in R.series_refs(s)}
         self.assertIsNone(R.cut_not_drawn(by["location:alcove"]))
+
+    def test_a_master_only_its_crop_uses_is_still_made(self):
+        """A shot names the crop, never its master: the master is what the crop is cut from, so
+        generate missing makes it (2026-12-20: Pickett Hollow's sheriff office)."""
+        from unittest import mock
+        from seriesmith import refs as R
+        os.remove(self.master)
+        s = R.load_series(self.ep)
+        use = {"location:alcove_left": {"proxy": ["sh010"], "final": ["sh010"]}}
+        with mock.patch.object(R, "used_by", lambda s, refs: use):
+            todo, skipped = R.missing_series(s, "final")
+        self.assertEqual([r.id for r, _ in todo], ["location:alcove"])
+        self.assertIn("cut from its plate", {k["ref"]: k["reason"] for k in skipped}["location:alcove_left"])
+        with mock.patch.object(R, "used_by", lambda s, refs: {}):
+            self.assertEqual(R.missing_series(s, "final")[0], [])          # nothing used: nothing made
 
     def test_refs_all_lists_the_master_not_its_crop(self):
         import subprocess
@@ -197,15 +259,52 @@ class _Run:
 
 
 class UpscaleTest(_Episode):
-    def test_pick_model(self):
-        self.assertEqual(PL.pick_model(["RealESRGAN_x2.pth", "4x-UltraSharp.pth"]), "4x-UltraSharp.pth")
-        self.assertEqual(PL.pick_model(["other.pth"]), "other.pth")
-        self.assertEqual(PL.pick_model(None), "4x-UltraSharp.pth")
-        self.assertEqual(PL.pick_model(["a.pth"], "a.pth"), "a.pth")
+    def backend(self, unets=(PL.KANDINSKY,), vaes=("ae.safetensors",), ups=("a.pth",), node=True):
+        def combo(field, names):
+            return {"input": {"required": {field: [list(names)]}}}
+        info = {"UNETLoader": combo("unet_name", unets), "VAELoader": combo("vae_name", vaes),
+                "UpscaleModelLoader": combo("model_name", ups)}
+        if node:
+            info[PL.KANDINSKY_NODE] = {}
+        return type("B", (), {"object_info": lambda self: info})()
+
+    def test_pick(self):
+        # Kandinsky ImageSR (compared 2026-12-21: RealESRGAN smeared mist and crushed shadows),
+        # found in a subfolder too; an upscale model only when it's named
+        k = {"model": PL.KANDINSKY, "file": PL.KANDINSKY, "vae": "ae.safetensors"}
+        self.assertEqual(PL.pick(self.backend()), k)
+        self.assertEqual(PL.pick(self.backend(unets=["sr\\" + PL.KANDINSKY], vaes=["flux/ae.safetensors"])),
+                         dict(k, file="sr\\" + PL.KANDINSKY, vae="flux/ae.safetensors"))
+        self.assertEqual(PL.pick(self.backend(unets=[]), "a.pth"), {"model": "a.pth"})
+        self.assertEqual(PL.pick(object()), k)                       # it can't say: the job will
         with self.assertRaises(ValueError):
-            PL.pick_model([])
-        with self.assertRaises(ValueError):
-            PL.pick_model(["a.pth"], "b.pth")
+            PL.pick(self.backend(), "b.pth")
+
+    def test_pick_says_what_is_missing(self):
+        with self.assertRaises(ValueError) as cm:
+            PL.pick(self.backend(unets=["other.safetensors"]))
+        self.assertIn(PL.KANDINSKY, str(cm.exception))
+        self.assertNotIn("ae.safetensors", str(cm.exception))
+        self.assertIn("Features", str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            PL.pick(self.backend(vaes=[]))
+        self.assertIn("ae.safetensors", str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            PL.pick(self.backend(node=False))
+        self.assertIn("update ComfyUI", str(cm.exception))
+
+    def test_the_kandinsky_graph(self):
+        c = {"size": (1350, 760), "want": {"zoom": 2.2}}
+        g = PL.job_graph(__file__, {"model": PL.KANDINSKY, "file": "sr/k", "vae": "v"}, c)
+        self.assertEqual((g["size"]["inputs"]["width"], g["size"]["inputs"]["height"]), (1360, 768))
+        self.assertEqual((g["merge"]["inputs"]["final_width"], g["merge"]["inputs"]["final_height"]), (1360, 768))
+        self.assertEqual(g["sigmas"]["inputs"], {"scale": 2.2, "creativity": 0.0})
+        self.assertEqual((g["model"]["inputs"]["unet_name"], g["vae"]["inputs"]["vae_name"]), ("sr/k", "v"))
+        self.assertEqual(g["tiles"]["inputs"]["overlap"], g["merge"]["inputs"]["overlap"])
+        from seriesmith import features as FT
+        self.assertEqual({n["class_type"] for n in g.values()} - FT.CORE_CLASSES, set())
+        g = PL.job_graph(__file__, {"model": "a.pth"}, c)                # one asked for by name
+        self.assertEqual(g["model"]["inputs"]["model_name"], "a.pth")
 
     def test_the_part_and_the_graph(self):
         from PIL import Image
@@ -221,6 +320,32 @@ class UpscaleTest(_Episode):
         self.assertEqual(g["model"]["inputs"]["model_name"], "4x-UltraSharp.pth")
         self.assertEqual((g["fit"]["inputs"]["width"], g["fit"]["inputs"]["height"]), (160, 90))
         self.assertEqual(g["save"]["inputs"]["images"], ["fit", 0])
+
+    def test_creativity(self):
+        from unittest import mock
+        from seriesmith import api as A, refs as R
+        c = {"size": (160, 90), "want": {"zoom": 1.6}}
+        k = {"model": PL.KANDINSKY, "file": "k", "vae": "v"}
+        self.assertEqual(PL.job_graph(__file__, k, c, 8)["sigmas"]["inputs"]["creativity"], 8.0)
+        PL.make_crops(self.ep)
+        PL.collect_upscale(self.ep, PL.crop_of(self.ep, "alcove_left"), PL.KANDINSKY, _Run(_Out("blue")),
+                           "succeeded", 6)
+        self.assertEqual(R._crop_upscaled(self.crop), {"upscaled": PL.KANDINSKY, "creativity": 6})
+        self.assertEqual(R._crop_upscaled(None), {"upscaled": None, "creativity": None})
+        ctx = mock.Mock()
+        ctx.runner.enqueue_crop_upscale.return_value = "j1"
+        with mock.patch.object(A, "check_ep", lambda ctx, ep: ep), \
+                mock.patch.object(A, "_opt_backend", lambda ctx, body: None):
+            def post(**kw):
+                return A.post_refs_upscale_crop(ctx, {"ep": self.ep, "crops": ["alcove_left"], **kw})
+            self.assertEqual(post(creativity=8)[1]["queued"], [{"id": "alcove_left", "job": "j1"}])
+            ctx.runner.enqueue_crop_upscale.assert_called_with(self.ep, "alcove_left", "local", None, 8)
+            post()
+            ctx.runner.enqueue_crop_upscale.assert_called_with(self.ep, "alcove_left", "local", None, 0)
+            for bad in ({"creativity": 9}, {"creativity": -1}, {"creativity": True}, {"creativity": "4"},
+                        {"creativity": 4, "model": "a.pth"}):
+                with self.assertRaises(A.ApiError, msg=bad):
+                    post(**bad)
 
     def test_collected_then_current(self):
         from PIL import Image

@@ -97,7 +97,8 @@ is one of those two.
   its chain, the kitchen's ticket rail). A wardrobe variant's views, made as edits of the
   character's, keep the face, glasses and pose and change only the clothes.
 - "A plain flat neutral background" came back as a transparency checkerboard behind two of four
-  views; the backdrop is now said as a colour (`BACKDROP`), and the four views come back on it.
+  views; the backdrop is now said as a colour (`BACKDROP`: light grey, white since 2026-12-17,
+  docs/CHARACTER_VIEWS.md), and the four views come back on it.
 - A free edit ("night, the lights off, a red exit sign") kept the plate's layout exactly
   (Snapback), and a keyframe with Ada's view and the kitchen's plate put her, unchanged, small
   and full-length into that kitchen as its wide framing asks.

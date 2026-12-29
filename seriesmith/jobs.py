@@ -17,7 +17,8 @@ What a job renders is decided here, in this order (later wins):
     built shotlist entry  ->  overrides.json  ->  the request (CLI flags / redo dialog)
 
 Seeds: a shot's first take uses the built seed (`stable_seed`, from the ids).
-A redo gets a NEW seed unless asked for the same one. A seed pinned in
+A redo gets a NEW seed unless asked for the same one, and so does a take asked
+for while another of the shot's is still queued (it has the built seed already). A seed pinned in
 overrides.json, or typed in the request, beats both. The seed actually used is
 recorded in the sidecar with where it came from (`seed_source`).
 
@@ -900,6 +901,11 @@ class Comfy:
         """/object_info: every node class the running ComfyUI knows."""
         return self._json("/object_info", timeout=120)
 
+    def node_info(self, ctype: str) -> dict:
+        """/object_info/<ctype>: {ctype: its info}, or {} when ComfyUI hasn't that class."""
+        from urllib.parse import quote
+        return self._json(f"/object_info/{quote(ctype, safe='')}", timeout=30) or {}
+
     def delete_queued(self, pids) -> None:
         """Drop pending prompts from the queue (a running one is not affected)."""
         self._json("/queue", {"delete": list(pids)}, timeout=10)
@@ -925,6 +931,78 @@ class Comfy:
             self._json("/interrupt", {"prompt_id": prompt_id} if prompt_id else {})
         except Exception:
             pass
+
+
+class ComfyAskFailed(RuntimeError):
+    """NodeInfo couldn't ask ComfyUI about a node class (it stopped answering)."""
+
+
+class NodeInfo(dict):
+    """/object_info as a mapping that asks ComfyUI for a node class the first time it's
+    looked up (`fetch(ctype)`: /object_info/<ctype>'s answer), never for the whole list.
+    The whole list is one request that runs every node's INPUT_TYPES in ComfyUI's own
+    loop: with a node pack that walks the output folder for its menu it took 17 s, and
+    ComfyUI answered no other node question meanwhile. For what looks classes up by
+    name (readiness); something that walks every class gets the whole list (`full()`)."""
+
+    def __init__(self, fetch, full, known: dict | None = None):
+        super().__init__()
+        self._fetch, self._full, self._asked, self._whole = fetch, full, set(), False
+        for ctype, answer in (known or {}).items():     # {ctype: fetch(ctype)} already asked
+            self._asked.add(ctype)
+            if (answer or {}).get(ctype) is not None:
+                dict.__setitem__(self, ctype, answer[ctype])
+
+    def _ask(self, ctype) -> None:
+        if self._whole or ctype in self._asked or not isinstance(ctype, str):
+            return
+        try:
+            got = (self._fetch(ctype) or {}).get(ctype)
+        except Exception as e:                            # noqa: BLE001  said as one kind
+            raise ComfyAskFailed(f"/object_info/{ctype}: {e}") from e
+        self._asked.add(ctype)
+        if got is not None:
+            dict.__setitem__(self, ctype, got)
+
+    def _all(self) -> None:
+        if not self._whole:
+            dict.update(self, self._full())
+            self._whole = True
+
+    def __contains__(self, ctype) -> bool:
+        self._ask(ctype)
+        return dict.__contains__(self, ctype)
+
+    def __getitem__(self, ctype):
+        self._ask(ctype)
+        return dict.__getitem__(self, ctype)
+
+    def get(self, ctype, default=None):
+        self._ask(ctype)
+        return dict.get(self, ctype, default)
+
+    def __iter__(self):
+        self._all()
+        return dict.__iter__(self)
+
+    def __len__(self) -> int:
+        self._all()
+        return dict.__len__(self)
+
+    def __bool__(self) -> bool:
+        return True
+
+    def keys(self):
+        self._all()
+        return dict.keys(self)
+
+    def values(self):
+        self._all()
+        return dict.values(self)
+
+    def items(self):
+        self._all()
+        return dict.items(self)
 
 
 def choices_in(object_info: dict, ctype: str, field_name: str,
@@ -1255,6 +1333,8 @@ class RenderRequest:
     # does best) or "generate" (the model makes each voice from its `voice` line: a voice
     # sample made on the video model, cut from the dub track: docs/EDITOR.md)
     dub_voice: str = "clone"
+    dub_line: str | None = None        # a dub track's words in place of the shot's (a voice sample's own line)
+    dub_line_by: str | None = None     # ...the character who says them (its name, as the prompt has it)
     # frames of one take made again, the rest of its latent and its sound held
     # (range_latent): {"take": n, "first": frame, "last": frame}, and `prompt`
     # when those frames should ask something else than the take did. A take with
@@ -1660,6 +1740,24 @@ def built_values(shot: dict, dflt: dict) -> tuple[str, list[dict] | None, int]:
     return model, loras, int(shot.get("steps", dflt.get("steps", 4)))
 
 
+def _held_dub_length(built_target, target, built: dict, shot: dict, notes: list) -> dict:
+    """A held picture's dub track, no longer than the hold. A model's grid rounds a length up
+    (H3: 17k+5 frames, so a 96-frame hold asks for 107) and the model paces the line to fill it,
+    so it would run past the hold's end: here it's rounded down onto the grid instead."""
+    from seriesmith import hold as H
+    if not H.is_hold(built_target):
+        return shot
+    want, have = int(built.get("length") or 0), int(shot.get("length") or 0)
+    tmpl = target.template
+    if not want or have <= want or want < tmpl.base:
+        return shot
+    fit = tmpl.step * ((want - tmpl.base) // tmpl.step) + tmpl.base
+    secs = float(built.get("duration") or 0) * fit / want     # the hold's seconds per frame
+    notes.append(f"the dub track is {fit} frames, inside the hold's {want} "
+                 f"({target.short} renders {tmpl.step}k+{tmpl.base})")
+    return {**shot, "length": fit, **({"duration": round(secs, 3)} if secs else {})}
+
+
 def _drop_gray_card(root: str, sid: str, target) -> None:
     """A storyboard stand-in's gray card (core/board.gray_card) is only ever for the hold target.
     On any other model it would be a first frame nobody chose, so the shot goes back to having
@@ -1757,6 +1855,11 @@ def plan_job(root: str, pass_: str, doc: dict, index: int, req: RenderRequest,
     # write the shot without those refs when it can.
     _drop_gray_card(root, sid, target)
     missing = missing_refs(root, sdoc, shot)
+    if (req.continuity or {}).get(sid):
+        # its first frame is cut from the shot before as its render starts
+        # (refs.refresh_continuity's `live`, runner.enqueue_render): not there yet
+        # is not missing (a held end shot after a shot rendering in this run)
+        missing = [r for r in missing if r.get("role") != "first"]
     sound = None if req.dub_track else T.shot_sound(overrides or {}, sid)
     if sound and sound["mode"] == "dub" and sound["dub"]["from"] != "track":
         # dubbed to a take's or a dub track's sound: the speakers' samples
@@ -1812,6 +1915,9 @@ def plan_job(root: str, pass_: str, doc: dict, index: int, req: RenderRequest,
 
     # seed: typed > pinned in overrides > (same | new | first take: built)
     built_seed = int(shot.get("seed", 0))
+    # a take queued while another of this shot's waits or runs: that one has the
+    # built seed, so this one gets its own (else the two render the same)
+    pending = any(t.status == "queued" for t in here)
     if req.seed is not None:
         seed, source = int(req.seed), "typed"
     elif "seed" in ov and req.seed_mode != "new":
@@ -1819,7 +1925,7 @@ def plan_job(root: str, pass_: str, doc: dict, index: int, req: RenderRequest,
         overridden.append("seed")
     elif req.seed_mode == "same":
         seed, source = built_seed, "same"
-    elif req.seed_mode == "new" or (req.seed_mode == "auto" and action == "redo"):
+    elif req.seed_mode == "new" or (req.seed_mode == "auto" and (action == "redo" or pending)):
         seed, source = (rng or random.SystemRandom()).getrandbits(NEW_SEED_BITS), "new"
     else:
         seed, source = built_seed, "stable"
@@ -1855,7 +1961,12 @@ def plan_job(root: str, pass_: str, doc: dict, index: int, req: RenderRequest,
         plan_range(job, req.redo_range, takes)
     if req.dub_track and job.runs:
         apply_sound(job, {"mode": "generate" if req.dub_voice == "generate" else "clone"})
+        job.shot = _held_dub_length(built_target, target, built, job.shot, job.notes)
+        if job.recompiled:
+            job.recompiled = _held_dub_length(built_target, target, built, job.recompiled, [])
         job.prompt = voice_only_prompt(job.prompt)
+        if req.dub_line:
+            said_instead(job, target, req.dub_line, req.dub_line_by)
         job.notes.append(f"a dub track: the shot rendered for its sound only, at "
                          f"{job.width}x{job.height}, kept apart from its takes")
     elif sound and job.runs:
@@ -1894,6 +2005,54 @@ def voice_only_prompt(prompt):
         return prompt
     out = re.sub(r"(?m)^(overall_soundscape:).*$", lambda m: f"{m.group(1)} {VOICE_SOUND}", prompt)
     return re.sub(r"(?m)^(non_diegetic_music:).*$", lambda m: f"{m.group(1)} N/A", out)
+
+
+DIALOGUE = re.compile(r"<d>(\[[^\]<]*\]\s*)?(.*?)</d>", re.S)
+# a speaker's tag and its delivery before "says" ("(S1), gasping, says, <d>"): a voice sample's is plain
+DELIVERY = re.compile(r"(\(S\d+\))(?:,[^<]*?)?(\s*says,\s*<d>)")
+PLAIN = ", in a calm, natural, everyday speaking voice,"
+
+
+def said_instead(job: Job, target, words: str, name: str | None = None) -> None:
+    """A dub track saying `words` in place of the shot's lines (a voice sample): the prompt's
+    first spoken line has them, said plainly (its delivery note "in a calm, natural, everyday
+    speaking voice", whatever the shot's was: a sample is the character's ordinary voice, each
+    shot's note colours it when the shot clones it), any other line is dropped, and the track is
+    as long as they take to say (a second's air, on the model's grid). `name`: the character whose
+    line it is (its <Subject N> in the prompt), else the first who speaks."""
+    from seriesmith.targets.audio.common import spoken_seconds
+    words = " ".join(words.split())
+    seen = []
+    flat = json.dumps(job.prompt)
+    m = re.search(r"<Subject (\d+)> is " + re.escape(name) + r"\b", flat) if name else None
+    who = f"<Subject {m.group(1)}>" if m else None
+
+    def line(text: str) -> str | None:
+        """A text line with a spoken line in it: the character's first said plainly with `words`,
+        every other gone."""
+        if "<d>" not in text:
+            return text
+        if seen or (who and not text.lstrip().startswith(who)):
+            return None
+        seen.append(1)
+        text = DIALOGUE.sub(lambda m: f"<d>{m.group(1) or ''}{words}</d>", text, count=1)
+        return DELIVERY.sub(lambda m: m.group(1) + PLAIN + m.group(2), text, count=1)
+
+    def walk(p):
+        if isinstance(p, list):
+            return [walk(x) for x in p]
+        if not isinstance(p, str):
+            return p
+        return "\n".join(x for x in (line(t) for t in p.split("\n")) if x is not None)
+    job.prompt = walk(job.prompt)
+    if not seen:
+        raise ValueError(f"{job.id}'s prompt has no spoken line to say {words!r} in its place")
+    fps = job.fps or 24.0
+    frames = target.template.snap(max(1, round((spoken_seconds(words) + 1.0) * fps)))
+    for k in ("shot", "recompiled"):              # rendering anyway, the recompile is what's read
+        if getattr(job, k):
+            setattr(job, k, {**getattr(job, k), "length": frames, "duration": round(frames / fps, 3)})
+    job.notes.append(f"says {words!r} in place of its lines, {frames} frames")
 
 
 def parse_size(v) -> tuple[int, int]:
@@ -3576,6 +3735,10 @@ def apply_sound(job: Job, sound: dict) -> None:
             return
         src = sound["dub"]
         dub = "dub_keep_foley" if sound.get("keep_foley", True) else "dub"
+        from seriesmith import hold as H
+        held = H.is_hold(t)
+        if held:
+            dub = "dub"                  # a held picture makes nothing of its own to keep under it
         if src["from"] == "track":
             if entry.get("audio_policy") != dub:
                 if "audio_in" not in entry:
@@ -3584,15 +3747,16 @@ def apply_sound(job: Job, sound: dict) -> None:
                 recompile_sound(job, dub)
             job.dub_label = "the recorded track"
             return
-        if not t.supports("DUB_BY_FILE"):
+        if not (held or t.supports("DUB_BY_FILE")):
             raise ValueError(f"{t.short} can't dub a track of its own")
         sound_file, label = T.dub_source(job.root, job.id, src)
         if not sound_file:
             raise ValueError(f"its dub track, {label}, isn't a finished take with sound")
         from seriesmith import audiocut as AC
         level = AC.levelled(sound_file)
-        # a line, or another shot's sound, wasn't made to this shot's length: the shot follows it
-        follows = src["from"] == "line" or (src.get("shot") or job.id) != job.id
+        # a line, or another shot's sound, wasn't made to this shot's length: the shot follows it.
+        # A held picture never does: its length is the edit's, and the voice is laid in it (hold.py)
+        follows = not held and (src["from"] == "line" or (src.get("shot") or job.id) != job.id)
         long = AC.duration(level) if follows else None
         recompile_sound(job, dub, os.path.relpath(level, job.root).replace(os.sep, "/"),
                         seconds=long + DUB_AIR if long else None)

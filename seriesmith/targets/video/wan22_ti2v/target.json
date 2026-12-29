@@ -24,12 +24,11 @@
   "nodes": ["LoadImage"],
 
   "template": {
-    "_note": "Wan 2.2 5B (TI2V) renders 4k+1 frames at 24 fps (the user's saved workflow saves at 24; the model card's 121 frames = 5 s at 24 fps is what it was trained on, so a longer shot is a warning, and past 241 frames, 10 s, it must be split). Width and height are multiples of 32 (Wan22ImageToVideoLatent's step: the 5B VAE compresses 16x); sizes that aren't legal are snapped down, then shrunk under 1280x704 (the model's optimal size).",
+    "_note": "Wan 2.2 5B (TI2V) renders 4k+1 frames at 24 fps (the user's saved workflow saves at 24; the model card's 121 frames = 5 s at 24 fps is what it was trained on, so a longer shot is a warning, and past 241 frames, 10 s, it must be split). Width and height are multiples of 32 (Wan22ImageToVideoLatent's step: the 5B VAE compresses 16x); sizes that aren't legal are snapped down; no maximum (removed 2026-12-21; it was 1280x704, the model's optimal size).",
     "fps": 24,
     "frames": {"step": 4, "base": 5, "max": 241},
     "size_multiple": 32,
     "size_fit": "snap",
-    "max_size": {"long_side": 1280, "pixels": 901120},
     "trained_frames": 121
   },
 

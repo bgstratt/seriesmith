@@ -829,6 +829,12 @@ Every file any target names. `seriesmith targets` tells you which of these your 
 |---|---|---|---|---|
 | `qwen3_asr_0.6b_bf16.safetensors` | `models/asr/` | required | `drama3` | [PedroMarinhoDev/Qwen3-ASR-ComfyUI](https://huggingface.co/PedroMarinhoDev/Qwen3-ASR-ComfyUI/resolve/main/qwen3_asr_0.6b_bf16.safetensors) |
 
+**ace-music-v1-flash** (`ace-music-v1-flash`)
+
+| File | ComfyUI folder | Tier | Targets | Download |
+|---|---|---|---|---|
+| `ace_music_v1_flash_int8_convrot.safetensors` | `models/checkpoints/` | required | `ace_music_flash` | [Comfy-Org/ACE-Music-V1-Flash](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash/resolve/main/checkpoints/ace_music_v1_flash_int8_convrot.safetensors) |
+
 **ace-step-1.5** (`ace-step-1.5`)
 
 | File | ComfyUI folder | Tier | Targets | Download |

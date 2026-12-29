@@ -29,7 +29,7 @@ and ambience under the lines, and the export writes the finished sound, its stem
   **Sound** and downloads it: the voice stems (Hybrid Demucs, seriesmith's own node), the
   ambience model (MMAudio, the default), the effects models (H3 FL2VA, the default) and the
   music models (Stable Audio 3, the default, and Magenta RealTime 2 for score; YuE2, the
-  default, and MiniMax Music 3 for songs). What each needs is in
+  default, MiniMax Music 3 and ACE Music V1 Flash for songs). What each needs is in
   [FULL_SETUP.md](FULL_SETUP.md), "Sound".
 - **Open the sound lanes.** **Sound** in the timeline's header unfolds a hits lane and the
   four tracks under the clips: Dialogue, Effects, Ambience, Music. **Scoring**, beside it,
@@ -57,8 +57,9 @@ bit of music at every cut.
 - **Turn it on**: right-click the Dialogue lane ▸ **Voices only**, or its head's **⋮**, or the
   Refs tab's **Dialogue** section.
 - **Make voice stems** beside it splits every take the cut plays: a job a take in Jobs, about
-  a second each once loaded. It says how many are split ("8/10 shots split"). A take rendered
-  again is split again when you ask.
+  a second each once loaded. It says how many are split ("8/10 shots split"). After that it
+  keeps up by itself: a new take on a voices-only shot (rendered, or picked) has its stem
+  queued as soon as the cut plays it, and so does every shot you turn voices only on.
 - A shot whose stem isn't there yet **plays its whole sound**, never silence, with a warning
   mark on the lane. A shot the script gives **no lines** is silent on the Dialogue track (its
   stem would only hold the model's ad-libs and murmurs).
@@ -82,7 +83,10 @@ room across its cuts.
   ([AUTHORING.md](AUTHORING.md), "What a place sounds like"). Or write it in the editor (below).
 - **Make it**: the Refs tab's **Ambience** section lists each place, its words, how many shots
   it plays under and whether its bed is made: open a row to **Make it**, hear the takes and
-  pick one. **+ Bed** on the Ambience head lists the places the cut is at, takes new words
+  pick one. A bed you haven't picked takes its **newest take** by itself, when the episode
+  is next assembled or listed, and keeps it (a bed is shared by every episode set there, so a
+  new take waits for your pick rather than replacing it). Until you pick one, the export and
+  the master say "picked automatically: listen and pick one". **+ Bed** on the Ambience head lists the places the cut is at, takes new words
   (written into the series config) and makes the bed. Or right-click the Ambience lane over a
   shot ▸ **Make <place>'s ambience bed**.
 - **On the lane** the beds are dashed blocks named for their place, laid from the cut (they

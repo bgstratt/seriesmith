@@ -511,6 +511,18 @@ class AssembleMixTest(unittest.TestCase):
         m = MX.measure(mix, -20, -1)
         self.assertAlmostEqual(m["input_i"], -20, delta=1.0)
 
+    def test_a_sum_over_full_scale_is_still_held_under_the_ceiling(self):
+        """The mix is measured before its gain: a sum past 0 dBFS measured from a 24-bit
+        write read as clipped there, so a mix that came down a few dB looked under the
+        hold and wasn't limited (WY20 ep01: measured -2.8, wrote -0.8 dBTP)."""
+        MX.save(self.root, {"final": {"items": [self.music(gain_db=12)],
+                                      "tracks": {"music": {"gain_db": 12, "duck_db": 0}},
+                                      "loudness": {"target_lufs": -5}}})
+        self.assemble()
+        mix = os.path.join(self.root, "renders", "ep01_stems", "mix.wav")
+        m = MX.measure(mix, -5, -1)
+        self.assertLessEqual(m["input_tp"], -1.0)
+
     def test_loudness_checked_on_the_export(self):
         """docs/SOUND.md phase 5: the export measured against the target, reported and kept
         beside it, never changed."""

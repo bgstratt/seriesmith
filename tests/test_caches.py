@@ -153,9 +153,17 @@ class _InfoFixture:
             if self.answer is None:
                 raise RuntimeError("ComfyUI away")
             return dict(self.answer)
-        patch = mock.patch.object(J.Comfy, "object_info", object_info)
-        patch.start()
-        self.addCleanup(patch.stop)
+
+        def node_info(comfy, ctype):
+            self.asked_one.append(ctype)
+            if self.answer is None:
+                raise RuntimeError("ComfyUI away")
+            return {ctype: self.answer[ctype]} if ctype in self.answer else {}
+        self.asked_one = []
+        for name, fn in (("object_info", object_info), ("node_info", node_info)):
+            patch = mock.patch.object(J.Comfy, name, fn)
+            patch.start()
+            self.addCleanup(patch.stop)
         self.addCleanup(A.forget_comfy)
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
@@ -272,6 +280,97 @@ class KeptJsonTest(unittest.TestCase):
         self.assertNotIn("version", T.read_json_kept(p))
         self.assertEqual(R.read_picks(os.path.join(self._tmp.name, "nowhere")),
                          {"version": 1, "refs": {}})
+
+
+class ReadinessByClassTest(_InfoFixture, unittest.TestCase):
+    """Readiness asks ComfyUI for each node class it looks up, never the whole
+    /object_info: that one request runs every node pack's INPUT_TYPES and held
+    ComfyUI's other answers for 17 s (a pack walking the output folder)."""
+
+    def setUp(self):
+        super().setUp()
+        from tests.test_readiness import fake_object_info
+        self.answer = fake_object_info(drop_files={"ltx-2.5-duration-head-bf16.safetensors"})
+        A._READY.clear()
+        self.addCleanup(A._READY.clear)
+
+    URL = "http://127.0.0.1:0"                                   # the tests' unreachable ComfyUI
+
+    def test_never_the_whole_list_and_the_same_answer(self):
+        from unittest import mock
+        got = A.target_readiness(self.ctx(self.URL))
+        self.assertEqual(self.asked, [])                         # no whole /object_info
+        self.assertIn("KSampler", self.asked_one)                # the ask that shows it answers
+        self.assertEqual(len(self.asked_one), len(set(self.asked_one)))   # each class once
+        A._READY.clear()
+        with mock.patch.object(A, "readiness_info", lambda ctx, fresh=False: dict(self.answer)):
+            whole = A.target_readiness(self.ctx(self.URL))
+        self.assertEqual(got, whole)
+        self.assertEqual(got["ltx2"]["status"], "degraded")
+
+    def test_a_comfyui_that_does_not_answer_is_unknown(self):
+        self.answer = None
+        got = A.target_readiness(self.ctx(self.URL))
+        self.assertEqual(got["ltx2"]["status"], "unknown")
+        self.assertIn("didn't answer", got["ltx2"]["error"])
+        self.assertNotIn(self.URL, A._READY)                     # not kept
+
+    def test_one_that_stops_answering_part_way_is_unknown(self):
+        from unittest import mock
+        first = [True]
+
+        def node_info(comfy, ctype):
+            if first[0]:
+                first[0] = False
+                return {ctype: {}}
+            raise OSError("refused")
+        with mock.patch.object(J.Comfy, "node_info", node_info):
+            got = A.target_readiness(self.ctx(self.URL))
+        self.assertEqual(got["ltx2"]["status"], "unknown")
+        self.assertNotIn(self.URL, A._READY)
+
+
+class NodeInfoTest(unittest.TestCase):
+    def setUp(self):
+        self.one, self.whole = [], 0
+        self.have = {"KSampler": {"input": {}}, "UNETLoader": {"input": {"required": {
+            "unet_name": [["a.safetensors", "b.safetensors"]]}}}}
+
+    def info(self):
+        def fetch(c):
+            self.one.append(c)
+            return {c: self.have[c]} if c in self.have else {}
+
+        def full():
+            self.whole += 1
+            return dict(self.have)
+        return J.NodeInfo(fetch, full)
+
+    def test_looked_up_by_name_asks_each_once(self):
+        i = self.info()
+        self.assertIn("KSampler", i)
+        self.assertNotIn("Nope", i)
+        self.assertNotIn("Nope", i)
+        self.assertIsNone(i.get("Nope"))
+        self.assertEqual(J.choices_in(i, "UNETLoader", "unet_name", strict=True),
+                         ["a.safetensors", "b.safetensors"])
+        self.assertEqual(self.one, ["KSampler", "Nope", "UNETLoader"])
+        self.assertEqual(self.whole, 0)
+        self.assertTrue(i)
+
+    def test_walking_it_takes_the_whole_list_once(self):
+        i = self.info()
+        self.assertEqual(sorted(i), ["KSampler", "UNETLoader"])
+        self.assertEqual(len(i), 2)
+        self.assertIn("UNETLoader", i)
+        self.assertEqual((self.whole, self.one), (1, []))
+
+    def test_a_failed_ask_is_said_and_asked_again(self):
+        i = J.NodeInfo(lambda c: (_ for _ in ()).throw(OSError("refused")), dict)
+        with self.assertRaises(J.ComfyAskFailed):
+            "KSampler" in i                                      # noqa: B015
+        with self.assertRaises(J.ComfyAskFailed):
+            i.get("KSampler")
 
 
 class RefreshBehindTest(_InfoFixture, unittest.TestCase):

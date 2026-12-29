@@ -701,3 +701,52 @@ class SharedRefRoutesTest(ApiTest):
             seen.clear()
             self.ok(A.get_refs(self.ctx, {"ep": self.ep, "fresh": "1"}))
             self.assertEqual(seen["thread"], threading.current_thread().name)   # fresh: first
+
+
+class VoiceOnH3Test(ApiTest):
+    """A voice ref's candidates on a video voice model (H3): a dub track of the character's longest
+    line, sound only, landed as a candidate once it's made (api._voice_ref_dub, _voiceref_step)."""
+
+    def test_a_voice_on_h3_is_a_dub_track_then_a_candidate(self):
+        from seriesmith import takes as T
+        from test_hold import speech
+        out = self.ok(A.post_refs_generate(self.ctx, {"ep": self.ep, "ref": "voice:cy", "count": 2,
+                                                       "target": "minimax_h3_ref2va"}))
+        self.assertEqual(out["queued"], [])
+        self.assertEqual(len(out["dub_tracks"]), 2)
+        self.assertEqual(len(out["steps"]), 2)
+        self.assertIn("Absolutely everybody", out["line"])
+        tracks = T.dub_tracks(self.ep, out["shot"])
+        self.assertEqual(len({t.sidecar["seed"] for t in tracks}), 2)          # each its own seed
+        self.assertTrue(all((t.sidecar.get("sound") or {}).get("mode") == "generate" for t in tracks))
+        before = len(R.list_takes(R.find_ref(R.load_series(self.ep), "voice:cy"), None))
+        # the fake ComfyUI's tracks have no sound: given one, its step lands it as a candidate
+        speech(tracks[0].paths.h3_wav, 1.0)
+        A._voiceref_step(self.ctx, {"ep": self.ep, "ref": "voice:cy", "shot": out["shot"], "take": tracks[0].take})
+        self.settle()
+        takes = R.list_takes(R.find_ref(R.load_series(self.ep), "voice:cy"), None)
+        self.assertEqual(len(takes), before + 1)
+        self.assertEqual(takes[-1].sidecar.get("source"), "imported")
+        self.assertIn("dub track", takes[-1].sidecar.get("note") or "")
+
+    def test_its_own_model_can_be_h3(self):
+        self.ok(A.put_refs_override(self.ctx, {"ep": self.ep, "ref": "voice:cy",
+                                               "fields": {"target": "minimax_h3_ref2va"}}))
+        out = self.ok(A.post_refs_generate(self.ctx, {"ep": self.ep, "ref": "voice:cy"}))
+        self.assertEqual(len(out["dub_tracks"]), 1)
+
+    def test_its_own_line_is_said_in_place_of_the_scripts(self):
+        from seriesmith import takes as T
+        words = "Hello darling, this is Cy, and I'm so very pleased to finally meet you all."
+        out = self.ok(A.post_refs_generate(self.ctx, {"ep": self.ep, "ref": "voice:cy", "target": "minimax_h3_ref2va",
+                                                       "prompt": words}))
+        self.assertEqual(out["line"], words)
+        (t,) = T.dub_tracks(self.ep, out["shot"])
+        with open(t.paths.sidecar.replace(".json", ".shotlist.json"), encoding="utf-8") as fh:
+            entry = json.load(fh)["shots"][0]
+        said = json.dumps(entry["prompt"])
+        self.assertIn(words.replace("'", "\\u0027") if "\\u0027" in said else words, said)
+        self.assertNotIn("Absolutely everybody", said)
+        self.assertIn("calm, natural, everyday speaking voice", said)        # its own voice, plainly
+        self.assertEqual((entry["length"] - 5) % 17, 0)
+        self.assertGreater(entry["length"] / 24, 3.0)              # long enough to say it

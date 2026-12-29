@@ -2584,9 +2584,14 @@ export async function generateRef(req: Omit<RefGenerateRequest, "ep">): Promise<
       if (r.queued.length) {
         host().toast("success", `Queued ${r.queued.length} candidate${r.queued.length > 1 ? "s" : ""}`, r.queued.map((q) => `${refLabel(q.ref, q.view)} ${tn(q.take)}`).join(", "));
       }
+      // a voice on H3: dub tracks of one of its lines, each landing as a candidate when it's made
+      if (r.dub_tracks?.length) {
+        host().toast("success", `Queued ${r.dub_tracks.length} read${r.dub_tracks.length > 1 ? "s" : ""} of ${r.shot} on ${r.target}`,
+          `“${r.line}”: each lands as a candidate when it's done.`);
+      }
       for (const x of r.errors) host().toast("error", `${refLabel(x.ref ?? req.ref, x.view)} didn't queue`, x.error);
       scheduleRefsRefresh(0);
-      return r.queued.length > 0;
+      return r.queued.length > 0 || (r.dub_tracks?.length ?? 0) > 0;
     } catch (e) {
       report(`Couldn't generate ${refLabel(req.ref, req.view)}`, e);
       return false;
@@ -3204,6 +3209,37 @@ ${warn.body}`)) return false;
 /** A take's shot rendered on its model's fallback (H3 Ref2VA: H3 FL2VA) from a first frame: the
  * shot's own first keyframe, else the take's first frame, else one made on the keyframe model
  * (POST /seriesmith/render/fallback; the retries' last rung, asked for by hand). */
+/** A held shot's lines voiced on `model` (the episode's voice model when null), then the picture
+ * held over them, the voice as it came (POST /seriesmith/hold/voice). A paid model asks first. */
+export async function voiceHold(shot: string, model: string | null): Promise<boolean> {
+  const ep = get().ep;
+  if (!ep) return false;
+  const pass = get().pass;
+  const backend = get().renderBackend || null;
+  return withBusy(`holdvoice|${shot}`, async () => {
+    const ask = (confirm_chars?: number) => api().holdVoice({ ep, pass, shot, model,
+      ...(confirm_chars != null ? { confirm_chars } : {}), ...(backend ? { backend } : {}) });
+    try {
+      let r;
+      try {
+        r = await ask();
+      } catch (e) {
+        const chars = e instanceof ApiError && e.status === 409 ? (e.data as { chars?: number } | undefined)?.chars : undefined;
+        if (chars == null) throw e;
+        if (!confirm(`${(e as ApiError).message}\n\nSend ${chars} characters?`)) return false;
+        r = await ask(chars);
+      }
+      host().toast("success", `${shot}: voicing its lines, then holding it`,
+        r.voice === "dub" ? `a dub track on ${r.model}` : `a take of each line on ${r.model}`);
+      scheduleRefresh(0);
+      return true;
+    } catch (e) {
+      report(`Couldn't voice ${shot}`, e);
+      return false;
+    }
+  });
+}
+
 export async function renderFallback(shot: string, take: number, pass?: Pass): Promise<boolean> {
   const ep = get().ep;
   if (!ep) return false;

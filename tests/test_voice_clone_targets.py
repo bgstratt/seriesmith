@@ -8,7 +8,8 @@ long as the target asks, `capabilities.reference_clip`, with its words when
 seriesmith knows them, `reference_text`), and with none the character's voice is
 described (Qwen's VoiceDesign) or steered (a Drama 3 direction). The graphs are
 checked against tests/fixtures/workflows/object_info_voices.json, trimmed from the
-live ComfyUI (0.44.0, ComfyUI-Drama3 and ComfyUI-Qwen-TTS at 2026-11-07), and were
+live ComfyUI (0.44.0, ComfyUI-Drama3 and ComfyUI-Qwen-TTS at 2026-11-07; MOSS-TTS-ComfyUI
+at 1da8834, 2026-12-19, its nodes' INPUT_TYPES), and were
 run there: the local two through seriesmith, the partner one not (it's paid).
 """
 from __future__ import annotations
@@ -206,6 +207,12 @@ class Qwen3TTSTest(CloneTargetCase):
         (clone,) = self.nodes(self.graph(job), "FB_Qwen3TTSVoiceClone")
         self.assertEqual((clone["inputs"]["ref_text"], clone["inputs"]["x_vector_only"]), ("", True))
 
+    def test_a_lines_note_follows_the_designed_voice(self):
+        job = self.plan("voice:rex")
+        job.delivery = "yelling"
+        (design,) = self.nodes(self.graph(job), "FB_Qwen3TTSVoiceDesign")
+        self.assertTrue(design["inputs"]["instruct"].endswith("Delivery: yelling."))
+
     def test_a_line_continuing_a_take_sends_its_words(self):
         """lines.local_job: a character with no sample continues their first line's take,
         whose words lines.json has."""
@@ -225,6 +232,64 @@ class Qwen3TTSTest(CloneTargetCase):
         self.assertEqual(HC.path_of(base, lambda f: os.path.join("M", f)),
                          os.path.join("M", "qwen-tts", "Qwen3-TTS-12Hz-1.7B-Base"))
         self.assertTrue(HC.present(base, lambda f: os.path.join(self.ep, "nowhere", f)) is False)
+
+
+class MossTTSTest(CloneTargetCase):
+    target = "moss_tts"
+
+    def test_no_sample_designs_the_voice(self):
+        job = self.plan("voice:rex")                           # Rex has no sample
+        self.words_alone(job)
+        g = self.graph(job)
+        (load,) = self.nodes(g, "MossTTSV15_LoadModel")
+        self.assertEqual(load["inputs"]["model"], "MOSS-VoiceGenerator (1.7B, 24kHz, voice design)")
+        self.assertIs(load["inputs"]["download_if_missing"], False)
+        (design,) = self.nodes(g, "MossTTSV15_VoiceDesign")
+        self.assertEqual(design["inputs"]["text"], job.line)
+        self.assertEqual(design["inputs"]["instruction"],
+                         "Rex is a scruffy brown terrier with one white ear and a red collar. "
+                         "Voice: a gravelly bark of a voice.")
+        # the seed folded into the pack's range
+        self.assertEqual(design["inputs"]["seed"], job.seed % 2 ** 31)
+        self.assertFalse(self.nodes(g, "MossTTSV15_VoiceClone"))
+
+    def test_a_sample_is_cloned_on_the_local_transformer(self):
+        self.sample(1.0, words="Hello there, this is Ada.")
+        job = self.plan()
+        inputs = R.stage_voice_reference(self.s, job, None)
+        g = self.graph(job)
+        self.assertFalse(self.nodes(g, "MossTTSV15_VoiceDesign"))
+        (load,) = self.nodes(g, "MossTTSV15_LoadModel")
+        self.assertEqual(load["inputs"]["model"], "MOSS-TTS-Local-Transformer-v1.5 (4B, 48kHz stereo)")
+        (clone,) = self.nodes(g, "MossTTSV15_VoiceClone")
+        c = clone["inputs"]
+        self.assertEqual((c["text"], c["instruction"], c["seed"], c["audio_temperature"]),
+                         (job.line, "", job.seed % 2 ** 31, 1.7))
+        self.assertEqual(g[c["reference_audio"][0]]["inputs"]["audio"], inputs["reference_audio"])
+        self.assertEqual(g[c["mosstts_model"][0]]["class_type"], "MossTTSV15_LoadModel")
+        (saver,) = self.nodes(g, "H3SaveRefAudio")
+        self.assertEqual(g[saver["inputs"]["audio"][0]]["class_type"], "MossTTSV15_VoiceClone")
+
+    def test_a_lines_note_says_how_the_sample_says_it(self):
+        """lines.local_job: a line's script note (NAME (booming): ...) is the clone's instruction,
+        and follows the description when the voice is designed."""
+        self.sample(1.0, words="Hello there, this is Ada.")
+        job = self.plan()
+        job.delivery = "a booming movie-trailer voice"
+        R.stage_voice_reference(self.s, job, None)
+        (clone,) = self.nodes(self.graph(job), "MossTTSV15_VoiceClone")
+        self.assertEqual(clone["inputs"]["instruction"], "Delivery: a booming movie-trailer voice.")
+        job = self.plan("voice:rex")
+        job.delivery = "whispering."
+        (design,) = self.nodes(self.graph(job), "MossTTSV15_VoiceDesign")
+        self.assertTrue(design["inputs"]["instruction"].endswith("Voice: a gravelly bark of a voice. Delivery: whispering."))
+
+    def test_fetched_where_the_pack_reads_them(self):
+        t = TG.load_target("moss_tts", "audio")
+        items = {i.name: i for i in FT.fetch_items(t)}
+        self.assertEqual(len(items), 4)
+        gen = items["OpenMOSS-Team/MOSS-VoiceGenerator"]
+        self.assertEqual(HC.where_text(gen), "models/mosstts/MOSS-VoiceGenerator")
 
 
 class FishAudioPartnerTest(CloneTargetCase):
@@ -279,6 +344,7 @@ class FeaturesTest(unittest.TestCase):
         self.assertTrue(all(i.url.startswith("https://huggingface.co/PedroMarinhoDev/")
                             for f in ("sound.voice_drama3_w6a8", "sound.voice_drama3_int8")
                             for i in cat[f].items))
+        self.assertEqual({i.kind for i in cat["sound.voice_moss"].items}, {"pack", "hub"})
         qwen = {i.kind for i in cat["sound.voice_qwen3"].items}
         self.assertEqual(qwen, {"pack", "hub"})
         self.assertEqual([i.kind for i in cat["sound.voice_fishaudio"].items], ["key"])

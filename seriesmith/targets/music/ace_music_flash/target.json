@@ -1,0 +1,73 @@
+{
+  "id": "ace_music_flash",
+  "kind": "music",
+  "label": "ACE Music V1 Flash (songs)",
+  "short": "ACE Music Flash",
+  "code": "prompt.py",
+
+  "capabilities": {
+    "_note": "Songs: a caption and lyrics by section ([Verse], [Chorus]...), sung, up to 600 s, 48 kHz stereo. A take is two stages in one graph, as YuE2's: AceMusicFlashGenerateABC writes the song's score as ABC (YuE2's own format: Q: after L:), the score's Q: line is set to the cue's tempo (two RegexReplace nodes), then TextEncodeAceMusicFlash writes the audio codes from it; both stages are given the plan as YAML (use supplied plan). Measured on local ComfyUI 2026-12-20 (docs/SONG_MODELS.md 'Measured'): the Q: line drives the tempo but the caption pulls it (Q 84 against 96 in the words: heard 91-92), so the tempo is said the same in the caption, the plan and Q:, and then held (110 asked: 109.7-110.6, five seeds); every take filled the length asked to within a second; about 30 s for a 90 s song. Not yet: rendered through seriesmith on a real episode, its words measured, a theme, non-English songs, score. Licence: the ACE Music v1 Flash Community License, commercial use allowed; past US$500,000 yearly revenue the licensor must be told, and use past 90 days after needs a separate licence.",
+    "mode": "t2m",
+    "tempo": "abc",
+    "structure": "plan",
+    "lyrics": true,
+    "needs_lyrics": true,
+    "max_seconds": 600
+  },
+
+  "template": {
+    "_note": "The take's longest: both stages' `duration` (the song can end sooner; measured, it didn't).",
+    "default_seconds": 120.0,
+    "min_seconds": 10.0,
+    "max_seconds": 600.0
+  },
+
+  "binding": {
+    "_note": "ComfyUI's audio_ace_music_flash template, flattened (CheckpointLoaderSimple -> AceMusicFlashGenerateABC -> TextEncodeAceMusicFlash -> EmptyAceMusicFlashLatentAudio from its seconds -> KSampler 15 steps ab3 simple cfg 1 with a zeroed negative -> VAEDecodeAudio -> SaveAudio), both stages on `use supplied plan`, with YuE2's two RegexReplace nodes between them (every Q: line out, one after L:) and the plan saved twice by SaveText (as written, and as sung: tNN.abc beside the take). The seed goes to the plan, the song and the sampler.",
+    "workflow": "workflow.json",
+    "workflow_name": "seriesmith_ace_music_flash.json",
+    "env": "SERIESMITH_ACE_MUSIC_FLASH_WORKFLOW",
+    "saver": {"class_type": "SaveAudio"},
+    "prune": true,
+    "params": {
+      "model": {"class_type": "CheckpointLoaderSimple", "field": "ckpt_name"},
+      "prompt": [{"class_type": "AceMusicFlashGenerateABC", "field": "caption"},
+                 {"class_type": "TextEncodeAceMusicFlash", "field": "caption"}],
+      "lyrics": [{"class_type": "AceMusicFlashGenerateABC", "field": "lyrics"},
+                 {"class_type": "TextEncodeAceMusicFlash", "field": "lyrics"}],
+      "plan": [{"class_type": "AceMusicFlashGenerateABC", "field": "plan_mode.plan"},
+               {"class_type": "TextEncodeAceMusicFlash", "field": "plan_mode.plan"}],
+      "seconds": [{"class_type": "AceMusicFlashGenerateABC", "field": "duration"},
+                  {"class_type": "TextEncodeAceMusicFlash", "field": "duration"}],
+      "tempo": {"class_type": "RegexReplace", "field": "replace", "title": "Plan at the cue's tempo"},
+      "seed": [{"class_type": "AceMusicFlashGenerateABC", "field": "seed"},
+               {"class_type": "TextEncodeAceMusicFlash", "field": "seed"},
+               {"class_type": "KSampler", "field": "seed"}],
+      "steps": {"class_type": "KSampler", "field": "steps"},
+      "cfg": {"class_type": "KSampler", "field": "cfg"}
+    }
+  },
+
+  "models": {
+    "model": {"family": "ace-music-v1-flash", "patterns": ["*ace*music*flash*"], "tier": "required"}
+  },
+
+  "presets": {
+    "final": {
+      "_note": "The int8 checkpoint at the template's settings (15 steps, cfg 1).",
+      "model": "ace_music_v1_flash_int8_convrot.safetensors",
+      "steps": 15, "cfg": 1.0,
+      "takes": 4
+    },
+    "proxy": {
+      "model": "ace_music_v1_flash_int8_convrot.safetensors",
+      "steps": 15, "cfg": 1.0,
+      "takes": 2
+    }
+  },
+
+  "downloads": {
+    "_note": "The file ComfyUI's audio_ace_music_flash template names (its Model Links note and its node's models list, with the sha256), from the Hugging Face repo Comfy-Org/ACE-Music-V1-Flash; checked 2026-12-20.",
+    "ace_music_v1_flash_int8_convrot.safetensors": {"folder": "checkpoints", "url": "https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash/resolve/main/checkpoints/ace_music_v1_flash_int8_convrot.safetensors", "sha256": "488199ccb20e60b094a89b4f0a1e3a1d490a474e82eafe81ccb7c8baaa7fa71f", "source": "ComfyUI template audio_ace_music_flash.json (its Model Links note and the loader's models list)"}
+  }
+}

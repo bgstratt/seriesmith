@@ -279,7 +279,8 @@ def check_spec(raw) -> dict:
 def check_theme(th, cid: str) -> dict:
     """A cue's theme in its stored form: {"cue": id} (whichever take of another cue in the
     episode is in the pass's mix: theme_take), {"cue": id, "take": n} (that take), {"file":
-    a path relative to the episode} or {"theme": name} (one of the series config's
+    a path relative to the episode, with its "bpm", and "beats" to the bar, when it has a
+    steady tempo: played at the cue's, its first beat the bar line} or {"theme": name} (one of the series config's
     `sound.themes`: series_theme); any of them with a "strength" (where a model that renders
     from the theme's sound starts, 0.5 to 0.99; the model's own when none). Whether it is
     there is the plan's to say (save_spec checks the cue)."""
@@ -304,7 +305,7 @@ def check_theme(th, cid: str) -> dict:
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 999:
             raise CueError(f"cue {cid}'s theme take is a take number, not {n!r}")
         return {"cue": th["cue"], "take": n}
-    if isinstance(th, dict) and set(th) == {"file"}:
+    if isinstance(th, dict) and "file" in th and set(th) <= {"file", "bpm", "beats"}:
         f = th["file"]
         if not isinstance(f, str) or not f.strip():
             raise CueError(f"cue {cid}'s theme file is a path relative to the episode")
@@ -313,9 +314,18 @@ def check_theme(th, cid: str) -> dict:
             raise CueError(f"cue {cid}'s theme file is a path relative to the episode, not {f!r}")
         if os.path.splitext(f)[1].lower() not in THEME_EXTS:
             raise CueError(f"cue {cid}'s theme is a sound file ({', '.join(THEME_EXTS)}), not {f!r}")
-        return {"file": f}
+        out = {"file": f}
+        for k, lo, hi in (("bpm", 30, 240), ("beats", 1, 16)):
+            v = th.get(k)
+            if v is None:
+                continue
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
+                raise CueError(f"cue {cid}'s theme file's {k} is {lo} to {hi}, not {v!r}")
+            out[k] = float(v) if k == "bpm" else int(v)
+        return out
     raise CueError("cue " + cid + "'s theme is {\"cue\"} (another cue's take in the mix), {\"cue\", "
-                   "\"take\"} (another cue's take), {\"file\"} or {\"theme\"} (a series theme)")
+                   "\"take\"} (another cue's take), {\"file\"} (with its \"bpm\" and \"beats\" when it "
+                   "has a steady tempo) or {\"theme\"} (a series theme)")
 
 
 def check_series_theme(name: str, raw) -> dict:
@@ -832,6 +842,8 @@ def theme_for(root: str, spec: dict, target, pass_: str | None = None,
         f = show_file(root, th["file"])
         if os.path.isfile(f):
             out["audio"] = f
+            if th.get("bpm") and out["grid"] is None:
+                out["grid"] = {"bpm": float(th["bpm"]), "downbeat": 0.0, "beats": th.get("beats") or 4}
         else:
             out["warning"] = f"the theme file {th.get('file')} isn't there: rendered without it"
     if out["warning"]:
@@ -857,8 +869,9 @@ def stage_theme(root: str, cid: str, p: dict) -> dict:
     """A plan's theme sound reshaped to the cue (Stable Audio 3 renders from it: the take
     keeps its timing): stretched from the theme's tempo to the tempo the cue is asked at, cut
     at its first bar line, its whole bars looped (an equal-power crossfade at each join) to
-    the length asked, the last second faded. A file with no grid is looped as it is, its tempo
-    heard when it can be. Written once per sound and shape as `sound/<cue>/theme_<hash>.wav`;
+    the length asked, the last second faded; whole bars that already fill the length asked (a
+    one-bar sting from a one-bar theme) are used as they are, neither looped nor faded. A file
+    with no grid is looped as it is, its tempo heard when it can be. Written once per sound and shape as `sound/<cue>/theme_<hash>.wav`;
     the plan's theme gets `audio` (that file), `staged` ({"stretch", "bars", "seconds"}), and a
     warning when it was stretched more than THEME_STRETCH_WARN. Returns the plan."""
     import hashlib
@@ -870,7 +883,7 @@ def stage_theme(root: str, cid: str, p: dict) -> dict:
     ask_bpm, seconds = float(p["fit"]["ask_bpm"]), float(p["ask_seconds"])
     grid = th.get("grid")
     st = os.stat(src)
-    key = f"{os.path.abspath(src)}|{st.st_mtime_ns}|{st.st_size}|{grid}|{ask_bpm}|{seconds}"
+    key = f"2|{os.path.abspath(src)}|{st.st_mtime_ns}|{st.st_size}|{grid}|{ask_bpm}|{seconds}"
     dst = os.path.join(cue_dir(root, cid), f"theme_{hashlib.sha1(key.encode()).hexdigest()[:10]}.wav")
     buf = MX.decode(src)
     if grid is None and len(buf):
@@ -908,7 +921,8 @@ def stage_theme(root: str, cid: str, p: dict) -> dict:
         return p
     xf = int(THEME_XFADE * MX.RATE)
     out = body.copy()
-    while len(out) < n_out + xf:
+    shaped = len(body) < n_out or len(body) > n_out + xf      # looped or cut: its end faded
+    while len(out) < n_out:
         if xf and len(out) > xf and len(body) > xf:
             a = np.cos(np.linspace(0, np.pi / 2, xf, dtype=np.float32))[:, None]
             b = np.sin(np.linspace(0, np.pi / 2, xf, dtype=np.float32))[:, None]
@@ -916,8 +930,9 @@ def stage_theme(root: str, cid: str, p: dict) -> dict:
         else:
             out = np.concatenate([out, body])
     out = out[:n_out]
-    fade = min(len(out), MX.RATE)
-    out[len(out) - fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)[:, None]
+    if shaped:
+        fade = min(len(out), MX.RATE)
+        out[len(out) - fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)[:, None]
     if not os.path.isfile(dst):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         MX.write_wav(dst, out)

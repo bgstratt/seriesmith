@@ -51,34 +51,13 @@ from seriesmith.core.story import (META_KEYS, OS_TOKENS, SIZES, VO_TOKENS,  # no
 
 from seriesmith.targets.video.minimax_h3_ref2va import compile as _h3  # noqa: E402
 from seriesmith.core import fileio as F
+from seriesmith.core import recipes as RC
 
 # Checks for the series config's stage recipes, by block name ("upscale",
-# "post"): each takes the block's `master` and returns warnings. Imported only
-# when a series config has such a recipe. The script-writing skill carries the
-# build without those stages (they need the rest of seriesmith), so there the
-# recipe is passed over with a note rather than failing the whole check.
-NOT_CHECKED = ("series.json {block}.master isn't checked by this copy of the build "
-               "(the skill's); `seriesmith check` checks it")
-
-
-def _check_upscale(recipe) -> list[str]:
-    try:
-        from seriesmith import upscale
-    except ImportError:
-        return [NOT_CHECKED.format(block="upscale")]
-    return upscale.check_recipe(recipe)
-
-
-def _check_post(recipe) -> list[str]:
-    try:
-        from seriesmith import post
-    except ImportError:
-        return [NOT_CHECKED.format(block="post")]
-    return post.check_recipe(recipe)
-
-
+# "post"): each takes the block's `master` and returns warnings. In core, so the
+# script-writing skill's copy of the build checks them as `seriesmith check` does.
 RECIPE_CHECKS: dict[str, Callable[[object], list[str]]] = {
-    "upscale": _check_upscale, "post": _check_post}
+    "upscale": RC.check_upscale, "post": RC.check_post}
 
 DEFAULT_TARGET = TG.load_target(TG.DEFAULT_VIDEO_TARGET, "video")
 snap_up = DEFAULT_TARGET.template.snap
@@ -666,6 +645,56 @@ def with_beds(report: dict, story: ir.Episode, series_cfg: dict) -> dict:
     return out
 
 
+def with_crop_masters(report: dict, series_cfg: dict) -> dict:
+    """The report with each needed crop's master plate in its work order too
+    (docs/PLATE_VARIANTS.md): a crop's picture is cut from its master's, so a shot on a crop
+    needs the master's plate even when no shot names the master. The master is listed as a
+    plate of its own (its kind, its prompt from the image target, as any plate's), the crop's
+    shots as its blocked shots. Unchanged when no needed plate is a crop."""
+    locs = (series_cfg or {}).get("locations") or {}
+    by_plate = {e.get("plate"): (lid, e) for lid, e in locs.items()
+                if isinstance(e, dict) and e.get("crop") is not None and e.get("plate")}
+    adds: list[tuple[str, str, dict, str]] = []
+    for path, v in report["needed"].items():
+        hit = by_plate.get(path)
+        if hit is None:
+            continue
+        master_id = hit[1].get("of")
+        master = locs.get(master_id) or {}
+        mp = master.get("plate")
+        if isinstance(mp, str) and mp:
+            adds.append((mp, master_id, master, path))
+    if not adds:
+        return report
+    out = dict(report, needed=dict(report["needed"]),
+               blocked_shots={k: list(v) for k, v in report.get("blocked_shots", {}).items()})
+    image = TG.image_target(series_cfg)
+    for mp, master_id, master, crop_path in adds:
+        kind = report["needed"][crop_path]["kind"]
+        if mp not in out["needed"]:
+            req = TG.RefRequest(mp, kind, "plate", location=master_id, entry=master)
+            out["needed"][mp] = {"kind": kind, "prompt": image.ref_prompt(req, series_cfg)}
+        have = out["blocked_shots"].setdefault(mp, [])
+        have += [s for s in report.get("blocked_shots", {}).get(crop_path, []) if s not in have]
+    return out
+
+
+RENDER_SIZE_HINT = re.compile(r"^\d+x\d+(?= \(the render resolution\))")
+
+
+def with_render_size(report: dict, size: str) -> dict:
+    """The report with a size hint that says "(the render resolution)" given the series'
+    final render size (`size`, e.g. 768x1344: a plate is made once, for both passes), not the
+    landscape one a target's `size_hints` were written with. Unchanged when no hint says so
+    or it already matches."""
+    hints = report.get("size_hints", SIZE_HINT)
+    if not re.fullmatch(r"\d+x\d+", size or ""):
+        return report
+    fixed = {k: RENDER_SIZE_HINT.sub(size, v) if isinstance(v, str) else v
+             for k, v in hints.items()}
+    return report if fixed == hints else dict(report, size_hints=fixed)
+
+
 def print_report(r: dict, root: str) -> None:
     print(f"\n  {r['episode']}  {r['title']}   [{r['mode']}]  "
           f"{r['resolution']}  {r['steps']} steps")
@@ -809,7 +838,10 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         print(f"\n  {exc}\n", file=sys.stderr)
         return 1
 
-    report = with_beds(report, story, series_cfg)
+    final = built[0][0].preset("final", series_cfg)
+    render_size = f"{final.width}x{final.height}"
+    report = with_render_size(with_crop_masters(with_beds(report, story, series_cfg), series_cfg),
+                              render_size)
     print_report(report, args.out)
     for t, _, rep in built[1:]:
         print(f"  target {t.id} ({t.short}): {rep['shots']} shot(s) of this episode")
@@ -828,6 +860,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 have += [i for i in ids if i not in have]
             for k, v in (rep.get("size_hints") or {}).items():
                 report["size_hints"].setdefault(k, v)
+    report = with_render_size(with_crop_masters(report, series_cfg), render_size)
     if args.check:
         return 0
 

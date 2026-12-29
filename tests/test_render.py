@@ -135,6 +135,15 @@ class PlanTest(unittest.TestCase):
         j = self.plan()
         self.assertEqual((j.action, j.take, j.seed_source), ("retry", 2, "stable"))
 
+    def test_take_asked_while_one_is_queued_gets_its_own_seed(self):
+        # the first take has the built seed; a second asked for before it's done
+        # gets a new one, else the two render the same
+        T.reserve_take(self.root, "final", "sh010", {"status": "queued"})
+        j = self.plan(redo=True)
+        self.assertEqual((j.action, j.take, j.seed_source), ("retry", 2, "new"))
+        self.assertNotEqual(j.seed, self.doc["shots"][0]["seed"])
+        self.assertEqual(self.plan(redo=True, seed_mode="same").seed_source, "same")
+
     def test_forced_take(self):
         self.finished_take("sh010")
         j = self.plan(take=1)

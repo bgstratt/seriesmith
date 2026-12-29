@@ -545,8 +545,8 @@ turn in words; left out, Qwen 2.1 + angles when it's installed, else `edit_targe
 `mmaudio_ambience` (non-commercial weights: not for a show that's sold). `voice_target` can also name a video model that renders a dub track,
 `minimax_h3_ref2va`, `fasth3_omni` or `ltx2`: the editor's dub tracks then start on it, and
 voice samples stay on `ltx2_voice`; a voice sample can still come from H3, as a dub track whose
-voices are made from their descriptions (COMMANDS.md, `render --dub-track --dub-voice generate`). Three voice models clone a character's sample rather than
-continue it: `drama3` and `qwen3_tts` on your GPU, `fishaudio_drama3` hosted and paid; each
+voices are made from their descriptions (COMMANDS.md, `render --dub-track --dub-voice generate`). Four voice models clone a character's sample rather than
+continue it: `drama3`, `qwen3_tts` and `moss_tts` on your GPU, `fishaudio_drama3` hosted and paid; each
 is sent the words alone, and without a sample makes the voice from the `voice` line.)
 
 How large the pictures are made is the image model's own (1024x1024 for a character's view or
@@ -556,7 +556,9 @@ a prop, 1344x768 for a place or a group, on most), or the show's:
 "refs": {"view_size": "2048x2048", "plate_size": "2688x1536", "group_size": "1344x768", "object_size": "2048x2048", "tour_size": "2688x1536"}
 ```
 
-(`view_size` is each view of a character, `plate_size` a location, `group_size` a group,
+(`view_size` is a character's views, as a number of pixels each in its own shape: at
+1024x1024 the full-length views are 768x1344, the waist up 896x1152, the face 1024x1024;
+`plate_size` a location, `group_size` a group,
 `object_size` a prop or vehicle, `tour_size` a camera tour of a place, whose held frames become
 its angles (`"tour_steps": 20` beside it renders the tour on H3's full model rather than its
 8-step turbo LoRA: sharper at a large size, several times as long); each size WIDTHxHEIGHT, 256 to 4096 a side, each optional. A ref's
@@ -1452,8 +1454,27 @@ A card: Two hours later.
 
 - **The picture is required**: a picture of the person's (`first:` a path), or
   `continuous: first` for a freeze frame of the shot before.
-- It reads nothing else, but write an action all the same: it's what the shot is.
-- Silent unless its sound is set to a dub in the editor.
+- It reads nothing else but its `camera:` line, but write an action all the same: it's what
+  the shot is.
+- **It can move.** `camera: slow push-in` closes in on the picture's centre across the hold
+  (8%; `push in` 15%, `fast push in` 30%), `slow pull back` opens out from it. A freeze held
+  dead still can look like the player stalled; a slow push keeps it alive. Any other camera
+  line holds it still.
+- **Its lines are voiced.** A hold with dialogue (a narrator over a freeze frame) makes its
+  lines on the episode's voice model when it's generated, then holds the picture over them.
+  The voice model is H3, rendering a tiny dub track for the sound only, unless the episode's
+  voice model is another. The voice is laid as it came, and the hold keeps its `dur:`, so
+  give it room for the line. Where it sits is adjusted in the cut. A hold with no lines is
+  silent.
+
+```
+## sh210
+target: hold
+continuous: first
+camera: slow push-in
+dur: 4
+NARRATOR (V.O., over the freeze, dramatic): And so begins... a love story. With a fish.
+```
 
 ### Rendering a shot on a hosted model: Seedance, Kling, Veo, …
 

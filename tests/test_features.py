@@ -232,6 +232,12 @@ class CoverageTest(unittest.TestCase):
                 "FB_Qwen3TTSVoiceDesign": {"Qwen/Qwen3-TTS-12Hz-1.7B-Base",
                                            "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
                                            "Qwen/Qwen3-TTS-Tokenizer-12Hz"},
+                # MOSS-TTS-ComfyUI's loader: each variant's repo and its tokenizer
+                # (native.py VARIANTS, loader.py _resolve_dir_for; 2026-12-19)
+                "MossTTSV15_LoadModel": {"OpenMOSS-Team/MOSS-VoiceGenerator",
+                                         "OpenMOSS-Team/MOSS-Audio-Tokenizer",
+                                         "OpenMOSS-Team/MOSS-TTS-Local-Transformer-v1.5",
+                                         "OpenMOSS-Team/MOSS-Audio-Tokenizer-v2"},
                 "SeriesmithMRT2": {"magenta-community/magenta-realtime-2",
                                    "magenta-community/magenta-realtime-2-small",
                                    "magenta-community/magenta-rt-musiccoca-torch"}}
@@ -515,6 +521,14 @@ class PlaceTest(unittest.TestCase):
         # a folder ComfyUI hasn't listed goes under models/
         self.assertEqual(os.path.normpath(p.models_dir("optical_flow")),
                          os.path.normpath("/c/models/optical_flow"))
+
+    def test_an_unlisted_folder_follows_models_directory(self):
+        """ComfyUI run with --models-directory F:/models: a folder no pack has registered
+        yet (models/mosstts) is beside its own folders there, not under the ComfyUI tree."""
+        p = INS.Place({"checkpoints": ["/f/models/checkpoints"], "vae": ["/f/models/vae"],
+                       "loras": ["/f/models/loras", "/c/ComfyUI/models/loras"],
+                       "custom_nodes": ["/c/ComfyUI/custom_nodes"]}, "/c/ComfyUI/custom_nodes")
+        self.assertEqual(os.path.normpath(p.models_dir("mosstts")), os.path.normpath("/f/models/mosstts"))
 
     def test_comfyuis_python_beside_a_portable_install(self):
         base = tempfile.mkdtemp()

@@ -194,7 +194,7 @@ class JobTest(unittest.TestCase):
         self.assertTrue(self.node(g, "TextEncodeQwenImage21")["inputs"]["prompt"]
                         .startswith("A single character reference view"))
         empty = self.node(g, "EmptyLatentImage")["inputs"]
-        self.assertEqual((empty["width"], empty["height"]), (1024, 1024))
+        self.assertEqual((empty["width"], empty["height"]), (768, 1344))   # a full figure is tall
 
     def test_the_take_is_saved_as_an_image(self):
         _job, g = self.build("subject:ada_wet", "03_back")

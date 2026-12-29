@@ -57,6 +57,20 @@ A character has up to five pictures, each a file of its own:
   picture left whole where the backdrop isn't plain or the figure fills it. The take keeps the
   whole picture. Tried on 225 untrimmed pictures of The First Oath (2026-12-16): 213 cut, none
   into a figure, its sword, its train or its tail; 12 left whole, animals side on.
+- Each view is made in its own shape (`refs.view_shape`, 2026-12-18): the full-length views
+  9:16, the waist up 3:4, the face square, each with about as many pixels as `view_size` (the
+  run's, the series config's or the model's), on a 64-pixel grid. At 1024x1024, the default on
+  most models, that is 768x1344, 896x1152 and 1024x1024; at 2048x2048, 1536x2752, 1792x2368
+  and 2048x2048. Square full-length views were two-thirds empty wall that
+  the pick trimmed off, and the model spent its pixels on it. A view's own size (the Generate
+  bar, a ref's settings) is used as given. The prompt no longer names a size ("Output WxH"): the
+  graph sets it, and the words were only noise to the model.
+- Every reference picture is asked for on a flat, evenly lit white backdrop with no texture,
+  shadow or vignette (`BACKDROP` in `targets/image/krea2/prompt.py` and in
+  `ideogram_caption.py`; the edit models' view prompts in `refs.py`). It was "neutral", then
+  light grey: The First Oath's came back as a grey paper sweep with its own texture and falloff,
+  and H3 drew it into the shot behind the figures, worst in group shots (2026-12-17). A picture
+  made before keeps its backdrop until it's made again.
 - A character with only a strip renders as before, a panel cut from it, so a show made before
   this keeps working. Converting a show cuts and trims its strips into `full`, `close` and
   `back`; `medium` is made from `full` and `close` on an edit model.

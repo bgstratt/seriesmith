@@ -78,9 +78,15 @@ VIEW_FRAME = {
                  "the frame, NOT the whole figure",
 }
 
-VIEW_TMPL = ("A single character reference view on a plain flat neutral background, "
+# A reference's backdrop: flat white, evenly lit. "Neutral" came back as a grey paper sweep with
+# its own texture and falloff (the look's depth of field and grain), which H3 carried into the
+# shot behind the figures, worst in group shots (The First Oath, 2026-12-17).
+BACKDROP = ("a plain, flat, evenly lit pure white background with no texture, no shadow and no "
+            "vignette")
+
+VIEW_TMPL = ("A single character reference view on " + BACKDROP + ", "
              "no scene and no props, {frame}: {view}. {design}.{caveat} Drawn as "
-             "{look}. Output {w}x{h}.")
+             "{look}.")
 
 # What a head-and-shoulders view can't show, and draws anyway when the design
 # names it: a design's "scuffed brown boots" put the boots into the face view
@@ -159,8 +165,8 @@ def view_edit_prompt(view: str, design: str, look: str, w: int, h: int,
             f"that same view and at the same scale, keeping {keep} exactly as they are in "
             f"the {word}, and changing only what this description changes: "
             f"{view_design(view, design)}."
-            f"{caveat} Keep the plain flat neutral background, no scene and no props, "
-            f"{VIEW_FRAME[view]}. Drawn as {look}. Output {w}x{h}.")
+            f"{caveat} Keep {BACKDROP}, no scene and no props, "
+            f"{VIEW_FRAME[view]}. Drawn as {look}.")
 
 
 def sheet_prompt(design: str, look: str, base: dict | None = None) -> str:
@@ -175,7 +181,7 @@ def sheet_prompt(design: str, look: str, base: dict | None = None) -> str:
     only here: view_prompt feeds a text-to-image model, where naming a file on
     disk is noise (the real edit path is refs')."""
     design, look = clause(design), clause(look)
-    out = (f"A character model sheet on a plain flat background: FOUR panels side "
+    out = (f"A character model sheet on {BACKDROP}: FOUR panels side "
            f"by side in a single horizontal strip, left to right — three-quarter "
            f"body, side profile full body, back view full body, and a "
            f"head-and-shoulders facial close-up. The SAME character in all four. "
@@ -195,7 +201,7 @@ def object_prompt(design: str, look: str) -> str:
     # resting on a surface, whole: a long thin thing (javelins) didn't fill a square, and
     # the model filled the rest with a person in the look's costume colors, holding it
     return (f"A single clean three-quarter view of one object on its own, resting on a "
-            f"plain flat surface against a plain background, the whole object inside the "
+            f"plain flat white surface against {BACKDROP}, the whole object inside the "
             f"frame from end to end. {design}. Drawn as {look}.")
 
 
@@ -208,10 +214,10 @@ def group_prompt(design: str, look: str, n: int, w: int = 1344, h: int = 768,
     one the model will invent fresh."""
     design, look = clause(design), clause(look)
     return (f"A reference picture of a group of {n} different {what} standing side by "
-            f"side in one row on a plain flat neutral background, no scene and no props, "
+            f"side in one row on {BACKDROP}, no scene and no props, "
             f"every whole figure from head to feet inside the frame, a little space between "
             f"each, nobody overlapping or hidden, all facing the viewer. {design}. Each of "
-            f"the {n} is a distinct individual. Drawn as {look}. Output {w}x{h}.")
+            f"the {n} is a distinct individual. Drawn as {look}.")
 
 
 def angle_prompt(look: str, description: str, master: str, master_description: str,

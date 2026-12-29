@@ -103,19 +103,23 @@ PACKS: dict[str, dict] = {
     "ComfyUI-Qwen-TTS": {
         "repo": "https://github.com/flybirdxx/ComfyUI-Qwen-TTS",
         "classes": ["FB_Qwen3TTSVoiceDesign", "FB_Qwen3TTSVoiceClone"]},
+    "MOSS-TTS-ComfyUI": {
+        "repo": "https://github.com/CloudRipple/MOSS-TTS-ComfyUI",
+        "classes": ["MossTTSV15_LoadModel", "MossTTSV15_VoiceDesign", "MossTTSV15_VoiceClone"]},
 }
 
 # The node classes seriesmith's graphs use (the shipped targets' workflows and
 # target.json, and the graphs built in Python: upscale, post, refs, chain) that
 # are ComfyUI's own, each found in ComfyUI's source (nodes.py, comfy_extras/,
 # comfy_api_nodes/; checked 2026-11-02; SamplerCustom and SaveText 2026-11-03; Fish Audio's 2026-11-07;
-# HiDream-O1's, ModelNoiseScale and SamplerLCM 2026-11-30, ComfyUI 0.45). Nothing to install but a newer ComfyUI:
+# HiDream-O1's, ModelNoiseScale and SamplerLCM 2026-11-30, ComfyUI 0.45; ACE Music V1 Flash's 2026-12-20, ComfyUI 0.49). Nothing to install but a newer ComfyUI:
 # a missing one says so. tests/test_features.py fails on a class a graph adds
 # that is neither one of these, seriesmith's own, nor a pack's above.
 CORE_CLASSES = frozenset({
-    "AudioEncoderLoader", "BasicGuider", "BasicScheduler", "BlockSparseAttention", "CFGGuider",
+    "AceMusicFlashGenerateABC", "AudioEncoderLoader", "BasicGuider", "BasicScheduler", "BlockSparseAttention", "CFGGuider",
+    "ConditioningEmpty", "DisableNoise", "ImageMergeTileList", "KandinskyImageSRScheduler", "SplitImageToTileList",
     "CLIPLoader", "CLIPTextEncode", "CheckpointLoaderSimple", "ComfySwitchNode",
-    "ConditioningZeroOut", "CreateVideo", "DualCLIPLoader", "EmptyAceStep1.5LatentAudio",
+    "ConditioningZeroOut", "CreateVideo", "DualCLIPLoader", "EmptyAceMusicFlashLatentAudio", "EmptyAceStep1.5LatentAudio",
     "EmptyFlux2LatentImage", "EmptyHiDreamO1LatentImage", "EmptyImage", "EmptyLTXVLatentVideo", "EmptyLatentAudio",
     "EmptyLatentImage", "EmptySD3LatentImage", "EmptyYuE2LatentAudio", "Flux2Scheduler",
     "FluxGuidance", "FluxKVCache", "FluxKontextImageScale", "GetICLoRAParameters",
@@ -141,7 +145,7 @@ CORE_CLASSES = frozenset({
     "ResizeImageMaskNode", "SUPIRApply", "SamplerCustom", "SamplerCustomAdvanced", "SamplerLCM", "SaveAudio", "SaveImage", "SaveText",
     "SaveVideo", "SeedVR2Conditioning", "SeedVR2PostProcessing", "SeedVR2Preprocess",
     "SeedVR2TemporalChunk", "SeedVR2TemporalMerge", "SetLatentNoiseMask", "SheetSage2AudioToABC",
-    "SolidMask", "SplitSigmas", "TextEncodeAceStepAudio1.5", "TextEncodeFibo2",
+    "SolidMask", "SplitSigmas", "TextEncodeAceMusicFlash", "TextEncodeAceStepAudio1.5", "TextEncodeFibo2",
     "TextEncodeQwenImage21", "TextEncodeQwenImageEditPlus", "TrimAudioDuration", "TrimVideoLatent",
     "UNETLoader", "UpscaleModelLoader", "VAEDecode", "VAEDecodeAudio", "VAEDecodeAudioTiled",
     "VAEDecodeTiled",
@@ -401,6 +405,7 @@ def catalog() -> list[Feature]:
     from seriesmith import post as P
     from seriesmith import refs as R
     from seriesmith import sdk as SDK
+    from seriesmith import plates as PL
     from seriesmith import upscale as U
     from seriesmith import targets as TG
     from seriesmith import track as K
@@ -566,6 +571,13 @@ def catalog() -> list[Feature]:
                 "later its cloning needs the pack's fix for the Mimi encoder "
                 "(flybirdxx/ComfyUI-Qwen-TTS#115).",
                 [_pack("ComfyUI-Qwen-TTS")] + _target_items("qwen3_tts"), restart=True),
+        Feature("sound.voice_moss", "sound", "Voices (MOSS-TTS)",
+                "A character's voice designed from their description, then cloned from their "
+                "sample (the voice model MOSS-TTS v1.5): CloudRipple's MOSS-TTS-ComfyUI and four "
+                "models (about 28 GB) into models/mosstts: the 1.7B VoiceGenerator, the 4B "
+                "Local-Transformer that clones at 48 kHz, and their two audio tokenizers. "
+                "Apache 2.0 (the pack MIT).",
+                [_pack("MOSS-TTS-ComfyUI")] + _target_items("moss_tts"), restart=True),
         Feature("sound.voice_fishaudio", "sound", "Voices (Fish Audio Drama 3 on Comfy; paid)",
                 "Drama 3 hosted, through ComfyUI's Fish Audio partner nodes: a character's voice "
                 "cloned from their sample, paid per take, nothing to download; a Comfy API key "
@@ -593,6 +605,10 @@ def catalog() -> list[Feature]:
                        "Songs whose words come through clearest, on ComfyUI's own nodes; the tempo "
                        "follows the song, not the cut. MiniMax's community licence (free under $20M "
                        "yearly revenue)."),
+        target_feature("sound.songs_ace_music", "sound", "ace_music_flash", "Songs (ACE Music V1 Flash)",
+                       "A song sung from its caption and lyrics at the cue's tempo, up to ten minutes, "
+                       "on ComfyUI's own nodes. Needs ComfyUI 0.49. ACE Music's community licence "
+                       "(commercial use allowed; a separate licence past US$500,000 yearly revenue)."),
         target_feature("sound.songs_minimax_cloud", "sound", "minimax_music3_cloud",
                        "Songs (MiniMax Music 3 on Comfy Cloud; paid)",
                        "The same model hosted on Comfy Cloud through ComfyUI's partner node: paid "
@@ -664,6 +680,18 @@ def catalog() -> list[Feature]:
         Feature("upscale.esrgan", "upscale", "Real-ESRGAN (pixel)",
                 "Any take, through an upscale model: x2 (the default, gentle on grain) and x4.",
                 [Item("model", n, folder="upscale_models", url=u) for n, u in U.PIXEL_DOWNLOADS.items()]),
+        Feature("upscale.ultrasharp", "upscale", "4x-UltraSharp (pixel)",
+                "Any take, through Kim2091's 4x ESRGAN upscale model. "
+                "Pick it as the pixel model. Non-commercial licence (CC BY-NC-SA 4.0).",
+                [Item("model", U.ULTRASHARP, folder="upscale_models", url=U.ULTRASHARP_URL,
+                      sha256=U.ULTRASHARP_SHA256)]),
+        Feature("upscale.crops", "upscale", "Kandinsky ImageSR 2.0 (crops)",
+                "Upscale on a crop in the Refs tab: a closer part of a plate, redrawn at the "
+                "plate's size. Pictures only. Needs a ComfyUI newer than 0.49.0. "
+                "MIT licence; its VAE is FLUX.1's (Apache 2.0).",
+                [Item("model", PL.KANDINSKY, folder="diffusion_models", url=PL.KANDINSKY_URL,
+                      sha256=PL.KANDINSKY_SHA256),
+                 Item("model", PL.KANDINSKY_VAE, folder="vae", url=PL.KANDINSKY_VAE_URL)]),
         Feature("upscale.rtx_vsr", "upscale", "RTX Video Super Resolution (pixel)",
                 "NVIDIA RTX cards: fast, no model file. Comfy-Org's RTX nodes and nvidia-vfx "
                 "(needs CUDA PyTorch cu130 or newer).",

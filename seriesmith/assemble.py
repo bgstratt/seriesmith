@@ -1200,6 +1200,11 @@ def main(argv: list[str] | None = None) -> int:
             # there and not muted makes a mix of its own
             from seriesmith import ambience as AMB
             beds = AMB.laid(root, plan, series_cfg, sound)
+            # a bed with takes but no file takes its newest (refs.auto_pick), marked so
+            # this says it until one is chosen
+            auto = AMB.pick_missing(root, beds)
+            if auto:
+                beds = AMB.laid(root, plan, series_cfg, sound)
             # the shots' picked effects at their clips (fx.py): one that's heard makes a
             # mix of its own too
             from seriesmith import fx as FXM
@@ -1230,10 +1235,19 @@ def main(argv: list[str] | None = None) -> int:
                   + (f", {len(heard)} ambience bed run(s) ({', '.join(sorted({b['place'] for b in heard}))})"
                      if heard else "")
                   + (f", effects under {len(heard_fx)} shot(s)" if heard_fx else ""))
+            told = set()
             for b in beds:
+                if b["place"] in told:
+                    continue
                 if not b["exists"]:
                     print(f"  ! sound: {b['place']}'s ambience bed {b['rel']} isn't there "
                           f"(seriesmith refs makes it); its shots have none")
+                else:
+                    n = AMB.auto_picked(root, b["place"])
+                    if n is not None:
+                        print(f"  ! sound: {b['place']}'s ambience bed is t{n:02d}, picked "
+                              f"automatically: listen and pick one (it stays until you do)")
+                told.add(b["place"])
 
     print(f"  assembled runtime {tc(total / fps)}  ({total} frames)")
     if args.check:

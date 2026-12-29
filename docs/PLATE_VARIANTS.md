@@ -59,14 +59,34 @@ shots plays in one part of a wide plate, that part becomes a crop, and those sho
   generate, told which part).
 - **Upscaled**, queued from the crop as any variant's picture is (its **Upscale** in the Refs
   tab, `POST /seriesmith/refs/upscale-crop`): the crop's part of the master's plate, cut and not
-  enlarged, through an upscale model on this machine's ComfyUI (4x-UltraSharp, else RealESRGAN
-  x4 or x2, else the first it lists), scaled to the plate's size. The record says which model
-  (`upscaled`). The master is never touched. When the master's plate changes the crop is
+  enlarged, through Kandinsky ImageSR 2.0 on this machine's ComfyUI, at the
+  plate's size, at creativity 0 unless its row (or the request's `creativity`) says more, up to 8
+  (Features, Upscaling: 7.9 GB and FLUX.1's VAE; ComfyUI newer than 0.49.0). Without
+  it the crop stays stretched and the job says what to install; an upscale model runs only when
+  the request names it (`model`). The record says which model
+  (`upscaled`) and its `creativity`. The master is never touched. When the master's plate changes the crop is
   stretched again at once (a render never uses a crop of the old picture), and can be upscaled
   again; a result that comes back after the crop changed, or after its picture became yours,
   isn't kept. Live (2026-11-12, ep02 `vending_alcove_drinks`, 4x-UltraSharp): 2.7 s, the bottle
   labels, shelf edges and poster text sharp where the stretch smeared them; a touch brighter
-  and cooler than the stretch.
+  and cooler than the stretch. Compared 2026-12-20 (The First Oath `camelot_hall_tables_cu`,
+  2.2x of the Camelot hall, all four from the same part to 2688x1536): 4x-UltraSharp the
+  crispest but it drew hairline scratches and cracks into the carving that the stretch hasn't,
+  dark speckle in the recesses and hard edges; RealESRGAN x4 clean, the carving's shapes kept,
+  a little smooth on flat stone and glass; x2 the same, a touch softer. The user's pick: x4
+  (a plate is what H3 copies, so what an upscaler invents can be drawn into the place), the
+  first choice for a day. Times in ComfyUI, the model loaded each time: x4 3.0 s, x2 1.8 s,
+  UltraSharp 3.9 s. Crops upscaled before keep their pictures until upscaled again.
+  **Kandinsky ImageSR 2.0** (2026-12-21, the same hall and three Percival plates: a goat pen at
+  night and in dawn mist, a cottage wall): at creativity 0 it kept the carving, the glass, the
+  dark detail and the mist on all four, in about 4 s; at 2 and 4 it drew a crosshatch on plain
+  glass. RealESRGAN x4 crushed the shadows and smeared the mist. Rendered on H3 (sh2230, one
+  seed, 2560x1440), the detail came through: leaves, bark and grass sharpest on Kandinsky's
+  crop, smeared and greyed on RealESRGAN's, below the plain stretch. The person was drawn
+  smaller and entered later on both upscaled crops than on the stretch; one seed, so not known
+  to be the crop's doing.
+  Creativity became a choice the same day. On a 1344x768 clay bedroom (The Green Stuff, 2.2x) 4
+  and 8 drew crisper wood grain and canvas weave than 0, and 8 redrew the light switch's markings.
 - A crop of a crop isn't one: `of` names a location with a plate of its own that isn't a crop.
 
 ## Checklist
@@ -88,9 +108,15 @@ shots plays in one part of a wide plate, that part becomes a crop, and those sho
       knees up, bending to the tray, seen from the side with a corridor door behind; clean.
       The cut between them is no longer a jump.
 - [ ] Live: a Ballroom close-up on a crop of an angle.
-- [x] Upscale a crop, queued from it (`plates.py`: `crop_of`, `stage_part`, `upscale_graph`,
+- [x] The work order lists a needed crop's master (`build.with_crop_masters`): a shot on a crop
+      needs the master's plate even when no shot names the master, which is listed with the
+      crop's shots as the ones it blocks (2026-12-18: What's Your 20? ep01 sh030's crop was listed
+      missing and its master, an angle no shot named, nowhere, so `seriesmith refs` never made it).
+- [x] A plate's size hint is the series' final render size (`build.with_render_size`), not the
+      landscape 1344x768 the H3 targets' `size_hints` say (2026-12-18: a vertical show's).
+- [x] Upscale a crop, queued from it (`plates.py`: `crop_of`, `stage_part`, `pick`, `job_graph`,
       `collect_upscale`; `Runner.enqueue_crop_upscale`; the Refs tab's **Upscale**).
-- [ ] Live: a render on an upscaled crop beside one on the stretched crop.
+- [x] Live: a render on an upscaled crop beside one on the stretched crop (2026-12-21, above).
 - [ ] A close crop made soft on purpose (`soft: true`), if close-up renders ask for it.
 - [x] Medium and close shots left on a wide plate: `seriesmith check` warns per location
       (`build.uncropped`), the Refs tab badges the place **uncropped N**; a location says its

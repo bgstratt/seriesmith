@@ -22,10 +22,17 @@ export function audioTargets(list: TargetList | null | undefined): Target[] {
   return (list?.targets ?? []).filter((t) => t.kind === "audio");
 }
 
+/** What a voice ref's samples can be made on: the audio models, and the video models that render
+ * a dub track (H3, sound only: a read of one of the character's lines, landed as a candidate). */
+export function voiceSampleTargets(list: TargetList | null | undefined): Target[] {
+  return (list?.targets ?? []).filter((t) => t.kind === "audio" || (t.kind === "video" && !!t.capabilities?.dub_track && !t.draft));
+}
+
 /** "text to speech, up to 20 s" / "voice cloning, up to 20 s". */
-export function voiceModeText(t: Pick<Target, "capabilities"> | undefined): string {
+export function voiceModeText(t: Pick<Target, "capabilities"> & Partial<Pick<Target, "kind">> | undefined): string {
   const c = t?.capabilities;
   if (!c) return "";
+  if (t?.kind === "video") return "sound only: a read of one of the character's lines";
   const mode = c.mode === "voice_clone" ? "voice cloning" : c.mode === "t2a" ? "text to speech" : String(c.mode ?? "");
   const secs = c.max_seconds ? `up to ${Math.round(c.max_seconds)} s` : "";
   return [mode, secs].filter(Boolean).join(", ");
@@ -37,9 +44,10 @@ export function voiceModeText(t: Pick<Target, "capabilities"> | undefined): stri
  * sample is continued from its first seconds (docs/PLAN.md, "Voices across
  * models"); one without is made from the wording alone.
  */
-export function voiceCapNotes(t: Pick<Target, "capabilities"> | undefined): string[] {
+export function voiceCapNotes(t: Pick<Target, "capabilities"> & Partial<Pick<Target, "kind">> | undefined): string[] {
   const c = t?.capabilities;
   if (!c) return [];
+  if (t?.kind === "video") return ["Generate renders a shot where the character speaks, tiny, for its sound only (a dub track): the voice made from the character's description, never cloned from its sample. Each read lands as a candidate when it's done."];
   const out: string[] = [];
   out.push(c.mode === "voice_clone"
     ? "It clones this ref's current sample when it has one: sent the character's line alone, it says it in that voice, as long as the line takes (close, not exact; listen before you pick). Without a sample the voice comes from the character's description."

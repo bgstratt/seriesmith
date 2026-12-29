@@ -209,6 +209,15 @@ Or render the final pass at `960×544` and upscale the picked takes to `1920×10
 under half as much to try, and only the kept ones are upscaled. docs/FINISHING.md,
 **Render size**, says which to choose.
 
+## Without the turbo
+
+The H3 models (Ref2VA, FL2VA, Hybrid) render on a turbo LoRA by default (8 steps on the final pass). In the
+editor, a take renders without it when **use LoRAs** is unchecked in its **New take…** dialog
+(docs/EDITOR.md). From the command line or over MCP, the series config's `lora: none` does it:
+the full model at its base preset, 20 steps and `res_multistep`. That also holds for a shot
+rendered on another H3 model than the series config's (a shot's `target:` line, or a model
+picked for one render): it renders without its turbo too.
+
 ## Continuous shots
 
 Ref2VA renders `continuous: latent`: the previous take's last frames (39 by default) are

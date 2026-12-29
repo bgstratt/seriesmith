@@ -811,7 +811,10 @@ class Runner:
                     work=work, info={"ep": root, "cue": cid, "take": n, "backend": backend.name},
                     on_cancel=cancelled, limit=LIMITS["cue"], record=sidecar,
                     resume={"kind": "cue", "ep": root, "cue": cid, "take": n, "asked": asked()})
-        CU.update(root, cid, n, backend=backend.name, queue_id=qjob.id, queue=self.queue.name)
+        # comfy_prompt_id: the queue's job, as a take's record says it (reattach finds the
+        # record again after a restart, as fx's)
+        CU.update(root, cid, n, backend=backend.name, queue_id=qjob.id, comfy_prompt_id=qjob.id,
+                  queue=self.queue.name)
         self._submit(qjob)
         return qjob.id
 
@@ -921,10 +924,10 @@ class Runner:
         return qjob.id
 
     def enqueue_crop_upscale(self, ep: str, cid: str, backend_name: str = "local",
-                             model: str | None = None) -> str:
-        """Crop `cid`'s picture upscaled (plates.py): its part of the master's plate through an
-        upscale model on the backend's ComfyUI, scaled to the plate's size, written as the
-        crop's picture with its record. `seriesmith.ref` is sent as it's queued and as it
+                             model: str | None = None, creativity: float = 0) -> str:
+        """Crop `cid`'s picture upscaled (plates.py): its part of the master's plate through
+        Kandinsky ImageSR on the backend's ComfyUI (or the upscale model `model` names), at the
+        plate's size, written as the crop's picture with its record. `seriesmith.ref` is sent as it's queued and as it
         ends. Returns the queue's job id; ValueError when `cid` isn't a crop or its master has
         no plate."""
         import os
@@ -945,13 +948,13 @@ class Runner:
             part = None
             try:
                 now = PL.crop_of(ep, cid)
-                m = PL.pick_model(PL.backend_models(backend), model)
+                m = PL.pick(backend, model)
                 part = PL.stage_part(now)
-                run = backend.submit(PL.upscale_graph(part, m, *now["size"]))
+                run = backend.submit(PL.job_graph(part, m, now, creativity))
                 self.started(qjob, run, backend, report)
                 status = run.watch(on_progress=progress_to(report))
-                picture(qjob, ep, PL.collect_upscale(ep, now, m, run, status))
-                report(line=f"{cid} upscaled with {m}")
+                picture(qjob, ep, PL.collect_upscale(ep, now, m["model"], run, status, creativity))
+                report(line=f"{cid} upscaled with {m['model']}")
                 result = "succeeded"
             except Exception as e:                       # noqa: BLE001  the upscale fails
                 qjob.error = str(e)[:800]
@@ -1277,6 +1280,10 @@ class Runner:
         self._emit("seriesmith.take", {"ep": ep, "pass": t.pass_, "shot": t.shot, "take": t.take,
                                    "status": t.status, "thumb": E.rel(ep, t.paths.thumb)})
         self._emit("seriesmith.episode", {"ep": ep})
+        if t.status == "ok":
+            # a voices-only shot's new take gets its voice stem now, not at the export
+            from seriesmith import voices as VO
+            VO.follow(self, ep, t.pass_, [t.shot])
 
 
 def clear_unrun(path: str, kind: str) -> None:
@@ -1305,8 +1312,9 @@ def requeue_plan(entries: list[dict]) -> list[dict]:
     """The requests to ask again for jobs that were waiting when the server
     stopped: each queuing request once, in the order its jobs were queued,
     narrowed to what was still waiting (renders: those shots; ref pictures:
-    as many as were waiting of that ref view; upscales and posts: those
-    takes; tours: that many). Master and Generate missing plan only what
+    as many as were waiting of that ref view, a character's every view asked
+    at once asked again view by view; upscales and posts: those takes; tours
+    and cues: that many). Master and Generate missing plan only what
     isn't done or queued, so they are asked again as they were.
     [{"path", "body"}]."""
     groups: dict[str, dict] = {}
@@ -1315,13 +1323,18 @@ def requeue_plan(entries: list[dict]) -> list[dict]:
         a = res.get("asked") or {}
         if not a.get("path") or not isinstance(a.get("body"), dict):
             continue
-        key = a["path"] + "\n" + json.dumps(a["body"], sort_keys=True, default=str)
-        g = groups.setdefault(key, {"path": a["path"], "body": dict(a["body"]), "items": []})
+        body = dict(a["body"])
+        if a["path"].endswith("/refs/generate") and body.get("view") is None and res.get("view"):
+            body["view"] = res["view"]   # a character's every view asked at once: each its own
+        key = a["path"] + "\n" + json.dumps(body, sort_keys=True, default=str)
+        g = groups.setdefault(key, {"path": a["path"], "body": body, "items": []})
         g["items"].append(res)
     out = []
     for g in groups.values():
         path, body, items = g["path"], g["body"], g["items"]
-        if path.endswith("/render"):
+        if path.endswith("/cue/render"):                 # before /render: it ends so too
+            body["takes"] = len(items)
+        elif path.endswith("/render"):
             shots = list(dict.fromkeys(r["shot"] for r in items))
             body["shots"] = shots
         elif path.endswith("/refs/generate"):

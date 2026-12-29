@@ -378,3 +378,52 @@ class RoomTest(unittest.TestCase):
                 RN.room(".", "upscale")
             self.assertIn("0.5 GB free", str(cm.exception))
             RN.room(".", "ref")                          # 0.2 GB is enough for a picture
+
+
+class RequeueAfterRestartTest(unittest.TestCase):
+    """What a restart asks for again of the jobs that were still waiting: no more than
+    waited (2026-12-21: a character's five views, asked at once, came back as five
+    takes of every view; a cue's waiting takes were never found again)."""
+
+    def test_a_characters_views_asked_at_once_come_back_one_each(self):
+        from seriesmith.runner import requeue_plan
+        asked = {"path": "/seriesmith/refs/generate",
+                 "body": {"ep": "E", "ref": "subject:junior", "view": None, "count": 1}}
+        views = ["01_threequarter", "02_side", "03_back", "04_face", "05_medium"]
+        plan = requeue_plan([{"created": i, "resume": {"kind": "ref", "ref": "subject:junior",
+                                                       "view": v, "take": 1, "asked": asked}}
+                             for i, v in enumerate(views)])
+        self.assertEqual([(r["body"]["view"], r["body"]["count"]) for r in plan],
+                         [(v, 1) for v in views])
+        # a picture with no views: one request, for as many as waited
+        loc = {"path": "/seriesmith/refs/generate",
+               "body": {"ep": "E", "ref": "location:dock", "view": None, "count": 2}}
+        plan = requeue_plan([{"created": i, "resume": {"kind": "ref", "ref": "location:dock",
+                                                       "view": None, "take": i, "asked": loc}}
+                             for i in (1, 2)])
+        self.assertEqual([(r["body"]["view"], r["body"]["count"]) for r in plan], [(None, 2)])
+
+    def test_a_cue_comes_back_with_only_its_waiting_takes(self):
+        from seriesmith.runner import requeue_plan
+        asked = {"path": "/seriesmith/cue/render", "body": {"ep": "E", "pass": "final", "cue": "d02"}}
+        plan = requeue_plan([{"created": n, "resume": {"kind": "cue", "cue": "d02", "take": n,
+                                                       "asked": asked}} for n in (7, 8)])
+        self.assertEqual(plan, [{"path": "/seriesmith/cue/render",
+                                 "body": {"ep": "E", "pass": "final", "cue": "d02", "takes": 2}}])
+
+    def test_a_waiting_cue_take_is_found_again(self):
+        from seriesmith import cue as CU
+        with tempfile.TemporaryDirectory() as root:
+            q = Queue(journal=os.path.join(root, "queue.json"))
+            q.pause("local")                             # it waits, as behind other work
+            runner = Runner(q, {"local": FakeBackend()})
+            n = CU.reserve(root, "d02", {"pass": "final"})
+            job_id = runner.enqueue_cue(root, "d02", n, {}, {}, "local")
+            entry = q.read_journal()[job_id]
+            self.assertEqual(entry["resume"]["kind"], "cue")
+            entry["resume"]["asked"] = {"path": "/seriesmith/cue/render", "body": {"cue": "d02"}}
+            again: list = []
+            self.assertIsNone(runner.reattach(job_id, entry, again))
+            self.assertEqual(again, [entry])             # to be asked for again
+            self.assertFalse(os.path.exists(CU.take_paths(root, "d02", n)["sidecar"]))
+            q.cancel(job_id)

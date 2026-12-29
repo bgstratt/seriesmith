@@ -175,6 +175,40 @@ def laid(root: str, layout: list[dict], series_cfg: dict | None, mix: dict | Non
     return out
 
 
+def _bed_ref(root: str, place: str):
+    """The bed's ref (refs.py `ambience:<place>`) and its series, or (None, None)."""
+    from seriesmith import refs as R
+    try:
+        s = R.load_series(root)
+        return s, R.find_ref(s, f"ambience:{place}")
+    except Exception:                                    # noqa: BLE001  no ref, no pick
+        return None, None
+
+
+def pick_missing(root: str, beds: list[dict]) -> dict[str, int]:
+    """Each laid bed with no file but finished takes put on its newest (refs.auto_pick,
+    marked automatic). Returns {place: take} for those picked now."""
+    from seriesmith import refs as R
+    out = {}
+    for place in sorted({b["place"] for b in beds if not b["exists"]}):
+        s, ref = _bed_ref(root, place)
+        if ref is None:
+            continue
+        try:
+            for res in R.auto_pick(s, ref):
+                out[place] = res.take.take
+        except Exception:                                # noqa: BLE001  left for a pick to say
+            continue
+    return out
+
+
+def auto_picked(root: str, place: str) -> int | None:
+    """The take a place's bed is on when it was picked automatically, else None."""
+    from seriesmith import refs as R
+    _, ref = _bed_ref(root, place)
+    return R.auto_picked(ref) if ref is not None else None
+
+
 def places(root: str, layout: list[dict], series_cfg: dict | None) -> dict[str, dict]:
     """{shot id: the place whose bed it plays over} for the cut's shots set at a
     location: {"place" (its bed's id when it has one, else its location's master

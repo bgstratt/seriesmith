@@ -1,0 +1,5 @@
+{
+ "1": {"class_type": "MossTTSV15_LoadModel", "inputs": {"model": "MOSS-VoiceGenerator (1.7B, 24kHz, voice design)", "dtype": "auto", "attention": "auto", "download_if_missing": false}, "_meta": {"title": "MOSS-TTS Load Model"}},
+ "2": {"class_type": "MossTTSV15_VoiceDesign", "inputs": {"mosstts_model": ["1", 0], "instruction": "", "text": "", "language": "English", "audio_temperature": 1.5, "audio_top_p": 0.6, "audio_top_k": 50, "audio_repetition_penalty": 1.1, "text_temperature": 1.0, "text_top_p": 1.0, "text_top_k": 50, "target_tokens": 0, "max_new_tokens": 512, "do_sample": true, "seed": 0}, "_meta": {"title": "MOSS-TTS Voice Design"}},
+ "3": {"class_type": "SaveAudio", "inputs": {"audio": ["2", 0], "filename_prefix": "seriesmith/voice"}, "_meta": {"title": "Save"}}
+}

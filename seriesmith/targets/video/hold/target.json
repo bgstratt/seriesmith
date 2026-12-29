@@ -4,7 +4,7 @@
   "label": "Hold (a picture held still)",
   "short": "Hold",
   "code": "builtin:video_prose",
-  "_note": "seriesmith's own model: no ComfyUI and no files. A shot on it is its first keyframe held still for its length: a card (\"Two hours later\"), a title, a still, or (with `continuous: first`, or a frame of a take as its first keyframe) a freeze frame. Generate runs it on this machine's local lane (ffmpeg, seriesmith/hold.py) in a moment, for nothing. It reads nothing else of the shot: who, the action and the dialogue are the script's, not the picture's.",
+  "_note": "seriesmith's own model: no ComfyUI and no files. A shot on it is its first keyframe held still for its length: a card (\"Two hours later\"), a title, a still, or (with `continuous: first`, or a frame of a take as its first keyframe) a freeze frame. Generate runs it on this machine's local lane (ffmpeg, seriesmith/hold.py) in a moment, for nothing. Its `camera:` line can move it (a push in or a pull out, seriesmith/hold.py move_of); it reads nothing else of the shot: who, the action and the dialogue are the script's, not the picture's.",
   "local_render": "hold",
 
   "capabilities": {
@@ -14,8 +14,9 @@
   },
 
   "template": {
-    "_note": "Any length to the frame, at the series' frame rate; any even size.",
+    "_note": "Any length to the frame, at the series' frame rate and size (the pass's: a held frame of the show is the show's shape, a vertical show's too); any even size.",
     "fps": "series",
+    "size": "series",
     "frames": {"step": 1, "base": 1, "max": 14400},
     "size_multiple": 2,
     "size_fit": "snap"
@@ -30,11 +31,13 @@
     "keyframe_required": {
       "first": "a held shot holds its first keyframe: drop a picture on it, import one, give it `continuous: first` (the previous shot's last frame), or use a frame of a take"
     },
-    "prompt": "prose_silent"
+    "prompt": "prose_silent",
+    "voices_dialogue": true,
+    "_voices_note": "A shot with lines and no sound set is voiced first on Generate: its lines on the voice model (an H3 dub track, or a take per line on an audio model), then the picture held over them, the voice as it came: the cut adjusts where it sits (docs/HOLD_VOICES.md)."
   },
 
   "presets": {
-    "_note": "Only the size matters, and the series config's pass blocks give it: a held picture is made at the size its pass renders every shot at. No model, no steps.",
+    "_note": "Only the size matters, and the series config's pass blocks give it (template size: series): a held picture is made at the size its pass renders every shot at. These are only for a show with no size of its own. No model, no steps.",
     "final": {"width": 1344, "height": 768, "steps": 0},
     "proxy": {"width": 896, "height": 512, "steps": 0}
   }

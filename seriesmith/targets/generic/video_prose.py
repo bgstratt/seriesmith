@@ -159,7 +159,11 @@ class Ctx:
         self.preset = target.preset(pass_, series_cfg)
         self.fps = target.template.fps_for(series_cfg)
         self.warnings: list[str] = []
-        base = self.preset if is_series_target(target, series_cfg) else target.presets[pass_]
+        # another model keeps its own size; one whose template says `"size": "series"` (the
+        # hold: a frame of this show, held) takes the pass's, as the series target does
+        follows = (target.spec.get("template") or {}).get("size") == "series"
+        base = (self.preset if follows or is_series_target(target, series_cfg)
+                else target.presets[pass_])
         self.width, self.height = VC.legal_size(target, base, pass_, self.warnings)
         self.total_req = self.total_raw = 0
         self.long: list[str] = []                 # "<shot> <frames>" past the trained length
@@ -590,11 +594,20 @@ def compile_episode(target, story: ir.Episode, series_cfg: dict, pass_: str,
         "shots": shots_out,
     }
     r = target.recipe
-    if shots_out and ctx.silent:
+    if r.get("voices_dialogue") and ctx.talking:
+        # a held picture's lines are voiced on Generate, then it's held over them (docs/HOLD_VOICES.md)
+        quiet = len(shots_out) - len(ctx.talking)
+        if quiet > 0:
+            ctx.warnings.append(f"{target.short} makes no sound: {quiet} shot(s) with no lines render "
+                                f"silent; lay the soundtrack in at the edit")
+        ctx.warnings.append(f"{target.short} voices {len(ctx.talking)} dialogue shot(s) on Generate: "
+                            f"their lines on the voice model, then the picture held over them "
+                            f"(a sound set on the shot is kept): {_ids(ctx.talking)}")
+    elif shots_out and ctx.silent:
         asked = ", ".join(f"{k} x{n}" for k, n in sorted(ctx.intents.items()))
         ctx.warnings.append(f"{target.short} makes no sound: {len(shots_out)} shot(s) render "
                             f"silent (asked for {asked}); lay the soundtrack in at the edit")
-    if ctx.talking and ctx.silent and ctx.style.silent_dialogue:
+    if ctx.talking and ctx.silent and ctx.style.silent_dialogue and not r.get("voices_dialogue"):
         ctx.warnings.append(ctx.style.silent_dialogue.format(
             n=len(ctx.talking), short=target.short, ids=_ids(ctx.talking)))
     for end, why in (r.get("keyframe_required") or {}).items():

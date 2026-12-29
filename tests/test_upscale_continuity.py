@@ -125,6 +125,48 @@ class OrderTest(unittest.TestCase):
         self.assertEqual(M.in_order([a, b, c], "cut"), [a, b, c])
 
 
+class MasterRemakeTest(unittest.TestCase):
+    """Master makes a continuity shot's upscale again when it started from the
+    low-res keyframe: a re-sample only, since a pixel upscale has no keyframe."""
+
+    def run_rows(self, record):
+        take = SimpleNamespace(shot="sh170", take=4)
+        src = SimpleNamespace(shot="sh160", take=2)
+        row = SimpleNamespace(take=take, shot="sh170", status="ok", why="", job=None)
+        plan = SimpleNamespace(rows=[row], root="ep", face_shots=())
+        job = SimpleNamespace(action="queue", why="")
+        with mock.patch.object(U, "chain_source", return_value=None), \
+             mock.patch.object(U, "continuity_source", return_value=(src, "low.png")), \
+             mock.patch.object(U, "kept", return_value=False), \
+             mock.patch.object(T, "upscale_of", return_value=record), \
+             mock.patch.object(U, "recipe_for", return_value={}), \
+             mock.patch.object(U, "plan_upscale", return_value=job):
+            M.continuity_rows(plan, {}, {}, None, {}, False)
+        return row
+
+    def test_a_resample_from_the_keyframe_is_made_again(self):
+        row = self.run_rows({"mode": "resample", "recipe": {"method": "latent"}})
+        self.assertEqual(row.status, "upscale")
+        self.assertIn("sh160's upscaled last frame", row.why)
+
+    def test_a_resample_from_the_upscaled_frame_is_kept(self):
+        row = self.run_rows({"mode": "resample", "recipe": {"first_from": "sh160 t02"}})
+        self.assertEqual(row.status, "ok")
+
+    def test_a_pixel_upscale_is_kept(self):
+        row = self.run_rows({"mode": "pixel", "recipe": {"method": "pixel"}})
+        self.assertEqual(row.status, "ok")
+
+
+class MasterWarningsTest(unittest.TestCase):
+    def test_what_assemble_warned_about_reaches_the_master(self):
+        out = ("  sound: the mix\n  ! sound: diner's ambience bed is t02, picked automatically\n"
+               "  ! sound: sh140's voice stem is missing\n  ! sound: sh140's voice stem is missing\n"
+               "  -> x.mp4\n")
+        self.assertEqual(M.warnings_of(out), ["sound: diner's ambience bed is t02, picked automatically",
+                                              "sound: sh140's voice stem is missing"])
+
+
 class NodeTest(unittest.TestCase):
     def setUp(self):
         try:

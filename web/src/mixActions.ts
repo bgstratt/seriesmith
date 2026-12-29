@@ -6,7 +6,7 @@
 
 import { errText } from "./api";
 import { afterAuthoredWrite, currentPlaylist, generateRef, onStatusLoaded, report } from "./actions";
-import { pushEdit, setMixUndo } from "./cutActions";
+import { pushEdit, setClipAudio, setMixUndo } from "./cutActions";
 import { api, host } from "./host";
 import {
   addTrack, deleteTrack, itemToTrack, itemsOn, kindOf, labelOf, moveTrack, renameTrack, addHit, addItem, addPoint, pickFxTake, setBed, setFx, lowerStretch, moveItem, movePoint, newItemId, patchHit, patchItem, removeHit, removeItem, removePoint, sameMix,
@@ -527,6 +527,25 @@ export async function dropOnLane(track: MixTrack, file: File, at: Anchor): Promi
     addItem(m, { id: newItemId(m, track), track, path, in: at, label: file.name.replace(/\.[^.]+$/, "") }));
   if (ok) host().toast("success", `${file.name} on ${lane}`, `From ${at.shot} frame ${at.frame}, to the file's end (drag its tail to stop it sooner).`);
   return ok;
+}
+
+/** A take's (or a dub track's, or a line's) sound laid on a lane as an item of its own, from
+ * `at`, `offset` seconds into its file: then moved, trimmed and faded as a dropped file is. With
+ * `silence`, that clip plays nothing of its own in the cut, so the sound isn't heard twice. */
+export async function layTakeSound(track: MixTrack, at: Anchor, path: string, label: string, offset: number,
+  silence: string | null): Promise<boolean> {
+  if (!currentMix()) {
+    host().toast("warn", "The mix isn't loaded", "Refresh, then add the sound again.");
+    return false;
+  }
+  const lane = labelOf(currentMix()?.mix, track);
+  const ok = await editMix(`Add ${label}'s sound to ${lane}`, (m) =>
+    addItem(m, { id: newItemId(m, track), track, path, in: at, label, ...(offset > 0 ? { offset: Math.round(offset * 1000) / 1000 } : {}) }));
+  if (!ok) return false;
+  toggleSound(true);
+  if (silence) await setClipAudio(silence, { source: "none" }, `${silence} silent in the cut (its sound on ${lane})`);
+  host().toast("success", `${label} on ${lane}`, `Drag it to slide it, drag an edge to trim it${silence ? `; ${silence}'s own sound is silent in the cut (Sound… › Replace audio gives it back)` : ""}.`);
+  return true;
 }
 
 /** A sound file dropped on a kind of sound's add button: on that lane from the playhead, or the

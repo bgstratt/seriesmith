@@ -43,7 +43,7 @@ OBJECT_INFO = json.load(open(os.path.join(HERE, "fixtures", "workflows",
                                           "object_info_audio.json"), encoding="utf-8"))
 VOICE = "ltx2_voice"
 # every shipped audio target, in list order (its id's)
-AUDIO_TARGETS = ["drama3", "fishaudio_drama3", "ltx2_voice", "qwen3_tts"]
+AUDIO_TARGETS = ["drama3", "fishaudio_drama3", "ltx2_voice", "moss_tts", "qwen3_tts"]
 HAVE_FFMPEG = FF.have("ffmpeg") is not None
 needs_ffmpeg = unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not on PATH")
 
@@ -628,6 +628,7 @@ class VoiceApiTest(ApiTest):
         self.assertEqual(data["default"]["audio"], VOICE)
         self.assertEqual({t["id"]: t["capabilities"]["mode"] for t in data["targets"]},
                          {"ltx2_voice": "t2a", "drama3": "voice_clone", "qwen3_tts": "voice_clone",
+                          "moss_tts": "voice_clone",
                           "fishaudio_drama3": "voice_clone"})
         self.err(A.get_targets(self.ctx, {"kind": "voice"}), 400)
 

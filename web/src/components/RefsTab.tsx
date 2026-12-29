@@ -24,7 +24,7 @@ import {
   refTargetKind, refTargetOf, refsSnippet, type RefTargetKind,
 } from "../lib/imageTargets";
 import { TURN_ANGLES_LABEL, TURN_TARGET, turnPlan } from "../lib/turn";
-import { audioTargets, voiceCapNotes, voiceModeText } from "../lib/voice";
+import { voiceCapNotes, voiceModeText, voiceSampleTargets } from "../lib/voice";
 import { ProviderVoices } from "./ProviderVoices";
 import { VoiceCandidate, VoiceGenerateBar, VoiceLive } from "./VoiceRef";
 import { dragHasFiles, missingResultText } from "../lib/lookback";
@@ -74,14 +74,36 @@ const NO_FILE = "series.json names no file for this (e.g. a voice-only character
  */
 
 /** A crop's picture upscaled: queued (plates.py); the row updates as the job ends. */
-async function upscaleCrop(ep: string, id: string): Promise<void> {
+async function upscaleCrop(ep: string, id: string, creativity: number): Promise<void> {
   try {
-    const res = await api().refsUpscaleCrop({ ep, crops: [id] });
+    const res = await api().refsUpscaleCrop({ ep, crops: [id], creativity });
     if (res.queued.length) host().toast("success", `${id}: upscale queued`, "Its picture is replaced when the job ends.");
     else host().toast("warn", `${id} wasn't upscaled`, res.skipped.map((x) => x.why).join("; "));
   } catch (e) {
     host().toast("error", `${id} wasn't upscaled`, errText(e));
   }
+}
+
+/** A crop's Upscale and the creativity it runs at: the one its picture was made at, else 0. */
+function CropUpscale({ ep, r }: { ep: string; r: Ref }) {
+  const [creativity, setCreativity] = useState(r.creativity ?? 0);
+  return (
+    <>
+      <button className="h3-btn h3-small"
+        title={r.upscaled
+          ? `Upscaled with ${r.upscaled}${r.creativity != null ? `, creativity ${r.creativity}` : ""}. Upscale again: queue its part of ${r.of}'s plate through Kandinsky ImageSR once more.`
+          : `Stretched from ${r.of}'s plate. Upscale: queue its part of that plate through Kandinsky ImageSR (Features, Upscaling) on this machine's ComfyUI, for the detail a stretch can't give. ${r.of} itself isn't touched.`}
+        onClick={(e) => { e.stopPropagation(); void upscaleCrop(ep, r.id.replace(/^location:/, ""), creativity); }}>
+        {r.upscaled ? "Upscale again" : "Upscale"}
+      </button>
+      <select className="h3-in h3-small" value={creativity} aria-label="Creativity"
+        title="Creativity, 0 to 8: how much detail of its own the upscale adds. 0 keeps closest to the plate; higher draws in more that isn't there, and a shot copies what its plate shows."
+        onClick={(e) => e.stopPropagation()} onChange={(e) => setCreativity(Number(e.target.value))}>
+        {Array.from(new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, creativity])).sort((a, b) => a - b)
+          .map((n) => <option key={n} value={n}>creativity {n}</option>)}
+      </select>
+    </>
+  );
 }
 
 export function ImageModelBar({ open0 = false }: { open0?: boolean }) {
@@ -90,7 +112,7 @@ export function ImageModelBar({ open0 = false }: { open0?: boolean }) {
   const busy = useApp((s) => s.busy);
   const [open, setOpen] = useState(open0);
   const images = imageTargets(list);
-  const voices = audioTargets(list);
+  const voices = voiceSampleTargets(list);
   if (!list || (!images.length && !voices.length)) return null;
   const voiceModel = findTarget(list, defaultOf(defaults, "voices").target);
   const row = (kind: RefTargetKind, label: string) => {
@@ -122,7 +144,7 @@ export function ImageModelBar({ open0 = false }: { open0?: boolean }) {
             : `${cur ? targetLabel(list, cur) : "none can edit"} (${refDefaultSourceLabel(src)})`}</option>
           <ModelOptions targets={choices} text={(x) => kind === "turns" && x.id === TURN_TARGET
             ? `${targetOptionText({ ...x, label: TURN_ANGLES_LABEL })} (best for turning)`
-            : `${targetOptionText(x)}${kind === "voices" || kind === "edits" || kind === "turns" ? "" : isEditTarget(x) ? " · edit" : ""}`} />
+            : `${targetOptionText(x)}${kind === "voices" ? (x.kind === "video" ? " (sound only)" : "") : kind === "edits" || kind === "turns" ? "" : isEditTarget(x) ? " · edit" : ""}`} />
         </select>
         <ModelsButton />
         {warn && <span className={warn.severity === "err" ? "h3-err h3-small" : "h3-warn h3-small"} title={warn.text}>{warn.severity === "err" ? "not ready" : "degraded"}</span>}
@@ -745,7 +767,7 @@ function RefTargetOverride({ r }: { r: Ref }) {
   const busy = useApp((s) => !!s.busy[`refoverride|${r.id}`]);
   const kind: RefTargetKind = refTargetKind(r);
   // a voice's own target must be an audio one, an image ref's an image one
-  const choices = kind === "voices" ? audioTargets(list) : imageTargets(list);
+  const choices = kind === "voices" ? voiceSampleTargets(list) : imageTargets(list);
   if (!choices.length) return null;
   const own = r.override_values?.target ?? "";
   const { target: fallback, source: src } = defaultOf(defaults, kind);
@@ -765,7 +787,7 @@ function RefTargetOverride({ r }: { r: Ref }) {
           onChange={(e) => void saveRefOverride(r.id, { target: e.target.value || null })}
         >
           <option value="">{`(${refDefaultSourceLabel(src)}: ${targetLabel(list, fallback)})`}</option>
-          <ModelOptions targets={choices} text={(x) => `${targetOptionText(x)}${kind !== "voices" && isEditTarget(x) ? " · edit" : ""}`} />
+          <ModelOptions targets={choices} text={(x) => `${targetOptionText(x)}${kind === "voices" ? (x.kind === "video" ? " (sound only)" : "") : isEditTarget(x) ? " · edit" : ""}`} />
         </select>
         <ModelsButton />
       </div>
@@ -1285,15 +1307,7 @@ function RefRow({ ep, r }: { ep: string; r: Ref }) {
                   : r.kind === "location" ? `↳ angle of ${r.of}` : `variant of ${r.of}`}
               </span>
             )}
-            {r.kind === "location" && r.crop && (
-              <button className="h3-btn h3-small"
-                title={r.upscaled
-                  ? `Upscaled with ${r.upscaled}. Upscale again: queue its part of ${r.of}'s plate through the upscale model once more.`
-                  : `Stretched from ${r.of}'s plate. Upscale: queue its part of that plate through an upscale model (4x-UltraSharp, else RealESRGAN) on this machine's ComfyUI, for the detail a stretch can't give. ${r.of} itself isn't touched.`}
-                onClick={(e) => { e.stopPropagation(); void upscaleCrop(ep, r.id.replace(/^location:/, "")); }}>
-                {r.upscaled ? "Upscale again" : "Upscale"}
-              </button>
-            )}
+            {r.kind === "location" && r.crop && <CropUpscale ep={ep} r={r} />}
             <span className="h3-muted h3-small h3-ell">{r.id}</span>
             {cardOf(r) && (
               <button className="h3-btn h3-icon h3-ref-edit" title={`Edit ${r.name} (name, design, voice, ...)`}

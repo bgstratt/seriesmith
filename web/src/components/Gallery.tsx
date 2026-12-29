@@ -238,7 +238,7 @@ function GalleryWindow({ ep, g }: { ep: string | null; g: GalleryState }) {
         })),
       }))
     : refSecs.map((s) => ({
-        id: s.ref.id, name: s.ref.name,
+        id: s.ref.id, name: refName(s.ref),
         note: [
           counts(s.items.length, s.queued, s.failed, "picture"),
           isShared(s.ref) ? `shared with ${s.ref.shared_with!.length} other episode${s.ref.shared_with!.length === 1 ? "" : "s"}` : "",
@@ -248,7 +248,7 @@ function GalleryWindow({ ep, g }: { ep: string | null; g: GalleryState }) {
         ...(s.unread ? { load: () => shared.load(s.ref) } : {}),
         items: s.items.map((it) => ({
           key: it.key, thumb: it.file, aspect: itemAspect(it), label: refLabel(it),
-          title: it.outside ? `${it.ref.name} · the live file (${it.file}): put there outside the editor, so there's no candidate or prompt behind it` : `${it.ref.name} · ${refLabel(it)}${it.live ? " · live" : ""}${it.episode ? ` · made in ${it.episode}` : ""}${it.take.seed ? ` · seed ${it.take.seed}` : ""}`,
+          title: it.outside ? `${refName(it.ref)} · the live file (${it.file}): put there outside the editor, so there's no candidate or prompt behind it` : `${refName(it.ref)} · ${refLabel(it)}${it.live ? " · live" : ""}${it.episode ? ` · made in ${it.episode}` : ""}${it.take.seed ? ` · seed ${it.take.seed}` : ""}`,
           badges: [...(it.live ? ["live"] : []), ...(it.episode ? [it.episode] : [])],
           file: it.file,
         })),
@@ -621,6 +621,14 @@ function freshUp(t: TakeSummary): string | null {
   return t.upscale?.status === "ok" && t.upscale.fresh && t.upscale.mp4 ? t.upscale.mp4 : null;
 }
 
+/** A ref's name, with its id where that says more: a variant (Percival in red armour,
+ * percival_red_armor) shares its subject's name, so the name alone can't tell them apart. */
+export function refName(r: Pick<Ref, "id" | "name">): string {
+  const key = r.id.replace(/^[a-z_]+:/, "");
+  const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return !r.name ? key : plain(key) === plain(r.name) ? r.name : `${r.name} (${key})`;
+}
+
 function refLabel(it: GalleryItem): string {
   if (it.outside) return "live file";
   return [viewLabel(it.view), tn(it.take.take)].filter(Boolean).join(" · ");
@@ -681,7 +689,7 @@ function RefViewer({ ep, item, n, of, compare, setCompare, step, around }: {
   const refs = t.references ?? [];
   return (
     <div className="h3-gal-lightbox">
-      <ViewerBar name={r.name} label={[refLabel(item), item.episode ? `made in ${item.episode}` : ""].filter(Boolean).join(" · ")}
+      <ViewerBar name={refName(r)} label={[refLabel(item), item.episode ? `made in ${item.episode}` : ""].filter(Boolean).join(" · ")}
         badge={item.live ? "live" : null} n={n} of={of} />
       <div className="h3-gal-view">
         <div className={`h3-gal-stage${side ? " h3-gal-side" : ""}`}>
@@ -927,7 +935,7 @@ function ShotViewer({ ep, pass, item, n, of, compare, setCompare, step }: {
                 {info.refs.filter((r) => r.path).map((r, i) => {
                   const ref = r.id ? refs?.find((x) => x.id === r.id) : undefined;
                   const changed = !!(ref && r.sha1 && ref.sha1 && ref.sha1 !== r.sha1);
-                  const name = ref?.name ?? r.slot ?? r.role ?? "a picture";
+                  const name = (ref ? refName(ref) : null) ?? r.slot ?? r.role ?? "a picture";
                   const pic = r.kind === "image" && r.exists;
                   return (
                     <button key={i} className="h3-gal-sent-one" disabled={!ref || r.kind !== "image"}

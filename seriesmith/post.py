@@ -44,38 +44,26 @@ from dataclasses import dataclass, field
 from seriesmith import jobs as J
 from seriesmith import takes as T
 from seriesmith import upscale as U
+from seriesmith.core.recipes import (  # noqa: F401  (the recipe's checks live in core, for the skill)
+    BLUR, ENHANCE_FIELDS, FACES_DEFAULT, FACES_DENOISE, FACES_FIELDS, NONE, STRENGTH,
+    SUPIR_BATCH, SUPIR_CFG, SUPIR_CHECKPOINT, SUPIR_MODEL, SUPIR_PROMPT, SUPIR_STEPS, TIERS,
+    PostError, check_blur, resolve_enhance, resolve_faces)
+from seriesmith.core.recipes import POST_FIELDS as RECIPE_FIELDS  # noqa: F401
+from seriesmith.core.recipes import POST_METHODS as METHODS  # noqa: F401
+from seriesmith.core.recipes import check_post as check_recipe  # noqa: F401
 
 PASS = "final"
-METHODS = ("pixel", "seedvr2", "supir")
-# production: chosen on ep01 (2026-10-06). 7B was cleaner than 3B and no slower
-# (2.9 min against 4.4 for a 5 s shot at 1080p); fixed 61-frame chunks with a
-# 6-frame crossfade drifted least, and auto chunks follow the free VRAM, so a
-# redo would split the shot elsewhere
-TIERS = {
-    "draft":      {"method": "pixel"},
-    "production": {"method": "seedvr2", "seedvr2_model": "7b", "chunk": "fit", "overlap": "fit"},
-    "cinematic":  {"method": "supir", "strength": 0.2},
-}
-NONE = ("none", "off")
 
 # SUPIR (ComfyUI core's SUPIRApply): its weights in models/model_patches/ (the
 # pruned fp16 checkpoint; v0F is trained for light degradation, v0Q for heavy),
-# on an SDXL checkpoint. Prompts are SUPIR's own defaults, shortened.
-SUPIR_MODEL = "SUPIR-v0F_fp16.safetensors"
-SUPIR_CHECKPOINT = "sd_xl_base_1.0_0.9vae.safetensors"
+# on an SDXL checkpoint. Prompts are SUPIR's own defaults, shortened. Its defaults, the
+# tiers and the recipe's fields are core/recipes.py's.
 # in models/checkpoints/ (Stability AI's SDXL base, checked 2026-10-18)
 SUPIR_CHECKPOINT_URL = ("https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/"
                         "resolve/main/" + SUPIR_CHECKPOINT)
-SUPIR_PROMPT = ("cinematic film still, high quality, highly detailed, sharp focus, "
-                "natural skin texture, fine film grain")
 SUPIR_NEGATIVE = ("painting, oil painting, illustration, drawing, cartoon, CG style, 3D render, "
                   "blurry, dirty, messy, worst quality, low quality, watermark, jpeg artifacts, "
                   "deformed, lowres, over-smooth")
-SUPIR_STEPS = 10
-SUPIR_CFG = 4.0
-SUPIR_BATCH = 2
-STRENGTH = (0.05, 0.5)                   # SUPIR's denoise: a clean-up, not a redraw
-BLUR = (0.0, 1.0)
 # SeedVR2's `chunk: "fit"`: 61 frames at 1080p (what fit on a 32 GB card with the
 # 7B loaded), fewer as the frame grows, by its pixel count; fixed for a size, so a
 # redo splits the shot at the same frames
@@ -130,28 +118,15 @@ FACES_LORA = "minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors"
 FACES_CLIP = "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
 FACES_VAE, FACES_AUDIO_VAE = "minimax_h3_video_vae_fp16.safetensors", "minimax_h3_audio_vae_fp32.safetensors"
 FACES_STEPS = 8
-FACES_DENOISE = (0.05, 0.6)          # the scheduler's; a small face gets all of it, a 120 px one 0.35x
-FACES_DEFAULT = {"denoise": 0.4}
 # a character's sheet against the face H3 drew of them scores ~0.15-0.2 (ArcFace), the
 # other characters ~0.0: the pack's 0.28 is for photographs
 FACES_IDENTITY = 0.15
 FACE_DETECTOR, BODY_DETECTOR = "face_yolov8m.pt", "person_yolov8m-seg.pt"
-FACES_FIELDS = ("denoise", "subjects")
 FACES_NODES = ("H3FaceTrackCrop", "H3InjectVideoLatent", "H3PerFrameDenoise", "H3FaceStitch")
 FACES_CORE_NODES = ("MiniMaxH3ReferenceToVideo", "LTXVSeparateAVLatent", "LTXVConcatAVLatent",
                     "VAEEncodeAudio", "SeriesmithHoldAudio", "UNETLoader", "LoraLoaderModelOnly",
                     "CLIPLoader", "VAELoader", "LoadImage", "BasicGuider", "KSamplerSelect",
                     "BasicScheduler", "RandomNoise", "SamplerCustomAdvanced", "VAEDecode")
-
-RECIPE_FIELDS = ("enhance", "faces", "motion_blur")
-ENHANCE_FIELDS = ("method", "pixel_model", "seedvr2_model", "chunk", "overlap", "strength",
-                  "supir_model",
-                  "checkpoint", "steps", "cfg", "prompt", "batch", "restore_cfg",
-                  "frequency_split", "keep_soft", "grain")
-
-
-class PostError(ValueError):
-    pass
 
 
 @dataclass
@@ -188,101 +163,6 @@ rel = U.rel
 # ---------------------------------------------------------------------------
 # what a post does
 # ---------------------------------------------------------------------------
-
-def resolve_enhance(enhance) -> dict | None:
-    """A tier name, a method name, a dict (`tier` or `method` plus fields) or
-    None / "none": the enhance step with every field filled in, or None."""
-    if enhance is None or enhance in NONE or enhance == {}:
-        return None
-    if isinstance(enhance, str):
-        enhance = {"tier": enhance} if enhance in TIERS else {"method": enhance}
-    if not isinstance(enhance, dict):
-        raise PostError(f"enhance {enhance!r}: a tier ({', '.join(TIERS)}), a method "
-                        f"({', '.join(METHODS)}) or an object")
-    e = dict(enhance)
-    tier = e.pop("tier", None)
-    if tier is not None:
-        if tier not in TIERS:
-            raise PostError(f"enhance tier {tier!r}: it's {', '.join(TIERS)}")
-        e = {**TIERS[tier], **e}
-    bad = sorted(set(e) - set(ENHANCE_FIELDS) - {"_note"})
-    if bad:
-        raise PostError(f"enhance: not a field: {', '.join(bad)}")
-    m = e.get("method")
-    if m not in METHODS:
-        raise PostError(f"enhance method {m!r}: it's {', '.join(METHODS)}")
-    out = {"method": m, "frequency_split": bool(e.get("frequency_split", True)),
-           "keep_soft": float(e.get("keep_soft", 0.0)), "grain": float(e.get("grain", 0.0))}
-    if tier:
-        out["tier"] = tier
-    if m == "pixel":
-        out["pixel_model"] = e.get("pixel_model") or U.DEFAULT_PIXEL_MODEL
-    elif m == "seedvr2":
-        out["seedvr2_model"] = U.seedvr2_file(e.get("seedvr2_model"))
-        # fixed chunks: auto sizes them to the free VRAM, so a redo can split the
-        # shot elsewhere and a face shift at different frames
-        chunk, overlap = e.get("chunk", 0), e.get("overlap", 2)
-        if chunk != "fit":
-            chunk = int(chunk)
-            if chunk and (chunk < 5 or (chunk - 1) % 4):
-                raise PostError(f"SeedVR2 chunk {chunk}: 0 (auto), \"fit\" or a 4n+1 frame "
-                                f"count (41, 49, 61...)")
-        if overlap != "fit":
-            try:
-                overlap = int(overlap)
-            except (TypeError, ValueError):
-                overlap = -1
-            if not 0 <= overlap <= 16:
-                raise PostError(f"SeedVR2 overlap {overlap}: \"fit\" or 0 to 16 latent frames")
-        if chunk:
-            out["chunk"] = chunk
-        if overlap != 2:
-            out["overlap"] = overlap
-    else:
-        s = float(e.get("strength", 0.2))
-        if not STRENGTH[0] <= s <= STRENGTH[1]:
-            raise PostError(f"SUPIR strength {s:g}: {STRENGTH[0]:g} to {STRENGTH[1]:g} "
-                            f"(a clean-up, not a redraw)")
-        out.update(strength=s, supir_model=e.get("supir_model") or SUPIR_MODEL,
-                   checkpoint=e.get("checkpoint") or SUPIR_CHECKPOINT,
-                   steps=int(e.get("steps", SUPIR_STEPS)), cfg=float(e.get("cfg", SUPIR_CFG)),
-                   prompt=e.get("prompt") or SUPIR_PROMPT,
-                   batch=max(1, int(e.get("batch", SUPIR_BATCH))),
-                   # SUPIR's pull toward the input; 0 skips its extra VAE round trip
-                   restore_cfg=float(e.get("restore_cfg", 4.0)))
-    return out
-
-
-def check_blur(v) -> float:
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not BLUR[0] <= v <= BLUR[1]:
-        raise PostError(f"motion_blur {v!r}: {BLUR[0]:g} to {BLUR[1]:g} of the frame interval "
-                        f"(0.5 is a 180-degree shutter)")
-    return float(v)
-
-
-def resolve_faces(faces) -> dict | None:
-    """True / "on", an object (`denoise`, `subjects`), or None / False / "none":
-    the face step with every field filled in, or None."""
-    if faces is None or faces is False or faces in NONE or faces == {}:
-        return None
-    if faces is True or faces == "on":
-        faces = {}
-    if not isinstance(faces, dict):
-        raise PostError(f"faces {faces!r}: true, false or an object (denoise, subjects)")
-    bad = sorted(set(faces) - set(FACES_FIELDS) - {"_note"})
-    if bad:
-        raise PostError(f"faces: not a field: {', '.join(bad)}")
-    d = faces.get("denoise", FACES_DEFAULT["denoise"])
-    if isinstance(d, bool) or not isinstance(d, (int, float)) or not FACES_DENOISE[0] <= d <= FACES_DENOISE[1]:
-        raise PostError(f"faces denoise {d!r}: {FACES_DENOISE[0]:g} to {FACES_DENOISE[1]:g} (H3's "
-                        f"shifted schedule: 0.4 redraws a small face, more moves the head)")
-    out: dict = {"denoise": float(d)}
-    subs = faces.get("subjects")
-    if subs is not None:
-        if not isinstance(subs, list) or not all(isinstance(s, str) and s for s in subs):
-            raise PostError("faces subjects: a list of subject ids (the shot's characters by default)")
-        out["subjects"] = list(subs)
-    return out
 
 
 def _prompt_parts(prompt) -> dict:
@@ -847,32 +727,6 @@ def recipe_for(root: str, shot: str, recipe: dict | None = None,
         if recipe.get(k) is not None:
             kw[k] = recipe[k]
     return kw
-
-
-def check_recipe(recipe) -> list[str]:
-    """What's wrong with a series config's `post.master` ([]: nothing)."""
-    if recipe is None:
-        return []
-    if not isinstance(recipe, dict):
-        return ["series.json post.master is not an object"]
-    out = []
-    known = set(RECIPE_FIELDS) | {"encoder", "quality", "_note"}
-    for k in sorted(set(recipe) - known):
-        out.append(f"series.json post.master.{k}: not a post field "
-                   f"({', '.join(sorted(known - {'_note'}))})")
-    try:
-        resolve_enhance(recipe.get("enhance"))
-    except PostError as e:
-        out.append(f"series.json post.master: {e}")
-    try:
-        check_blur(recipe.get("motion_blur", 0.0))
-    except PostError as e:
-        out.append(f"series.json post.master: {e}")
-    try:
-        resolve_faces(recipe.get("faces"))
-    except PostError as e:
-        out.append(f"series.json post.master: {e}")
-    return out
 
 
 # ---------------------------------------------------------------------------

@@ -290,7 +290,8 @@ Music:
 | **YuE2** (core nodes: `YuE2GenerateMusic` style, lyrics, ABC, up to 900 s; `YuE2GenerateABC`) | installed: `yue2_3b_int8_convrot`; templates `audio_yue2_text2music`, `audio_yue2_music_cover` | **default song model** (`yue2`, 2026-11-01); a melody carried from cue to cue; CC BY-NC 4.0 (non-commercial) |
 | **SheetSage2** (`SheetSage2AudioToABC`) | installed | a recording's melody as ABC, for YuE2 (a theme that isn't a YuE2 take); CC BY-NC 4.0 |
 | **Stable Audio 3 Medium** (core template `audio_stable_audio_3_medium`) | **downloaded 2026-11-01**: `stable_audio_3_medium`, `t5gemma_b_b_ul2` (and `qwen3.5_2b_bf16` for the template's optional reprompt) | **the score default candidate** (measured below: follows an arc told as a story); also stingers and an ambience candidate |
-| DiffRhythm 2, SongBloom | no ComfyUI core nodes | not now |
+| **ACE Music V1 Flash** (core nodes since ComfyUI 0.49: `AceMusicFlashGenerateABC` a plan and an ABC score, `TextEncodeAceMusicFlash` the song from them) | the target `ace_music_flash` (2026-12-20): `ace_music_v1_flash_int8_convrot` (Comfy-Org/ACE-Music-V1-Flash; template `audio_ace_music_flash`) | **songs**, up to 600 s; the tempo held when the caption, the plan and the score's `Q:` say the same (docs/SONG_MODELS.md); its community licence |
+| DiffRhythm 2, SongBloom | no ComfyUI core nodes | not wanted (docs/SONG_MODELS.md) |
 
 Ambience: Stable Audio 3 Medium; LTX-2.5 audio-only (the `ltx2_voice` graph prompted for a
 room, not a voice; up to 20 s, so a bed loops with a crossfade); ACE-Step for musical drones.
@@ -659,6 +660,15 @@ Each phase is tested live on local ComfyUI before the next starts.
    listened to yet; sh030's H3 take is loud (-14 dB RMS) and worth hearing first.
 5. **Cutting to music.** Beats as snap points for trims (a montage cut to a cue); the loudness
    check on export (PLAN's "later, maybe").
+   - [x] **stems and beds kept up by themselves** (2026-12-28): a voices-only shot's new
+         take has its stem queued as soon as the cut plays it (`voices.follow`: a take landing,
+         `PUT /seriesmith/pick`, `PUT /seriesmith/cut`, `PUT /seriesmith/mix`); a bed with
+         takes and no file takes its newest (`refs.auto_pick`, kept and marked `auto` in
+         _picks.json, never "the latest": a bed is shared by every episode in its place), and
+         assemble and master warn until one is chosen; master now prints and reports what its
+         assemble warned about (`master.warnings_of`). Found on WY20 ep01-03: a picked take
+         played its model's music under a cue, and two places shipped with no bed while their
+         takes sat unpicked
    - [x] the beats (2026-11-02): a cue take's grid from its sidecar (`cue.take_grid`: the cue's
          tempo through its measured downbeat), any other file's measured once and kept beside
          it (`beats.file_grid` -> `<file>.beats.json`, by size and mtime: `comb_tempo` scores
