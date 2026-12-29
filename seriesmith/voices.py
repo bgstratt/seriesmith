@@ -336,6 +336,29 @@ def queue(runner, root: str, pass_: str, shots_: list[str] | None = None, redo: 
     return queued, skipped
 
 
+def follow(runner, root: str, pass_: str, shots_: list[str] | None = None) -> list[dict]:
+    """The voice stems voices only needs, queued as soon as it needs them: for each of
+    `shots_` (None: the whole cut) the mix plays voices only on, the take the cut plays
+    now split when its stem is missing or stale. Called when a take lands, when a pick
+    changes the cut's take, and when the mix is saved, so a new take on a voices-only shot
+    never plays its whole sound (its model's music) in an export for want of a stem. A
+    made, queued or silent take is left (queue). Returns queue's `queued`; never raises."""
+    try:
+        from seriesmith import jobs as J
+        mix = MX.for_pass(root, pass_, J.series_config(root))
+        if not MX.voices_any(mix):
+            return []
+        want = [e.shot for e, _ in cut_shots(root, pass_)
+                if not e.audio and MX.voices_only(mix, e.shot)
+                and (shots_ is None or e.shot in shots_)]
+        if not want:
+            return []
+        queued, _ = queue(runner, root, pass_, want)
+        return queued
+    except Exception:                                    # noqa: BLE001  never in the way
+        return []
+
+
 def alive_of(runner):
     """A queued record's check: whether its job is still on `runner`'s queue (None: no queue to ask)."""
     from seriesmith.queue import DONE

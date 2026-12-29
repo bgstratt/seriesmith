@@ -787,12 +787,25 @@ def _assemble(plan: Plan, gaps: list, prores: bool, timeout: int, progress,
     if mov and not os.path.isfile(mov):
         mov = None                          # the titles failed before it was made
     out += titled.get("report", "")
-    rep = write_report(plan, mp4, mov, titled)
+    rep = write_report(plan, mp4, mov, titled, warnings_of(out))
     if why:
         return {"ok": False, "output": mp4, "mov": mov, "report": out, "report_md": rep,
                 "titles": None, "error": f"the master is assembled, but its titles failed: {why}"}
     return {"ok": True, "output": mp4, "mov": mov, "report": out,
-            "report_md": rep, "titles": titled.get("titles"), "error": ""}
+            "report_md": rep, "titles": titled.get("titles"), "error": "",
+            "warnings": warnings_of(out)}
+
+
+def warnings_of(report: str) -> list[str]:
+    """What assemble warned about as it made the master (its `!` lines: a voice stem
+    missing, a bed picked automatically, the loudness), each once, for the master's own
+    output and report: inside the assemble it ran, nobody would read them."""
+    out = []
+    for line in (report or "").splitlines():
+        line = line.strip()
+        if line.startswith("! ") and line[2:] not in out:
+            out.append(line[2:])
+    return out
 
 
 def _has_titles(root: str) -> bool:
@@ -859,7 +872,8 @@ def picture_line(titles: dict) -> str:
     return f"Picture: the whole cut re-encoded when the titles went on, because {why}."
 
 
-def write_report(plan: Plan, mp4: str | None, mov: str | None, titled: dict | None = None) -> str:
+def write_report(plan: Plan, mp4: str | None, mov: str | None, titled: dict | None = None,
+                 warnings: list[str] | None = None) -> str:
     """<ep>_master.json and .md beside the master: each shot, its take, target,
     recipe and upscale, and anything kept or missing. Returns the .md's path."""
     root, dst = plan.root, master_dir(plan.root)
@@ -867,7 +881,8 @@ def write_report(plan: Plan, mp4: str | None, mov: str | None, titled: dict | No
     stem = os.path.join(dst, os.path.basename(os.path.normpath(root)) + "_master")
     data = {"episode": os.path.basename(os.path.normpath(root)), "made": T.now(),
             "output": fwd(root, mp4) if mp4 else None, "prores": fwd(root, mov) if mov else None,
-            "titles": (titled or {}).get("titles"), **plan.view()}
+            "titles": (titled or {}).get("titles"), "warnings": list(warnings or []),
+            **plan.view()}
     for row, r in zip(plan.rows, data["rows"]):
         rec = T.upscale_of(row.take) if row.take else None
         if rec:
@@ -890,6 +905,8 @@ def write_report(plan: Plan, mp4: str | None, mov: str | None, titled: dict | No
                    + ", the episode's title drawn on") if t else "No intro or outro.", ""]
         if t and t.get("picture"):
             lines += [picture_line(t), ""]
+    if warnings:
+        lines += ["## To check", ""] + [f"- {w}" for w in warnings] + [""]
     lines += ["| shot | take | target | status | recipe | note |", "|---|---|---|---|---|---|"]
     for r in data["rows"]:
         lines.append(f"| {r['shot']} | {r['take'] or ''} | {r['target'] or ''} | {r['status']} | "
@@ -976,6 +993,8 @@ def master_episode(root: str, args, comfy, runner) -> int:
              else "\n  no intro or outro (no _titles/INTRO.mp4 or OUTRO.mp4)")
           + (f"\n  {picture_line(t)}" if t and t.get("picture") else "")
           + f"\n  report: {res['report_md']}")
+    for w in res.get("warnings") or []:
+        print(f"  ! {w}")
     return 0
 
 

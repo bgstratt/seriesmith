@@ -1280,6 +1280,10 @@ class Runner:
         self._emit("seriesmith.take", {"ep": ep, "pass": t.pass_, "shot": t.shot, "take": t.take,
                                    "status": t.status, "thumb": E.rel(ep, t.paths.thumb)})
         self._emit("seriesmith.episode", {"ep": ep})
+        if t.status == "ok":
+            # a voices-only shot's new take gets its voice stem now, not at the export
+            from seriesmith import voices as VO
+            VO.follow(self, ep, t.pass_, [t.shot])
 
 
 def clear_unrun(path: str, kind: str) -> None:

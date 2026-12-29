@@ -2928,6 +2928,14 @@ def delete_upscale(ctx: Context, query: dict):
 # cut and overrides
 # ---------------------------------------------------------------------------
 
+def _follow_voices(ctx: Context, ep: str, pass_: str, shots: list[str] | None = None) -> None:
+    """A take the cut now plays on a voices-only shot gets its voice stem queued
+    (voices.follow): on a server only, where there's a queue to put it on."""
+    if ctx.runner is not None:
+        from seriesmith import voices as VO
+        VO.follow(ctx.runner, ep, pass_, shots)
+
+
 @handler
 def put_pick(ctx: Context, body):
     body = body_dict(body)
@@ -2952,6 +2960,7 @@ def put_pick(ctx: Context, body):
         raise ApiError(404, e.args[0])
     except LookupError as e:
         raise ApiError(404, str(e))
+    _follow_voices(ctx, ep, pass_, [shot])
     episode_event(ctx, ep)
     return 200, {"cut": cut}
 
@@ -3268,6 +3277,7 @@ def put_cut(ctx: Context, body):
             raise ApiError(400, f"{e['shot']} is in the cut twice")
         seen.add(e["shot"])
     cut = E.replace_cut(ep, pass_, clean)
+    _follow_voices(ctx, ep, pass_)
     episode_event(ctx, ep)
     return 200, {"cut": cut}
 
@@ -3424,6 +3434,7 @@ def put_mix(ctx: Context, body):
         mix = MX.write(ep, pass_, body.get("mix"))
     except ValueError as e:
         raise ApiError(400, str(e))
+    _follow_voices(ctx, ep, pass_)
     episode_event(ctx, ep)
     return 200, {"mix": mix}
 

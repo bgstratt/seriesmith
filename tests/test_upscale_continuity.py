@@ -158,6 +158,15 @@ class MasterRemakeTest(unittest.TestCase):
         self.assertEqual(row.status, "ok")
 
 
+class MasterWarningsTest(unittest.TestCase):
+    def test_what_assemble_warned_about_reaches_the_master(self):
+        out = ("  sound: the mix\n  ! sound: diner's ambience bed is t02, picked automatically\n"
+               "  ! sound: sh140's voice stem is missing\n  ! sound: sh140's voice stem is missing\n"
+               "  -> x.mp4\n")
+        self.assertEqual(M.warnings_of(out), ["sound: diner's ambience bed is t02, picked automatically",
+                                              "sound: sh140's voice stem is missing"])
+
+
 class NodeTest(unittest.TestCase):
     def setUp(self):
         try:

@@ -1846,7 +1846,7 @@ def set_provider_voice(s: Series, subject: str, service: str, voice: dict | None
 
 def pick_take(s: Series, ref: Ref, view: str | None, take: int,
               force: bool = False, panel_height: int | None = None,
-              mksheet: str | None = None) -> PickResult:
+              mksheet: str | None = None, auto: bool = False) -> PickResult:
     """Make `take` the live one: copy it into place (a character's view is
     recorded, and the sheet stitched once all four views are picked) and write
     _picks.json. Raises UnknownRef, NotUsable (unless `force` for a finished
@@ -1876,6 +1876,7 @@ def pick_take(s: Series, ref: Ref, view: str | None, take: int,
     picks = load_picks(ref.home)
     block = picks["refs"].setdefault(ref.id, {})
     block.pop("cleared", None)                          # a pick ends a clear
+    block.pop("auto", None)                             # and a pick of yours ends an auto-pick
     res = PickResult(t)
     if view == SHEET_VIEW:
         # a supplied sheet IS the live file: copied as it is, never stitched.
@@ -1919,9 +1920,17 @@ def pick_take(s: Series, ref: Ref, view: str | None, take: int,
         return res
     _atomic_copy(t.paths.image, ref.file)
     block.update(take=take, sha1=T.file_sha1(ref.file), picked=T.now())
+    if auto:
+        block["auto"] = True                            # nobody chose it: the master says so
     save_picks(ref.home, picks)
     res.live = ref.file
     return res
+
+
+def auto_picked(ref: Ref) -> int | None:
+    """The take an ambience bed is on when nobody chose it (auto_pick), else None."""
+    block = read_picks(ref.home).get("refs", {}).get(ref.id) or {}
+    return block.get("take") if block.get("auto") else None
 
 
 def _pick_new_voice(s: Series, ref: Ref, t: RefTake) -> PickResult:
@@ -1953,12 +1962,23 @@ def auto_pick(s: Series, ref: Ref, mksheet: str | None = None) -> list[PickResul
     pick. A ref whose live file exists is never touched (new candidates wait
     for an explicit pick), and nor is a view already picked. A voice with no live sample
     (none named in the series config, or its file missing) takes its first finished take
-    too, the series config gaining its `voice_sample` (pick_take); an ambience bed is the
-    beds' own (ambience.py). This is what kreagen has always done for a missing file, so
-    the editor and the CLI end up the same."""
+    too, the series config gaining its `voice_sample` (pick_take). An ambience bed with no
+    file takes its NEWEST finished take, marked as picked automatically (`auto` in
+    _picks.json, auto_picked) so assemble and master warn until one is chosen: a bed is
+    shared by every episode set in its place, so it's kept, never "the latest" as a shot's
+    take is. This is what kreagen has always done for a missing file, so the editor and
+    the CLI end up the same."""
     if ref.kind == "voice":
         if ref.path and os.path.isfile(ref.file):
             return []
+    elif ref.kind == "ambience":
+        if not ref.path or os.path.isfile(ref.file):
+            return []
+        picks = read_picks(ref.home)
+        if picked_take(picks, ref.id) is not None or is_cleared(picks, ref.id):
+            return []
+        ok = [t for t in list_takes(ref) if t.status == "ok" and os.path.isfile(t.paths.image)]
+        return [pick_take(s, ref, None, ok[-1].take, auto=True)] if ok else []
     elif ref.is_audio or not ref.path or os.path.isfile(ref.file):
         return []
     out = []

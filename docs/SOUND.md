@@ -660,6 +660,15 @@ Each phase is tested live on local ComfyUI before the next starts.
    listened to yet; sh030's H3 take is loud (-14 dB RMS) and worth hearing first.
 5. **Cutting to music.** Beats as snap points for trims (a montage cut to a cue); the loudness
    check on export (PLAN's "later, maybe").
+   - [x] **stems and beds kept up by themselves** (2026-12-28): a voices-only shot's new
+         take has its stem queued as soon as the cut plays it (`voices.follow`: a take landing,
+         `PUT /seriesmith/pick`, `PUT /seriesmith/cut`, `PUT /seriesmith/mix`); a bed with
+         takes and no file takes its newest (`refs.auto_pick`, kept and marked `auto` in
+         _picks.json, never "the latest": a bed is shared by every episode in its place), and
+         assemble and master warn until one is chosen; master now prints and reports what its
+         assemble warned about (`master.warnings_of`). Found on WY20 ep01-03: a picked take
+         played its model's music under a cue, and two places shipped with no bed while their
+         takes sat unpicked
    - [x] the beats (2026-11-02): a cue take's grid from its sidecar (`cue.take_grid`: the cue's
          tempo through its measured downbeat), any other file's measured once and kept beside
          it (`beats.file_grid` -> `<file>.beats.json`, by size and mtime: `comb_tempo` scores
